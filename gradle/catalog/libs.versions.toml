@@ -40,13 +40,13 @@ spotless = "8.9.0"
 # renovate: depName=com.pinterest.ktlint:ktlint-cli
 ktlint = "1.8.0"                          # formater Kotlin w Spotless samego build-logic (D-14); konsumenci go nie dostają
 # renovate: depName=com.google.googlejavaformat:google-java-format
-googleJavaFormat = "1.36.1"              # → PlatformVersions: googleJavaFormat(...) w java-conventions. JDK 27 wymaga >= 1.35.0 (1.28: NoSuchFieldError endPositions, 1.34.1: błąd na `var`)
+googleJavaFormat = "2.0.0"              # → PlatformVersions: googleJavaFormat(...) w java-conventions. JDK 27 wymaga >= 1.35.0 (1.28: NoSuchFieldError endPositions, 1.34.1: błąd na `var`)
 # renovate: depName=com.github.spotbugs.snom:spotbugs-gradle-plugin registryUrl=https://plugins.gradle.org/m2/
 spotbugsPlugin = "6.5.9"                 # plugin Gradle; SAM SpotBugs to spotbugs
 # renovate: depName=com.github.spotbugs:spotbugs
 spotbugs = "4.10.5"                      # → PlatformVersions: toolVersion w quality-conventions; ASM 9.11 czyta class-file 72 (kanarek JDK 28)
 # renovate: depName=com.puppycrawl.tools:checkstyle
-checkstyle = "13.10.0"                   # → PlatformVersions: toolVersion w java-conventions (guard configów czyta stąd)
+checkstyle = "14.4.0"                   # → PlatformVersions: toolVersion w java-conventions (guard configów czyta stąd)
 pitest = "1.19.0"                        # plugin Gradle info.solidsoft.pitest; SAM PIT to pitestTool
 # testRetry >= 1.6.6: wcześniejsze mają ASM bez class-file 71 (JDK 27) i failują task testów z NullPointerException.
 testRetry = "1.6.6"                      # plugin Gradle org.gradle.test-retry: java-conventions stosuje go tylko z -Pplatform.test.retry=detect (N-REL-13)
