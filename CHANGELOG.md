@@ -20,6 +20,23 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-11-29
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- update platform catalog (major) (bd2e54c)
+- update node.js to v26 (f98e71a)
+- update github-actions (major) (348ccfc)
+- update frontend canon (760ae53)
+
+### Fixed
+
+- restore Gradle and frontend checks (8171907)
+
 ## [2.3.0] - 2026-11-29
 
 ### Consumer action required
