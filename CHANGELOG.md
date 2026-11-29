@@ -20,6 +20,16 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-11-29
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- update dependency renovate to v44.239.1 (90ec225)
+
 ## [2.2.1] - 2026-11-28
 
 ### Consumer action required
