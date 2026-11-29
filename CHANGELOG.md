@@ -28,7 +28,7 @@ None.
 
 ### Changed
 
-- update frontend canon (583fd9a)
+- update dependency renovate to v44.239.1 (90ec225)
 
 ## [2.2.1] - 2026-11-28
 
