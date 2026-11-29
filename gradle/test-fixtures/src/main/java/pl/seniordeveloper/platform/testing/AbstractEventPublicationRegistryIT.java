@@ -94,9 +94,8 @@ public abstract class AbstractEventPublicationRegistryIT {
   private static Optional<TargetEventPublication> incomplete(
       EventPublicationRepository repository, TransactionTemplate transaction, String event) {
     return Objects.requireNonNull(
-        transaction.execute(
-            status ->
-                repository.findIncompletePublicationsByEventAndTargetIdentifier(
-                    event, PROBE_LISTENER)));
+        transaction.execute(status ->
+            repository.findIncompletePublicationsByEventAndTargetIdentifier(
+                event, PROBE_LISTENER)));
   }
 }

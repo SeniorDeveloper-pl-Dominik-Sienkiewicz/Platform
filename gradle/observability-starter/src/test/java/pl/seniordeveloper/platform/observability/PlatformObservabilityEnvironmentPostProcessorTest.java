@@ -65,10 +65,9 @@ class PlatformObservabilityEnvironmentPostProcessorTest {
     assertThat(environment.getProperty("management.endpoint.health.probes.enabled"))
         .isEqualTo("false");
     assertThat(environment.getPropertySources().stream().reduce((first, second) -> second))
-        .hasValueSatisfying(
-            last ->
-                assertThat(last.getName())
-                    .isEqualTo(PlatformObservabilityEnvironmentPostProcessor.PROPERTY_SOURCE));
+        .hasValueSatisfying(last ->
+            assertThat(last.getName())
+                .isEqualTo(PlatformObservabilityEnvironmentPostProcessor.PROPERTY_SOURCE));
   }
 
   @Test

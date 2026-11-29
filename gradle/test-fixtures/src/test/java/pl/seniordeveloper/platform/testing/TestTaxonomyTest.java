@@ -46,10 +46,8 @@ class TestTaxonomyTest {
   void postgresIntegrationTestStartsBootOnThePlatformContainer() {
     assertThat(AnnotationSupport.isAnnotated(Postgres.class, SpringBootTest.class)).isTrue();
     assertThat(AnnotationSupport.findAnnotation(Postgres.class, Import.class))
-        .hasValueSatisfying(
-            imported ->
-                assertThat(imported.value())
-                    .containsExactly(PlatformSharedPostgresContainer.class));
+        .hasValueSatisfying(imported ->
+            assertThat(imported.value()).containsExactly(PlatformSharedPostgresContainer.class));
   }
 
   @Test

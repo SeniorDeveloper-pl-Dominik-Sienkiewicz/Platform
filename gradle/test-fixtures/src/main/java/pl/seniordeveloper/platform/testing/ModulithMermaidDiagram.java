@@ -74,13 +74,11 @@ final class ModulithMermaidDiagram {
       ApplicationModule module, ApplicationModules modules) {
     Map<String, Set<Relation>> relations = new TreeMap<>();
     module.getDirectDependencies(modules).stream()
-        .forEach(
-            dependency ->
-                relations
-                    .computeIfAbsent(
-                        nodeId(dependency.getTargetModule()),
-                        target -> EnumSet.noneOf(Relation.class))
-                    .add(Relation.of(dependency.getDependencyType())));
+        .forEach(dependency ->
+            relations
+                .computeIfAbsent(
+                    nodeId(dependency.getTargetModule()), target -> EnumSet.noneOf(Relation.class))
+                .add(Relation.of(dependency.getDependencyType())));
     for (var kinds : relations.values()) {
       if (kinds.size() > 1) {
         kinds.remove(Relation.DEPENDS_ON);

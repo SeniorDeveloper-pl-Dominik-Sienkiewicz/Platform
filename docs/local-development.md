@@ -2,7 +2,7 @@
 
 ## Bootstrap
 
-Frontend requirements: Node.js ≥ 22.13 (this repository is built with Node 24) and pnpm
+Frontend requirements: Node.js ≥ 22.13 (this repository is built with Node 26) and pnpm
 11.29.0.
 
 ```bash

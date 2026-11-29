@@ -19,12 +19,11 @@ class PostgresDatabasePerContextTest {
     assertThat(
             AnnotationSupport.findAnnotation(
                 PlatformPostgresDatabasePerContext.class, Import.class))
-        .hasValueSatisfying(
-            imported ->
-                assertThat(imported.value())
-                    .containsExactly(
-                        PlatformSharedPostgresContainer.class,
-                        PostgresDatabasePerContextRegistrar.class));
+        .hasValueSatisfying(imported ->
+            assertThat(imported.value())
+                .containsExactly(
+                    PlatformSharedPostgresContainer.class,
+                    PostgresDatabasePerContextRegistrar.class));
   }
 
   @Test

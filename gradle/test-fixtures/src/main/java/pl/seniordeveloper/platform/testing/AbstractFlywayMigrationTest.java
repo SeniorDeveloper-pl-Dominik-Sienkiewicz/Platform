@@ -87,32 +87,29 @@ public abstract class AbstractFlywayMigrationTest {
   static List<String> violations(Map<String, List<String>> relativePathsByRoot) {
     var violations = new ArrayList<String>();
     var byVersion = new TreeMap<String, List<String>>();
-    relativePathsByRoot.forEach(
-        (root, paths) ->
-            paths.forEach(
-                path -> {
-                  var name = path.substring(path.lastIndexOf('/') + 1);
-                  if (!FLYWAY_NAME.matcher(name).matches()) {
-                    violations.add(
-                        path
-                            + " in "
-                            + root
-                            + " is not a Flyway name (V<version>__<description>.sql or R__<description>.sql)");
-                    return;
-                  }
-                  Matcher version = VERSION.matcher(name);
-                  if (version.find()) {
-                    byVersion
-                        .computeIfAbsent(normalized(version.group(1)), key -> new ArrayList<>())
-                        .add(path + " in " + root);
-                  }
-                }));
-    byVersion.forEach(
-        (version, migrations) -> {
-          if (migrations.size() > 1) {
-            violations.add("duplicate version " + version + ": " + String.join(", ", migrations));
+    relativePathsByRoot.forEach((root, paths) ->
+        paths.forEach(path -> {
+          var name = path.substring(path.lastIndexOf('/') + 1);
+          if (!FLYWAY_NAME.matcher(name).matches()) {
+            violations.add(
+                path
+                    + " in "
+                    + root
+                    + " is not a Flyway name (V<version>__<description>.sql or R__<description>.sql)");
+            return;
           }
-        });
+          Matcher version = VERSION.matcher(name);
+          if (version.find()) {
+            byVersion
+                .computeIfAbsent(normalized(version.group(1)), key -> new ArrayList<>())
+                .add(path + " in " + root);
+          }
+        }));
+    byVersion.forEach((version, migrations) -> {
+      if (migrations.size() > 1) {
+        violations.add("duplicate version " + version + ": " + String.join(", ", migrations));
+      }
+    });
     return violations;
   }
 

@@ -127,9 +127,8 @@ public final class PlatformArchRules {
         "use a Platform Testcontainers configuration",
         javaClass ->
             javaClass.getDirectDependenciesFromSelf().stream()
-                .anyMatch(
-                    dependency ->
-                        PLATFORM_CONTAINERS.contains(dependency.getTargetClass().getFullName())));
+                .anyMatch(dependency ->
+                    PLATFORM_CONTAINERS.contains(dependency.getTargetClass().getFullName())));
   }
 
   private static ArchCondition<JavaClass> beTaggedIntegration() {
