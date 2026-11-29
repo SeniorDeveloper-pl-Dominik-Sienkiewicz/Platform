@@ -202,7 +202,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ steps.changes.outputs.build == 'true' }}
         with:
-          node-version: "24"
+          node-version: "26"
       - name: Authenticate the last personal-scope release for the migration smoke
         if: ${{ steps.release.outputs.version == '1.13.1' }}
         env:
@@ -411,7 +411,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
       - name: renovate-config-validator --strict
         run: npx --yes --package "renovate@$(< .github/renovate-version)" -- renovate-config-validator --strict renovate.json default.json
 
@@ -592,7 +592,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.29.0
+          version: 12.23.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
