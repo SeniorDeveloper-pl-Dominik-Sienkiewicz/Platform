@@ -20,6 +20,15 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-29
+
+### Consumer action required
+
+- Review the upstream migration for “update dependency jsdom to v31” before adopting this Platform release.
+### Changed
+
+- update dependency jsdom to v31 (d841809)
+
 ## [2.2.2] - 2026-11-29
 
 ### Consumer action required
