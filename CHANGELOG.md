@@ -20,6 +20,16 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-11-29
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- update frontend canon (583fd9a)
+
 ## [2.2.1] - 2026-11-28
 
 ### Consumer action required
