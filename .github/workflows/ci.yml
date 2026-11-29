@@ -130,7 +130,7 @@ jobs:
   # konsumenta, a do obrazu trafia wyłącznie jako sekret BuildKit github_token, nigdy jako build-arg.
   # Koszt ograniczony: PR i push do main budują obraz tylko, gdy zmieniło się jego wejście (Dockerfile,
   # next.config.ts, npmrc, generator, ten workflow); cron i wywołanie z Release (ref = tag) budują zawsze, bo nowe
-  # wydanie i dryf node:24-slim, npm czy Next zmieniają wynik bez żadnej zmiany w repo.
+  # wydanie i dryf node:26-slim, npm czy Next zmieniają wynik bez żadnej zmiany w repo.
   # Bloki między markerami frontend-image-* uruchamia templates/tests/ci-frontend-image.test.sh.
   frontend-image:
     name: Frontend image — templates/Dockerfile.frontend
@@ -572,7 +572,7 @@ jobs:
           done
           exit $fail
 
-  # Dwie nogi: Node 24 (wersja Platform) i 22.13.0 — dolna granica engines.node paczek, którą konsumenci mogą
+  # Dwie nogi: Node 26 (wersja Platform) i 22.13.0 — dolna granica engines.node paczek, którą konsumenci mogą
   # uruchamiać; bez tej nogi deklarowana granica nigdy nie była wykonywana (N-REL-4).
   frontend:
     name: Frontend (Node ${{ matrix.node }}) — install + lint + typecheck + test
@@ -581,7 +581,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["22.13.0", "24"]
+        node: ["22.13.0", "26"]
     defaults:
       run:
         working-directory: frontend
@@ -592,7 +592,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 12.23.0
+          package_json_file: frontend/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}

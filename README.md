@@ -311,7 +311,7 @@ use. The logos only identify the services.
 | <img src="https://cdn.simpleicons.org/apachemaven" alt="Maven Central" height="20"> | Maven Central | Every dependency that is not a Platform artifact | `mavenCentral()` declared by `seniordev.settings-conventions` | Every consumer build |
 | | Foojay Disco API | Downloads the JDK 27 toolchain on a machine without it | `org.gradle.toolchains.foojay-resolver-convention`, applied by `seniordev.settings-conventions` | Local builds; the reusable workflows install the JDK with `setup-java` instead |
 | <img src="https://cdn.simpleicons.org/sonarqubecloud" alt="SonarQube Cloud" height="20"> | SonarQube Cloud | Static analysis and coverage of consumer code in the `dominiksienkiewicz` organization | `org.sonarqube` Gradle plugin, applied by `seniordev.quality-conventions` or `seniordev.sonar-conventions`; `https://sonarcloud.io` | Consumers; Platform does not analyse itself ([ADR-0012](docs/adr/0012-platform-scans-itself-in-sonarqube-cloud.md) is superseded) |
-| <img src="https://cdn.simpleicons.org/docker" alt="Docker Hub" height="20"> | Docker Hub | Base images of the canonical Dockerfiles (`sapmachine:27-jre`, `node:24-slim`); `upstream-canary.yml` looks for an `eclipse-temurin` image of the toolchain | `FROM` in `templates/Dockerfile.backend` and `templates/Dockerfile.frontend`; `docker manifest inspect` | On |
+| <img src="https://cdn.simpleicons.org/docker" alt="Docker Hub" height="20"> | Docker Hub | Base images of the canonical Dockerfiles (`sapmachine:27-jre`, `node:26-slim`); `upstream-canary.yml` looks for an `eclipse-temurin` image of the toolchain | `FROM` in `templates/Dockerfile.backend` and `templates/Dockerfile.frontend`; `docker manifest inspect` | On |
 | | Grype | The blocking CVE gate for SBOMs and images | `anchore/scan-action` in `security-scan.yml`, `container-scan.yml`, `deploy.yml`, `canon-cve-scan.yml` and `upstream-canary.yml` | On |
 | <img src="https://cdn.simpleicons.org/trivy/1904DA/ffffff" alt="Trivy" height="20"> | Trivy | The second gate on a pushed image digest | `aquasecurity/setup-trivy` and `trivy image` in `deploy.yml` | With `scan-images` |
 | <img src="https://cdn.simpleicons.org/snyk/4C4A73/ffffff" alt="Snyk" height="20"> | Snyk | A non-blocking second opinion on images and a monitoring dashboard | Snyk CLI in the digest-pinned `snyk/snyk:docker` image, `SNYK_TOKEN` | Only when the caller passes a Snyk token |
@@ -427,8 +427,8 @@ reusable CI workflows install it with `setup-java` instead ([`docs/versions.md`]
 runtime image is `sapmachine:27-jre`.
 Platform supports consumers on Gradle 9.8.1 or newer. TestKit builds a consumer on that minimum with JDK 27. Platform's own wrappers run
 the catalog's version, 9.9.2, and `platform-bump` moves an older consumer wrapper up to it, never a newer one down.
-Node.js ≥ 22.13 (built with Node 24) and pnpm 11.29.0 for the frontend packages, which declare the
-Node range in `engines`; CI runs the frontend workspace on both Node 22.13.0 and 24. Earlier releases
+Node.js ≥ 22.13 (built with Node 26) and pnpm 11.29.0 for the frontend packages, which declare the
+Node range in `engines`. CI runs the frontend workspace on Node 22.13.0 and 26. Earlier releases
 are in the [compatibility matrix](docs/compatibility.md). Every Monday `upstream-canary.yml` builds a
 starter on the current Gradle release candidate and watches for an `eclipse-temurin` image of the
 toolchain; each finding opens or updates one issue, and its next-JDK leg builds the starter on an early-access

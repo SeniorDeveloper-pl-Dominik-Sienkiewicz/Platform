@@ -187,7 +187,7 @@ template is image-neutral.
 
 ## Frontend runtime image
 
-`templates/Dockerfile.frontend` runs Next.js standalone on `node:24-slim`, the Node major of
+`templates/Dockerfile.frontend` runs Next.js standalone on `node:26-slim`, the Node major of
 `frontend/.nvmrc`. Slim (Debian, glibc) rather than alpine (musl): `npm ci --ignore-scripts` installs
 the prebuilt glibc binaries of `sharp` and other native packages as optionalDependencies, exactly as on
 the Ubuntu CI runners, so the image runs the dependency tree CI tested. The token reaches only the
