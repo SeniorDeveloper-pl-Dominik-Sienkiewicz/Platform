@@ -168,10 +168,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.29.0
+          version: 12.23.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@seniordeveloper-pl-dominik-sienkiewicz"
       # --ignore-scripts: publikacja nie potrzebuje skryptów lifecycle zależności (patrz ci.yml).
@@ -266,7 +266,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@seniordeveloper-pl-dominik-sienkiewicz"
       - name: Every published artifact carries the version
@@ -328,7 +328,7 @@ jobs:
           java-version: "27"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@seniordeveloper-pl-dominik-sienkiewicz"
       - name: Resolve the release as a consumer
@@ -360,7 +360,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@seniordeveloper-pl-dominik-sienkiewicz"
       - name: Build the credential-free assets
