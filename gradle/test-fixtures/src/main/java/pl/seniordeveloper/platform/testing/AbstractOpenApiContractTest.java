@@ -135,22 +135,18 @@ public abstract class AbstractOpenApiContractTest {
             controller,
             (MethodIntrospector.MetadataLookup<RequestMappingInfo>)
                 method -> reader.readMapping(method, controller));
-    mappings.forEach(
-        (method, info) -> {
-          Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
-          if (methods.isEmpty()) {
-            problems.add(
-                controller.getName() + "#" + method.getName() + " has no explicit HTTP method");
-            return;
-          }
-          info.getPatternValues()
-              .forEach(
-                  path ->
-                      methods.forEach(
-                          m ->
-                              operations.add(
-                                  new Operation(m.name().toLowerCase(Locale.ROOT), path))));
-        });
+    mappings.forEach((method, info) -> {
+      Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+      if (methods.isEmpty()) {
+        problems.add(
+            controller.getName() + "#" + method.getName() + " has no explicit HTTP method");
+        return;
+      }
+      info.getPatternValues()
+          .forEach(path ->
+              methods.forEach(
+                  m -> operations.add(new Operation(m.name().toLowerCase(Locale.ROOT), path))));
+    });
   }
 
   static List<String> drift(JsonNode spec, Implemented implemented, Set<String> ignoredPrefixes) {
@@ -163,16 +159,14 @@ public abstract class AbstractOpenApiContractTest {
       Map<String, Operation> operationIds = new HashMap<>();
       paths
           .properties()
-          .forEach(
-              path ->
-                  path.getValue().properties().stream()
-                      .filter(entry -> HTTP_METHODS.contains(entry.getKey()))
-                      .forEach(
-                          entry -> {
-                            Operation operation = new Operation(entry.getKey(), path.getKey());
-                            documented.add(operation);
-                            checkOperation(operation, entry.getValue(), operationIds, drift);
-                          }));
+          .forEach(path ->
+              path.getValue().properties().stream()
+                  .filter(entry -> HTTP_METHODS.contains(entry.getKey()))
+                  .forEach(entry -> {
+                    Operation operation = new Operation(entry.getKey(), path.getKey());
+                    documented.add(operation);
+                    checkOperation(operation, entry.getValue(), operationIds, drift);
+                  }));
     }
     checkReferences(spec, spec, drift);
     Set<Operation> implementedOperations =

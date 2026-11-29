@@ -65,71 +65,65 @@ class ServerErrorSpanStatusTest {
   @Test
   @DisplayName("A 500 the handler writes itself, without an exception, marks the server span ERROR")
   void aServerErrorWithoutAnExceptionMarksTheServerSpanAsAnError() {
-    runner.run(
-        context -> {
-          serve(context, answering(500));
+    runner.run(context -> {
+      serve(context, answering(500));
 
-          SpanData span = serverSpan();
-          assertThat(span.getAttributes().get(OUTCOME)).isEqualTo("SERVER_ERROR");
-          assertThat(span.getStatus()).isEqualTo(StatusData.error());
-          assertThat(span.getEvents()).isEmpty();
-        });
+      SpanData span = serverSpan();
+      assertThat(span.getAttributes().get(OUTCOME)).isEqualTo("SERVER_ERROR");
+      assertThat(span.getStatus()).isEqualTo(StatusData.error());
+      assertThat(span.getEvents()).isEmpty();
+    });
   }
 
   @ParameterizedTest(name = "A {0} leaves the status of the server span unset")
   @ValueSource(ints = {200, 404})
   @DisplayName("A success or a client error leaves the status of the server span unset")
   void aSuccessOrAClientErrorLeavesTheStatusUnset(int status) {
-    runner.run(
-        context -> {
-          serve(context, answering(status));
+    runner.run(context -> {
+      serve(context, answering(status));
 
-          assertThat(serverSpan().getStatus()).isEqualTo(StatusData.unset());
-        });
+      assertThat(serverSpan().getStatus()).isEqualTo(StatusData.unset());
+    });
   }
 
   @Test
   @DisplayName("A client span is not marked ERROR, even with the outcome SERVER_ERROR")
   void aClientSpanIsNotMarkedAsAnError() {
-    runner.run(
-        context -> {
-          Observation.createNotStarted(
-                  "http.client.requests",
-                  () -> new SenderContext<>((carrier, key, value) -> {}, Kind.CLIENT),
-                  context.getBean(ObservationRegistry.class))
-              .lowCardinalityKeyValue("outcome", "SERVER_ERROR")
-              .observe(() -> {});
+    runner.run(context -> {
+      Observation.createNotStarted(
+              "http.client.requests",
+              () -> new SenderContext<>((carrier, key, value) -> {}, Kind.CLIENT),
+              context.getBean(ObservationRegistry.class))
+          .lowCardinalityKeyValue("outcome", "SERVER_ERROR")
+          .observe(() -> {});
 
-          assertThat(ended.spans)
-              .singleElement()
-              .satisfies(
-                  span -> {
-                    assertThat(span.getKind()).isEqualTo(SpanKind.CLIENT);
-                    assertThat(span.getStatus().getStatusCode()).isNotEqualTo(StatusCode.ERROR);
-                  });
-        });
+      assertThat(ended.spans)
+          .singleElement()
+          .satisfies(span -> {
+            assertThat(span.getKind()).isEqualTo(SpanKind.CLIENT);
+            assertThat(span.getStatus().getStatusCode()).isNotEqualTo(StatusCode.ERROR);
+          });
+    });
   }
 
   @Test
   @DisplayName("A thrown exception keeps its ERROR status, its description and its exception event")
   void aThrownExceptionKeepsItsOwnErrorStatus() {
-    runner.run(
-        context -> {
-          assertThatIllegalStateException()
-              .isThrownBy(
-                  () ->
-                      serve(
-                          context,
-                          (request, response) -> {
-                            throw new IllegalStateException("Missing handler for request type");
-                          }))
-              .withMessage("Missing handler for request type");
+    runner.run(context -> {
+      assertThatIllegalStateException()
+          .isThrownBy(() ->
+              serve(
+                  context,
+                  (request, response) -> {
+                    throw new IllegalStateException("Missing handler for request type");
+                  }))
+          .withMessage("Missing handler for request type");
 
-          SpanData span = serverSpan();
-          assertThat(span.getStatus())
-              .isEqualTo(StatusData.create(StatusCode.ERROR, "Missing handler for request type"));
-          assertThat(span.getEvents()).extracting("name").containsExactly("exception");
-        });
+      SpanData span = serverSpan();
+      assertThat(span.getStatus())
+          .isEqualTo(StatusData.create(StatusCode.ERROR, "Missing handler for request type"));
+      assertThat(span.getEvents()).extracting("name").containsExactly("exception");
+    });
   }
 
   @Test
@@ -138,11 +132,10 @@ class ServerErrorSpanStatusTest {
     new ApplicationContextRunner()
         .withClassLoader(new FilteredClassLoader(OtelSpan.class))
         .withConfiguration(AutoConfigurations.of(tracingAutoConfigurations()))
-        .run(
-            context ->
-                assertThat(context.getBeansOfType(ObservationFilter.class).values())
-                    .noneMatch(
-                        filter -> filter.getClass().getName().startsWith(starterPackagePrefix())));
+        .run(context ->
+            assertThat(context.getBeansOfType(ObservationFilter.class).values())
+                .noneMatch(
+                    filter -> filter.getClass().getName().startsWith(starterPackagePrefix())));
   }
 
   private static void serve(AssertableApplicationContext context, FilterChain chain)

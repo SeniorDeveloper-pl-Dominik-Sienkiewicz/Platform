@@ -78,13 +78,10 @@ class PlatformTestTaskGuardTest {
     System.setProperty(PlatformTestTaskGuard.MODE_PROPERTY, "warn");
 
     String stderr =
-        stderrOf(
-            () ->
-                assertThatCode(
-                        () ->
-                            PlatformTestTaskGuard.requireIntegrationTask(
-                                "PlatformSharedPostgresContainer"))
-                    .doesNotThrowAnyException());
+        stderrOf(() ->
+            assertThatCode(() ->
+                    PlatformTestTaskGuard.requireIntegrationTask("PlatformSharedPostgresContainer"))
+                .doesNotThrowAnyException());
 
     assertThat(stderr)
         .contains("WARNING: " + FIX)
