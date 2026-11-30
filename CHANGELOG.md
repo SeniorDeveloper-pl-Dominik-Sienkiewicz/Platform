@@ -20,6 +20,16 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-11-30
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- update dependency @types/react to v19.3.3 (8bd204a)
+
 ## [2.3.1] - 2026-11-29
 
 ### Consumer action required
