@@ -20,6 +20,16 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-11-30
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- update gradle to v9.9.3 (7fd1044)
+
 ## [2.3.2] - 2026-11-30
 
 ### Consumer action required
