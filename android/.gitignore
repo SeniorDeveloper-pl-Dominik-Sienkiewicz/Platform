@@ -1,0 +1,9 @@
+# Local Android SDK and signing settings.
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Native build output.
+.cxx/
+.externalNativeBuild/
