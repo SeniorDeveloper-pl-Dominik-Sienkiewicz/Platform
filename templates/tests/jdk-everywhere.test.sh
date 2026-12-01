@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Jeden JDK wszędzie (ADR-0034), przypadek po przypadku: workflowy, build-logic, moduły, SDKMAN i kryteria demona równają
-# się wpisowi `java` katalogu, a oba startery przypinają JVM demona Gradle'a.
+# JDK ramy JVM (ADR-0034): workflowy, build-logic, moduły, SDKMAN i kryteria demona odpowiadają katalogowi.
+# Android CI uruchamia wrapper konsumenta na JDK wybranym przez wejście workflowu.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # --- one-jdk ---
-# Jeden JDK wszędzie (ADR-0034): JDK, na którym biegnie Gradle, bytecode build-logic i modułów Platform, workflowy,
+# Jeden JDK ramy JVM (ADR-0034): JDK, na którym biegnie Gradle, bytecode build-logic i modułów Platform, workflowy,
 # SDKMAN i kryteria demona starterów równają się wpisowi `java` katalogu (toolchain kanonu).
 # Najstarszy Gradle konsumenta musi umieć wystartować na tym JDK (9.6.1 pada na JDK 27: Groovy, class file 71).
 (
@@ -19,12 +19,23 @@ for workflow in "$root"/.github/workflows/*.yml; do
   name=$(basename "$workflow")
   # Domyślna wartość inputu java-version (JDK uruchamiający Gradle'a).
   default=$(awk '/^      java-version:/ { inside = 1; next } inside && /^      [a-z]/ { inside = 0 } inside && /default:/ { gsub(/[" ]/, "", $2); print $2; exit }' "$workflow")
-  [[ -z "$default" || "$default" == "$canon" ]] ||
-    fail "$name: input java-version defaults to $default; Gradle must run on Java $canon (catalog entry java)"
+  expected=$canon
+  if [[ "$name" == android-ci.yml ]]; then
+    expected=17
+    [[ -n "$default" ]] || fail "$name: input java-version must default to Java $expected"
+    awk '
+      /^      - / { setup_java = 0 }
+      /^      (- |  )uses: actions\/setup-java@/ { setup_java = 1 }
+      setup_java && $0 == "          java-version: ${{ inputs.java-version }}" { uses_input = 1 }
+      END { exit !uses_input }
+    ' "$workflow" || fail "$name: setup-java must use the java-version input"
+  fi
+  [[ -z "$default" || "$default" == "$expected" ]] ||
+    fail "$name: input java-version defaults to $default; expected Java $expected"
   # Literalne java-version w krokach setup-java; wyrażenia (${{ … }}) i wersje EA canary pomija.
   while IFS= read -r literal; do
-    [[ "$literal" == "$canon" ]] ||
-      fail "$name: setup-java installs java-version $literal; every JDK of the workflows must be Java $canon"
+    [[ "$literal" == "$expected" ]] ||
+      fail "$name: setup-java installs Java $literal; expected Java $expected"
   done < <(sed -n 's/^ *java-version: *"\([0-9][0-9]*\)" *$/\1/p' "$workflow")
 done
 
@@ -49,7 +60,7 @@ minimum=$(sed -n 's/^minimumConsumerGradle=//p' "$root/gradle/build-logic/gradle
 [[ "$(printf '%s\n%s\n' "$gradle_floor" "$minimum" | sort -V | head -n 1)" == "$gradle_floor" ]] ||
   fail "minimumConsumerGradle=$minimum cannot start on Java $canon; the floor is Gradle $gradle_floor"
 
-echo "OK: Gradle, build-logic, workflows, SDKMAN and daemon criteria all use Java $canon"
+echo "OK: the JVM stack uses Java $canon and Android CI defaults to Java 17 with a caller override"
 )
 
 # --- daemon-jvm-criteria ---

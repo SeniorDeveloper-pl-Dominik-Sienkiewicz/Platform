@@ -29,13 +29,14 @@ That split put two JDKs on every developer machine and every CI job, and in prac
 - The Kotlin embedded in Gradle 9.8.1 (2.4.10) targets at most JVM 26, so `build-logic` pins its
   bytecode to 26 for Kotlin and Java, explicitly, rather than letting Kotlin fall back with a target
   mismatch warning. Platform's Java modules compile to 27.
-- Every Platform workflow installs that JDK, and the `java-version` input of the reusable workflows
-  defaults to it. The separate `toolchain-java-version` input stays, so a consumer or a canary can try a
-  newer toolchain without moving Gradle.
+- Workflows that use the Platform JVM stack install that JDK, and their `java-version` input defaults
+  to it. The separate `toolchain-java-version` input lets a consumer or a canary try a newer toolchain
+  without moving Gradle. [Android CI](../reusable-workflows.md#android-ciyml) uses the consumer's
+  wrapper and lets the caller choose its JDK, with Java 17 as the workflow default.
 - The SDKMAN files and the daemon JVM criteria of the JVM starters name the same JDK.
 - The oldest consumer Gradle (`minimumConsumerGradle`) is 9.8.1, the first Gradle that starts on JDK 27.
-- `templates/tests/jdk-everywhere.test.sh` fails when any of these leaves the catalog's `java`, or the
-  minimum falls below the first Gradle that starts on it.
+- `templates/tests/jdk-everywhere.test.sh` checks the JVM stack against the catalog's `java`, the
+  Gradle minimum for that JDK and the Android CI JDK input separately.
 - Moving consumers is a MINOR release with consumer action, per
   [ADR-0002](0002-release-and-versioning-contract.md). The release migration `1.8.0-gradle-jdk-27` moves a
   literal `java-version` of the callers of Platform's reusable workflows and `.sdkmanrc`; daemon criteria
