@@ -20,6 +20,36 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-02
+
+### Consumer action required
+
+- Replace libs.boot.starter.actuator with implementation("org.springframework.boot:spring-boot-starter-actuator") in any build that uses the alias. Resolve it without a version through the Spring Boot or Platform BOM. (97ca952)
+
+### Added
+
+- simplify dependency ownership and integration (c23cc40)
+- let applications own the Playwright version (7ce69b5)
+- add shared mobile build and lint checks (78b7d67)
+
+### Changed
+
+- update pnpm to v12 (3c9caa9)
+- update github-actions to v26 (b848531)
+- update dependency renovate to v44.251.0 (a0b5610)
+- update dependency eslint to v10.16.0 (f29e64a)
+- remove the Actuator catalog alias (60b588e)
+- require evidence for shared dependency versions (b99289b)
+- separate dependency updates from releases (924f4d1)
+- prepare iOS and Android directories (c7755c9)
+
+### Fixed
+
+- align pnpm compatibility and complete ArchUnit Javadoc (a1b9f42)
+- restore Android runner and frontend export runtime (c89c93f)
+- align the Gradle matrix and Android JDK check (be74507)
+- synchronize the Gradle 9.9.3 pins (418fd70)
+
 ## [2.3.3] - 2026-11-30
 
 ### Consumer action required
