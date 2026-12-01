@@ -390,20 +390,24 @@ consumer takes all of them or a few: no standard streams, no `java.util.logging`
 no field injection, `@Transactional` methods that are not private, `@RestController` methods that return
 no JPA `@Entity`, and the integration tag on every class that uses a platform container. It needs
 `com.tngtech.archunit:archunit-junit5` on the test classpath, which `seniordev.spring-modulith-conventions`
-adds; others declare `libs.archunit.junit5`. `HexagonalRules.of(domain, application, adapter)` adds the
-ports-and-adapters rules. Freeze the existing violations of a rule with `FreezingArchRule.freeze(rule)`:
+adds. Other projects declare `libs.archunit.junit5`. Select the rules and package patterns for each
+application. Each named field runs as its own test. Use `FreezingArchRule.freeze(rule)` to freeze
+existing violations of a selected rule.
 
 ```java
 @AnalyzeClasses(packagesOf = Application.class, importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
-  @ArchTest ArchTests platform = ArchTests.in(PlatformArchRules.class);
+  @ArchTest static final ArchRule noFieldInjection = PlatformArchRules.NO_FIELD_INJECTION;
 
-  @ArchTest
-  void hexagonal(JavaClasses classes) {
-    HexagonalRules.of("..domain..", "..application..", "..adapter..").forEach(rule -> rule.check(classes));
-  }
+  @ArchTest static final ArchRule domainWithoutFrameworks =
+      HexagonalRules.domainIsFreeOfFrameworks("..domain..");
 }
 ```
+
+The other named hexagonal rules are `domainDependsOnNothingOutsideItself`,
+`applicationReachesAdaptersThroughPorts` and `outboundAdaptersDoNotDependOnInboundAdapters`.
+`HexagonalRules.of(domain, application, adapter)` still groups the first three hexagonal rules.
+Use `ArchTests.in(PlatformArchRules.class)` to opt into every general rule, including future additions.
 
 `AbstractArchitectureTest` is that test ready-made ([ADR-0038](adr/0038-shared-architecture-test.md)): a
 subclass with `@AnalyzeClasses` runs every `PlatformArchRules` rule, the three `HexagonalRules.of(...)` rules

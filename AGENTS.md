@@ -54,10 +54,6 @@ consumer's `AGENTS.md`.
 `platform-bump` writes the block below into the `AGENTS.md` of every consumer, with `{{VERSION}}` filled in as the
 release it bumps to (`frontend/packages/versions/bin/sync-agents-block.py`). Its source is
 `templates/agents/platform-block.md`; this copy must stay identical, which `templates/tests/agent-docs.test.sh` checks.
-The same bump writes `templates/agents/backend-block.md` into `backend/AGENTS.md` and
-`templates/agents/frontend-block.md` into `frontend/AGENTS.md`, filled with the stack of that release: the backend
-from `frontend/packages/versions/agents/stack.json`, which `scripts/agents-stack.py` regenerates after a catalog
-change, and the frontend from `versions.json`.
 
 <!-- BEGIN platform-agents v{{VERSION}} (managed by platform-bump; edits inside these markers are replaced) -->
 
@@ -65,6 +61,7 @@ change, and the frontend from `versions.json`.
 
 For a repository that pins [SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform) {{VERSION}}.
 The full rule sheet of that release: https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/v{{VERSION}}/docs/consumer-agents.md
+Read the shared stack in the release's [JVM catalog](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/v{{VERSION}}/gradle/catalog/libs.versions.toml) and [frontend canon](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/v{{VERSION}}/frontend/packages/versions/versions.json).
 
 - Platform owns the frame: Java, Gradle, the Spring BOMs, the libraries in `libs` and the frontend canon. Never
   give a frame library another version; `platformDependencyCheck` and `platform-versions-check` fail the build

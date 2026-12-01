@@ -106,33 +106,3 @@ test("the target release adds only missing toolchain companions in the section t
   assert.equal(withoutToolchain.migrate().status, 0);
   assert.equal(withoutToolchain.raw(), initial);
 });
-
-test("frontend agent instructions name the native TypeScript compiler version while preserving plain historic pins", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "platform-compiler-version-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const template = join(root, "template.md");
-  writeFileSync(
-    template,
-    "<!-- BEGIN platform-agents-frontend v{{VERSION}} -->\nTypeScript {{typescript}}\n<!-- END platform-agents-frontend -->\n",
-  );
-  const target = join(root, "AGENTS.md");
-  const canon = join(root, "versions.json");
-  for (const [pins, expected] of [
-    [versions, "7.0.2"],
-    [{ typescript: "6.0.3" }, "6.0.3"],
-  ]) {
-    writeFileSync(canon, JSON.stringify({ versions: pins }));
-    const synced = spawnSync("python3", [
-      join(source, "bin/sync-agents-block.py"),
-      template,
-      "2.0.2",
-      target,
-      canon,
-    ]);
-    assert.equal(synced.status, 0, synced.stderr.toString());
-    assert.equal(
-      readFileSync(target, "utf8").split("\n")[1],
-      `TypeScript ${expected}`,
-    );
-  }
-});

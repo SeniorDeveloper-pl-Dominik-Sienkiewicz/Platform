@@ -1,6 +1,6 @@
 # Reusable workflows: the caller contract
 
-Platform ships 12 reusable workflows. This page lists what a caller must provide to each: the
+Platform ships 13 reusable workflows. This page lists what a caller must provide to each: the
 `permissions` it grants, the secrets and variables it passes, and a snippet to copy. Inputs, their
 types and defaults are described in the workflow files themselves (every input has a
 `description:`); this page links to them instead of repeating them.
@@ -420,7 +420,7 @@ crossed releases affects this repository, what it does not use, and what needs a
   next run retries. The body is cut to fit GitHub's limit, keeping the start of the impact report and the end of the
   bump log, with a note saying what was cut.
 - The second job applies only what `platform-bump` changes: the pins, lockfiles and verification metadata, the
-  Gradle wrapper, the agent blocks and the files of its upgrade migrations. In workflow files only Platform
+  Gradle wrapper, root agent guidance and the files of its upgrade migrations. In workflow files only Platform
   workflow references, `platform-ref:` and JDK version lines may change, `gradlew` only together with a new wrapper
   version, and `gradle-wrapper.jar` only as the jar Gradle publishes for the old or the new wrapper version. Any
   other change fails the run before anything is pushed; run `scripts/platform-bump.sh` locally then and review
@@ -665,4 +665,39 @@ Inputs:
 | `platform-ref` | string | required | The exact Platform tag the caller pins, e.g. v1.13.0; scripts/promote-image.sh is taken from it. |
 | `build-timeout-minutes` | number | `30` | Minutes before the build-push job of deploy.yml is cancelled; GitHub's default is 360. |
 | `promote-timeout-minutes` | number | `5` | Minutes before the promote job is cancelled; GitHub's default is 360. |
+<!-- /docs-gen -->
+
+## verify-image.yml
+
+Use this workflow after a caller builds and pushes a GHCR image. Pass the full reference of a runnable
+image manifest with `@sha256:<digest>`. For a multi-platform image or a build that publishes an index
+with provenance, select the image manifest digest for the target platform. Grype and Trivy scan that
+digest for findings with a fix. Trivy uses the caller's `.trivyignore.yaml` when present. After both
+scans pass, the signing job signs the same digest with cosign and returns it in `signed-image`.
+
+The calling job needs `contents: read`, `packages: write` and `id-token: write`. Grant its repository
+access to the GHCR package. The scan job uses `packages: read`, and the signing job receives the OIDC
+identity in a job without a checkout. The caller can give the signed reference to its GitOps flow.
+Before rollout, verify the signer identity against the cluster's admission policy.
+[Signing and verification](security-scanning.md#standalone-image-verification)
+
+```yaml
+jobs:
+  image:
+    needs: build
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/verify-image.yml@vX.Y.Z
+    with:
+      image: ${{ needs.build.outputs.image }}
+```
+
+<!-- docs-gen:inputs verify-image.yml -->
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `image` | string | required | Full GHCR reference of one image manifest, ending in @sha256:<digest>. |
+| `scan-severity` | string | `high` | Fail threshold for both scanners: negligible, low, medium, high or critical. |
+| `timeout-minutes` | number | `30` | Minutes before the scan job is cancelled. |
 <!-- /docs-gen -->

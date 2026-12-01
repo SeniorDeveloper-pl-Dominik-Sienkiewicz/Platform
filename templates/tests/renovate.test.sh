@@ -55,9 +55,10 @@ expect(canonManager, "renovate.json must manage frontend/packages/versions/versi
 if (canonManager) {
   const canon = read("frontend/packages/versions/versions.json");
   const matched = [...canon.matchAll(regex(canonManager))].map((m) => m.groups.depName);
-  const keys = Object.keys(JSON.parse(canon).versions);
+  const { versions, platformVersions } = JSON.parse(canon);
+  const keys = [...Object.keys(versions), ...Object.keys(platformVersions)];
   expect(JSON.stringify(matched.sort()) === JSON.stringify([...keys].sort()),
-    `the canon regex must match every key of versions.json and nothing else; unmatched: ${keys.filter((k) => !matched.includes(k))}`);
+    `the canon regex must match both version maps and nothing else; unmatched: ${keys.filter((k) => !matched.includes(k))}`);
   for (const [key, target, version] of [
     ["typescript", "@typescript/typescript6", "6.0.2"],
     ["typescript-native", "typescript", "7.0.2"],
@@ -106,7 +107,8 @@ preset = json.load(open(os.path.join(root, "default.json"), encoding="utf-8"))
 platform = json.load(open(os.path.join(root, "renovate.json"), encoding="utf-8"))
 with open(os.path.join(root, "gradle/catalog/libs.versions.toml"), "rb") as handle:
     catalog = tomllib.load(handle)
-canon = json.load(open(os.path.join(root, "frontend/packages/versions/versions.json"), encoding="utf-8"))["versions"]
+frontend_versions = json.load(open(os.path.join(root, "frontend/packages/versions/versions.json"), encoding="utf-8"))
+canon = frontend_versions["versions"]
 failures = []
 
 
@@ -166,6 +168,9 @@ for plugin in plugins + ["seniordev.settings-conventions", "seniordev.future-con
 for package in sorted(canon) + ["@seniordeveloper-pl-dominik-sienkiewicz/versions", "@seniordeveloper-pl-dominik-sienkiewicz/eslint-config",
                                 "@dominiksienkiewicz/versions"]:
     expect(not enabled(shared, {"manager": "npm", "depName": package}), f"Renovate must leave the frame package {package} alone")
+for package in frontend_versions["platformVersions"]:
+    expect(enabled(shared, {"manager": "npm", "depName": package}),
+           f"Renovate must update {package} when an application owns it")
 for owner in ["SeniorDeveloper-pl-Dominik-Sienkiewicz", "DominikSienkiewicz"]:
     expect(not enabled(shared, {"manager": "github-actions", "depName": f"{owner}/Platform"}),
            "Renovate must leave the references to Platform's reusable workflows alone")

@@ -16,12 +16,11 @@ block=$(awk '/<!-- BEGIN platform-agents/,/<!-- END platform-agents -->/' "$root
 cmp -s "$root/templates/agents/platform-block.md" "$root/frontend/packages/versions/agents/platform-block.md" \
   || fail 'the versions package must ship the same block'
 
-# Blok backendu trafia do każdego konsumenta z Gradle, jakiegokolwiek narzędzia migracji używa; Platform wspiera
-# każde z templates/db/, więc blok nazywa konwencję każdego z nich albo żadnego.
+# Wspólny blok nie wybiera narzędzia migracji dla repozytorium.
 tools=() named=()
 for dir in "$root"/templates/db/*/; do
   tools+=("$(basename "$dir")")
-  if grep -qiF "$(basename "$dir")" "$root/templates/agents/backend-block.md"; then named+=("$(basename "$dir")"); fi
+  if grep -qiF "$(basename "$dir")" "$root/templates/agents/platform-block.md"; then named+=("$(basename "$dir")"); fi
 done
 [[ ${#named[@]} -eq 0 || ${#named[@]} -eq ${#tools[@]} ]] \
   || fail "the backend block names only ${named[*]} of the migration tools in templates/db/ (${tools[*]})"
@@ -51,4 +50,4 @@ grep -qF 'templates/agents/platform-block.md:2: `scripts/tool.sh` reaches no con
   || fail 'the failure must name the file, line, path and the manifest'
 printf '{ "files": [ { "source": "tool.sh", "target": "scripts/tool.sh" } ] }\n' > "$fixture/templates/manifest.json"
 python3 -I "$root/scripts/check-agent-docs.py" "$fixture" > /dev/null || fail 'a template the manifest ships must pass'
-echo 'OK: the agent guidance names only commands, tasks, bins and paths that exist, consumer scripts reach consumers, the backend block names no single migration tool, and AGENTS.md carries the canon block'
+echo 'OK: the agent guidance names only commands, tasks, bins and paths that exist, consumer scripts reach consumers, the common block names no single migration tool, and AGENTS.md carries the canon block'

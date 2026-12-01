@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// canon-package-json — package.json konsumenta, który zależy od KAŻDEGO wpisu kanonu frontendu.
-// canon-cve-scan.yml rozwiązuje z niego lockfile i skanuje dokładnie te wersje, które Platform narzuca.
+// canon-package-json — package.json do skanu obu map wersji frontendu: konsumentów i samej Platformy.
+// canon-cve-scan.yml rozwiązuje z niego lockfile, który sprawdza następnie Grype.
 //
 //   node scripts/canon-package-json.mjs <ścieżka/do/versions.json> > package.json
 //
@@ -15,7 +15,8 @@ if (!canonPath) {
   process.exit(2);
 }
 
-const { versions } = JSON.parse(readFileSync(canonPath, "utf8"));
+const { versions: consumerVersions, platformVersions = {} } = JSON.parse(readFileSync(canonPath, "utf8"));
+const versions = { ...consumerVersions, ...platformVersions };
 const names = Object.keys(versions)
   .filter((name) => !name.startsWith("@seniordeveloper-pl-dominik-sienkiewicz/") && !name.startsWith("@dominiksienkiewicz/"))
   .sort();

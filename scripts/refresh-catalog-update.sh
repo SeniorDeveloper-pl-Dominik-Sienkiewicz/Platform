@@ -51,5 +51,4 @@ for key, name in boot_mirrors.items():
         sys.exit(f"Cannot update the {name} pin in gradle/catalog/libs.versions.toml.")
 catalog_path.write_text(catalog)
 PY
-python3 scripts/agents-stack.py
 bash scripts/write-verification-metadata.sh --write-locks

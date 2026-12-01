@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # platform-templates-check na lokalnych fiksturach (--canon-dir, bez sieci): DRIFT, MISSING, pliki opcjonalne,
 # wydanie bez manifestu, nieczytelny kanon — zawsze kod 0. Do tego realny templates/manifest.json Platform
-# i blok platform-bump, który odpala check obok siebie w trybie raportu.
+# oraz niezależność raportu od platform-bump.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 platform=$(cd "$here/../../../.." && pwd)
@@ -62,12 +62,8 @@ node -e '
 out=$(node "$check" --root "$real" --canon-dir "$platform/templates")
 grep -qE 'OK: [0-9]+ copied templates match the canon\.' <<<"$out" || fail "templates/manifest.json names a file templates/ lacks: $out"
 
-mkdir -p "$tmp/bin" "$tmp/link"
-awk '/^# platform-bump:templates$/{p=1} p{print} /^# platform-bump:templates-end$/{exit}' "$here/../bin/platform-bump.sh" > "$tmp/bin/platform-bump.sh"
-[[ -s "$tmp/bin/platform-bump.sh" ]] || fail 'the templates block markers are missing from platform-bump.sh'
-printf 'console.log("check", process.argv.slice(2).join(" ")); process.exit(1);\n' > "$tmp/bin/templates-check.mjs"
-ln -s "$tmp/bin/platform-bump.sh" "$tmp/link/platform-bump"
-out=$(TARGET=9.9.9 bash -c 'set -euo pipefail; source "$0"' "$tmp/link/platform-bump") || fail 'a failing check must not fail the bump'
-grep -qF 'check --ref v9.9.9' <<<"$out" || fail "platform-bump must run the check next to its real path for v\$TARGET: $out"
+if grep -qF "templates-check.mjs" "$here/../bin/platform-bump.sh"; then
+  fail 'template drift must be reported by the standalone command'
+fi
 
 echo 'OK: platform-templates-check reports drift against the pinned canon and never fails the caller'

@@ -1,0 +1,122 @@
+name: Verify and sign a GHCR image (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: "Full GHCR reference of one image manifest, ending in @sha256:<digest>."
+        type: string
+        required: true
+      scan-severity:
+        description: "Fail threshold for both scanners: negligible, low, medium, high or critical."
+        type: string
+        default: high
+      timeout-minutes:
+        description: "Minutes before the scan job is cancelled."
+        type: number
+        default: 30
+    outputs:
+      signed-image:
+        description: "The exact verified image reference, emitted after signing succeeds."
+        value: ${{ jobs.sign.outputs.image }}
+
+permissions: {}
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      image: ${{ steps.reference.outputs.image }}
+    steps:
+      - name: Validate image reference
+        id: reference
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          pattern='^ghcr\.io/[a-z0-9]+([._-]+[a-z0-9]+)*(/[a-z0-9]+([._-]+[a-z0-9]+)*)+@sha256:[0-9a-f]{64}$'
+          if [[ ! "$IMAGE" =~ $pattern ]]; then
+            echo "::error::Provide a GHCR image manifest reference by SHA-256 digest."
+            exit 1
+          fi
+          printf 'image=%s\n' "$IMAGE" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check image manifest
+        env:
+          IMAGE: ${{ steps.reference.outputs.image }}
+        run: |
+          set -o pipefail
+          # Jedna manifestacja: skan jednej platformy nie wystarcza do podpisania indeksu.
+          if ! docker buildx imagetools inspect --raw "$IMAGE" | jq -e '
+            (.mediaType == "application/vnd.oci.image.manifest.v1+json" or
+              .mediaType == "application/vnd.docker.distribution.manifest.v2+json") and
+            (.config.mediaType == "application/vnd.oci.image.config.v1+json" or
+              .config.mediaType == "application/vnd.docker.container.image.v1+json") and
+            .artifactType == null
+          ' > /dev/null; then
+            echo "::error::The digest must identify a single runnable image manifest."
+            exit 1
+          fi
+      - name: Grype scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ steps.reference.outputs.image }}
+          fail-build: true
+          severity-cutoff: ${{ inputs.scan-severity }}
+          only-fixed: true
+          output-format: table
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+      - name: Trivy scan
+        env:
+          IMAGE: ${{ steps.reference.outputs.image }}
+          SCAN_SEVERITY: ${{ inputs.scan-severity }}
+        run: |
+          case "$SCAN_SEVERITY" in
+            critical) severity=CRITICAL ;;
+            high) severity=HIGH,CRITICAL ;;
+            medium) severity=MEDIUM,HIGH,CRITICAL ;;
+            low) severity=LOW,MEDIUM,HIGH,CRITICAL ;;
+            negligible) severity=UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL ;;
+            *) echo "::error::Unsupported scan-severity."; exit 1 ;;
+          esac
+          ignore=()
+          if [[ -f .trivyignore.yaml ]]; then ignore=(--ignorefile .trivyignore.yaml); fi
+          trivy image --image-src remote --scanners vuln --ignore-unfixed --exit-code 1 --severity "$severity" \
+            "${ignore[@]}" "$IMAGE"
+
+  sign:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      packages: write
+    outputs:
+      image: ${{ steps.signature.outputs.image }}
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sign the verified image
+        id: signature
+        env:
+          IMAGE: ${{ needs.scan.outputs.image }}
+        run: |
+          : "${IMAGE:?The scan job did not return an image digest.}"
+          cosign sign --yes "$IMAGE"
+          printf 'image=%s\n' "$IMAGE" >> "$GITHUB_OUTPUT"

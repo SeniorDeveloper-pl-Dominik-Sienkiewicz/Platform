@@ -11,7 +11,7 @@ git init -q -b fixture
 git config core.hooksPath /dev/null
 mkdir -p scripts bin gradle/catalog gradle/build-logic/gradle gradle/test-fixtures/gradle \
   frontend/packages/versions/agents
-cp "$here/agents-stack.py" "$here/write-verification-metadata.sh" scripts/
+cp "$here/write-verification-metadata.sh" scripts/
 if [[ -f "$here/refresh-catalog-update.sh" ]]; then cp "$here/refresh-catalog-update.sh" scripts/; fi
 cat > gradle/maven-modules.txt <<'EOF'
 build-logic example.build-logic
@@ -70,7 +70,6 @@ if [[ -f scripts/refresh-catalog-update.sh ]]; then refresh; fi
 grep -qxF 'jooq = "3.21.7"  # lustro z BOM-u' "$catalog" || fail 'jOOQ must mirror the selected Boot BOM'
 grep -qxF 'lombok = "1.18.50"  # lustro z BOM-u' "$catalog" || fail 'Lombok must mirror the selected Boot BOM'
 grep -qxF 'curl https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/4.1.1/spring-boot-dependencies-4.1.1.pom' "$CALLS" || fail 'the POM must come from the selected Boot release'
-python3 scripts/agents-stack.py --check || fail 'the exported backend stack must match the new catalog'
 for module in build-logic test-fixtures; do
   for task in build dependencies; do
     flags=$(grep "^$module $task " "$CALLS") || fail "missing $task for $module"
@@ -108,4 +107,4 @@ if refresh > output 2>&1; then fail 'a Lombok update without a matching Boot upd
 : > "$CALLS"
 bash scripts/write-verification-metadata.sh build-logic
 if grep -Fq -- '--write-locks' "$CALLS"; then fail 'the existing metadata-only invocation must keep lockfiles unchanged'; fi
-echo 'OK: a catalog update refreshes the Boot jOOQ and Lombok mirrors, agent stack, locks and verification metadata'
+echo 'OK: a catalog update refreshes the Boot jOOQ and Lombok mirrors, locks and verification metadata'

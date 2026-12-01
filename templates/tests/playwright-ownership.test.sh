@@ -45,8 +45,14 @@ prepare_consumer() {
   jq -n --arg scope "$scope" --arg version "$local_version" '{
     name: "playwright-ownership-fixture",
     scripts: {"test:e2e": "playwright test"},
-    devDependencies: {("@" + $scope + "/versions"): "2.3.2", react: "19.0.0", "@playwright/test": $version},
-    overrides: {"@playwright/test": $version}
+    devDependencies: {
+      ("@" + $scope + "/versions"): "2.3.2", react: "19.0.0", "@playwright/test": $version,
+      "@eslint/js": "9.0.0", globals: "16.0.0", "@eslint/compat": "1.0.0"
+    },
+    overrides: {
+      "@playwright/test": $version,
+      "eslint": {"@eslint/js":"9.0.0", "globals":"16.0.0", "@eslint/compat":"1.0.0"}
+    }
   }' > "$dir/frontend/package.json"
   printf 'jobs:\n  frontend:\n    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/frontend-ci.yml@v2.3.2\n' \
     > "$dir/.github/workflows/ci.yml"
@@ -62,6 +68,11 @@ for local_version in 1.65.0 1.65.1; do
     .devDependencies[$pin] == $target and .devDependencies.react == $react and
     .devDependencies["@playwright/test"] == $local_version and .overrides["@playwright/test"] == $local_version
   ' "$dir/frontend/package.json" >/dev/null || fail "bump must preserve the local Playwright $local_version pin and override"
+  jq -e '
+    .devDependencies["@eslint/js"] == "9.0.0" and .devDependencies.globals == "16.0.0" and
+    .devDependencies["@eslint/compat"] == "1.0.0" and
+    .overrides.eslint == {"@eslint/js":"9.0.0", "globals":"16.0.0", "@eslint/compat":"1.0.0"}
+  ' "$dir/frontend/package.json" >/dev/null || fail 'bump must preserve the app-owned ESLint declarations and overrides'
   grep -qx 'install --package-lock-only --ignore-scripts' "$FAKE_NPM_LOG" || fail 'bump must refresh the lockfile'
   (cd "$dir/frontend" && node "$package/bin/check.mjs") || fail 'the bumped manifest must pass the version guard'
 

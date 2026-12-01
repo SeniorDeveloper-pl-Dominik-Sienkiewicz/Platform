@@ -136,6 +136,15 @@ Use the `issuer` and `subjectRegExp` above in `identities`, and put `githubWorkf
 `githubWorkflowRef` in `additionalExtensions`. Kyverno 1.19.2 reads cosign 3 bundles from the image's OCI
 referrers. The packages in GHCR are private, so give the policy pull credentials in `spec.credentials`.
 
+
+### Standalone image verification
+
+[Verify and sign a GHCR image](reusable-workflows.md#verify-imageyml) takes a single image manifest
+digest from the application build. Grype and Trivy must both succeed before the job signs that same
+digest. The signature comes from `verify-image.yml`. During adoption, confirm the certificate's
+workflow ref, caller repository and issuer against the intended Kyverno policy. Keep a verified
+rollback reference and its signer available until the GitOps pilot proves rollback.
+
 ## Platform's own frontend workspace
 
 [`frontend/pnpm-workspace.yaml`](../frontend/pnpm-workspace.yaml) sets `trustPolicy: no-downgrade`: pnpm

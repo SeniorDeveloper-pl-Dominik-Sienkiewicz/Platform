@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wspólna atrapa dla testów całego binu platform-bump: zacommitowane repo konsumenta, stuby curl/npm sterowane
-# zmiennymi FAKE_* i kopia binu bez sąsiedniego templates-check.mjs (bez sieci). Źródłowane, nie uruchamiane.
+# zmiennymi FAKE_* i kopia binu (bez sieci). Źródłowane, nie uruchamiane.
 # shellcheck shell=bash
 fixture_work=$(mktemp -d)
 trap 'rm -rf "$fixture_work"' EXIT

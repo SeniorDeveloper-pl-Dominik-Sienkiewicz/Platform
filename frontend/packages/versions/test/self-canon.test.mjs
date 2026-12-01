@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 const versionsDir = fileURLToPath(new URL("..", import.meta.url));
 const frontendDir = join(versionsDir, "..", "..");
 const check = join(versionsDir, "bin", "check.mjs");
-const canon = JSON.parse(readFileSync(join(versionsDir, "versions.json"), "utf8")).versions;
+const { versions, platformVersions = {} } = JSON.parse(readFileSync(join(versionsDir, "versions.json"), "utf8"));
+const canon = { ...versions, ...platformVersions };
 const packagesDir = join(frontendDir, "packages");
 const manifestDirs = [
   frontendDir,
@@ -25,6 +26,23 @@ for (const dir of manifestDirs) {
     assert.equal(run.status, 0, run.stderr);
   });
 }
+
+test("Platform-only pins are exact in the workspace and absent from the consumer canon", () => {
+  const used = new Set();
+  for (const dir of manifestDirs) {
+    const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
+      for (const [name, declared] of Object.entries(manifest[section] ?? {})) {
+        if (!Object.hasOwn(platformVersions, name)) continue;
+        assert.equal(declared, platformVersions[name], `${manifest.name} declares ${name}`);
+        used.add(name);
+      }
+    }
+  }
+  const names = Object.keys(platformVersions).sort();
+  assert.deepEqual([...used].sort(), names);
+  assert.deepEqual(names.filter((name) => Object.hasOwn(versions, name)), []);
+});
 
 // Peers stay ranges where the package supports several majors, but a range that excludes the canon
 // would make every consumer's install warn or fail. Only exact versions and ^N or ^N.M.P (N > 0) occur.
