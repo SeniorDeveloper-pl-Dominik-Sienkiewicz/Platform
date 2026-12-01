@@ -24,6 +24,8 @@ val platformBomVersion =
 
 dependencies {
 	platformBomVersion?.let { implementation(platform("pl.seniordeveloper:platform-bom:$it")) }
+	// Skan pomija artefakty Platform, więc Actuator z observability-starter trafia do niego bezpośrednio.
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	canon.libraryAliases
 		.map { alias -> alias to canon.findLibrary(alias).get().get() }
 		.filter { (_, library) -> library.group != "pl.seniordeveloper" }

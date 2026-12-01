@@ -18,9 +18,9 @@ yet exist at the time `build-logic` is compiled. The plugin marker artifacts on 
 
 Platform publishes its versions twice, from one source ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)):
 
-- `pl.seniordeveloper:platform-catalog`, the version catalog, holds the alias and version of every library and
-  plugin of the frame. Consumers declare the frame's dependencies through it, and `platformDependencyCheck` holds
-  explicit versions of them to it.
+- `pl.seniordeveloper:platform-catalog`, the version catalog, holds the published library and plugin aliases
+  and their explicit versions. Consumers use those aliases or declare BOM-managed modules without a version.
+  `platformDependencyCheck` checks explicit versions against the catalog and the active BOM management.
 - `pl.seniordeveloper:platform-bom`, a `java-platform` built from the same TOML, holds what a catalog
   cannot express: the imports of the Spring Boot, Spring Modulith, Spring AI and JUnit BOMs, the CVE
   floors and compatibility overrides with their `because(...)` reasons (the table in
@@ -42,6 +42,10 @@ dependencies {
 
 `platformDependencyCheck` still fails on drift instead of letting a BOM override a declared version
 silently: the BOM aligns transitive versions, the gate governs declared ones.
+
+On upgrade from a release that exposes `libs.boot.starter.actuator`, use the versionless coordinate
+`implementation("org.springframework.boot:spring-boot-starter-actuator")`. The Spring Boot BOM or
+Platform BOM supplies the version.
 
 ## Versions the convention plugins impose
 
@@ -119,9 +123,10 @@ in the canon is therefore Platform's to fix, with a patch release. A CVE in a li
 (`appLibs`, or a package in its `package.json`) is fixed in the application: it bumps that version itself.
 
 [`canon-cve-scan.yml`](../.github/workflows/canon-cve-scan.yml) scans what the platform imposes: a
-lockfile resolved from `versions.json`, and the CycloneDX SBOM of `gradle/canon-probe`, a consumer that
-applies the convention plugins from source and declares every catalog library. Before the probe runs,
-the workflow publishes the scanned commit's `platform-bom` to Maven local, and the probe declares it as a
+lockfile resolved from `versions.json`, and the CycloneDX SBOM of `gradle/canon-probe`. The probe applies
+the convention plugins from source, declares external catalog libraries and includes the versionless
+Actuator coordinate used by the observability starter. Before the probe runs, the workflow publishes
+the scanned commit's `platform-bom` to Maven local, and the probe declares it as a
 platform, so the SBOM carries the CVE floors a consumer gets; `scripts/check-canon-floors.py` fails the
 scan when a checked component in the SBOM falls below its catalog floor. It runs daily
 at 04:07 UTC and on pushes to `main` that change the canon or its `.grype.yaml` policy.
