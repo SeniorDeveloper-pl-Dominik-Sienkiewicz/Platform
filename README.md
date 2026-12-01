@@ -121,6 +121,16 @@ In a repository without a frontend, the `scripts/platform-bump.sh` stub takes th
 assets instead of `frontend/node_modules`; `platform-bump.yml` always starts the bin of the newest release from its
 assets, checked against `SHA256SUMS` and its attestation.
 
+## Mobile directories
+
+| Path | Purpose |
+|---|---|
+| [`ios/`](ios/README.md) | Shared Swift packages, Xcode build configuration and iOS tooling |
+| [`android/`](android/README.md) | Shared Android Gradle build configuration and tooling |
+
+Both directories currently contain repository guidance and local ignore rules. Consumers own their application code
+and signing configuration.
+
 ## Consumers
 
 | Repository | Layout |

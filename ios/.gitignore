@@ -1,0 +1,7 @@
+# SwiftPM and Xcode build output and user settings.
+.build/
+DerivedData/
+xcuserdata/
+
+# Local signing overrides.
+/Config/Signing.local.xcconfig

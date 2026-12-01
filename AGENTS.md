@@ -15,6 +15,7 @@ consumer's `AGENTS.md`.
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom`: the Spring BOM imports, CVE floors and compatibility overrides |
 | `gradle/test-fixtures/`, `gradle/observability-starter/` | the test fixtures and the observability Spring Boot starter |
 | `frontend/packages/` | the npm packages; `versions/versions.json` is the single source of the frame's frontend versions |
+| `ios/`, `android/` | separate directories for shared mobile build configuration and tooling |
 | `.github/workflows/` | the reusable workflows consumers call, and Platform's own CI and release |
 | `templates/` | files consumers copy byte for byte, with their tests in `templates/tests/` |
 | `docs/` | maintained documentation; `docs/adr/` holds the decisions, `docs/runbooks/` the procedures |
