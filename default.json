@@ -54,7 +54,6 @@
         "org.postgresql:postgresql",
         "org.springframework.ai:spring-ai-bom",
         "org.springframework.boot:spring-boot-dependencies",
-        "org.springframework.boot:spring-boot-starter-actuator",
         "org.springframework.boot:spring-boot-starter-webmvc",
         "org.springframework.boot:spring-boot-starter-webmvc-test",
         "org.springframework.modulith:spring-modulith-bom",
