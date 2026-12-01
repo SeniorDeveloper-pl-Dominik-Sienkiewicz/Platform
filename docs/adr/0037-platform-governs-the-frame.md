@@ -3,6 +3,7 @@
 ## Status
 
 Accepted — 2026-11-19. Partly supersedes [ADR-0001](0001-platform-single-source-and-latest-version-rule.md).
+Ownership criteria revised on 2026-12-01.
 
 ## Context
 
@@ -12,8 +13,9 @@ and `platform-versions-check` (PLAT-FE-001) enforced it: an explicit version of 
 the build. So a small change in an application, such as one more library used by that application alone, needed a
 Platform release and a bump before the application could build.
 
-That cost bought nothing for a library only one repository uses. The drift that ADR-0001 fights, the same library at
-different versions across repositories, cannot happen with a library that has a single user.
+Central ownership adds a release and upgrade cycle. The original revision promoted a library when a second
+repository used it. Shared use shows where to look for an alignment problem. The cost of a new Platform pin
+takes a separate justification.
 
 ## Decision
 
@@ -23,12 +25,19 @@ different versions across repositories, cannot happen with a library that has a 
   override of a canon module in `settings.gradle.kts`) and PLAT-FE-002 (a frontend version that differs from the
   canon).
 - A library outside the frame belongs to the application. In Gradle it is registered in a second catalog,
-  `appLibs`, read from `backend/gradle/app.versions.toml`; in the frontend it is an exact version in `package.json`. A
-  library that a Spring or Platform BOM manages takes no version in either place.
-- A library moves into the frame when two or more repositories use it. The move is a catalog or canon entry and a
-  release, as ADR-0001 describes, and from then on the gates hold its version.
-- The frontend canon holds only the frame once the single-application entries are removed in a later release. A
-  consumer's own packages and its `overrides` for them are its own, and neither `platform-versions-check` nor `platform-bump` rewrites them.
+  `appLibs`, read from `backend/gradle/app.versions.toml`. On the frontend the application pins an exact version in
+  `package.json` and owns its overrides. Gradle dependencies managed by a Spring or Platform BOM are declared
+  without a version.
+- When a second repository uses a library, review whether a shared version is needed. Add a consumer pin only
+  when a concrete compatibility issue, security floor or recurring maintenance cost calls for coordinated
+  versions and an upstream BOM, package peer dependency or the shared Renovate preset leaves that need unmet.
+- A security or compatibility floor needed by the shared stack can have fewer than two direct users. Add it
+  through the appropriate Platform constraint with the removal condition required by
+  [ADR-0008](0008-overrides-are-a-last-resort.md). Platform's own build and package dependencies still follow the
+  repository's version rules.
+- Record the affected consumers or classpaths, evidence for aligning versions, existing mechanisms considered,
+  and who will review the decision when the reason expires. A new consumer pin takes effect through a Platform
+  release and the consumer's upgrade.
 
 ## Consequences
 
@@ -48,12 +57,12 @@ different versions across repositories, cannot happen with a library that has a 
   migration `every-drop-stale-overrides` is removed, and `canon-diff` reports the removal of a frontend canon entry
   as "the consumer owns its version from now on", not as a consumer action. A Gradle catalog removal keeps its
   action, because the alias disappears from `libs`.
-- ADR-0001 holds for everything in the frame. Only its sentence that a new library starts with a catalog entry and a
-  release no longer holds as a rule for every library.
-- The cost is that applications can drift on libraries outside the frame. That is accepted: such a library has one
-  user, and the move into the frame at two users removes the drift.
+- ADR-0001 continues to govern releases and upgrades for the frame. Application-owned versions may differ even
+  when several repositories use the same library.
+- A versionless catalog alias can be useful for callers that share the same declaration. Removing one changes
+  the Gradle API for users of `libs`, even when the BOM keeps resolving the same version.
 
 ## Revisit when
 
-Two consumers use the same library without it being in the frame for long, or an application's own library
-repeatedly causes a CVE that Platform has to chase.
+Review ownership when an upstream constraint covers the recorded reason, a shared combination changes, or
+independent version updates cause a concrete compatibility, security or recurring maintenance problem.

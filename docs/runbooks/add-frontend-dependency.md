@@ -5,10 +5,10 @@
 **Decide first: frame or application.** The canon holds the frame only; a package outside it belongs to the
 application ([ADR-0037](../adr/0037-platform-governs-the-frame.md)).
 
-- Used by one repository: do not touch Platform. Add the package to `frontend/package.json` at an exact version,
-  run `npm install --package-lock-only` and `npx platform-versions-check`. It leaves the package, and an override
-  for it, alone.
-- Used by two or more repositories: it belongs to the frame, so follow the steps below.
+- Application-owned: add the package to `frontend/package.json` at an exact version,
+  run `npm install --package-lock-only` and `npx platform-versions-check`. The app manages its own overrides.
+- Shared version: review on second use. Follow the steps below when the ADR-0037 review identifies a reason to
+  coordinate versions and package peer dependencies or the shared Renovate preset leave that need unmet.
 
 In Platform:
 

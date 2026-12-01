@@ -40,10 +40,9 @@ Platform governs the frame, not every dependency
 ([ADR-0037](docs/adr/0037-platform-governs-the-frame.md)). The frame is Java, Gradle, the Spring BOMs,
 the libraries in the catalog and the frontend canon. A consumer cannot give them another version, and an
 explicit version of a library a Spring or Platform BOM manages fails the build
-([gates](docs/gates.md#gradle)). A library only one repository uses belongs to that repository: a Gradle
-build declares it in a second catalog `appLibs` read from `backend/gradle/app.versions.toml`, a frontend
-pins its exact version in `package.json`, and neither needs a Platform release. A library joins the frame
-when a second repository needs it.
+([gates](docs/gates.md#gradle)). Applications manage their own dependencies through Gradle `appLibs`
+(`backend/gradle/app.versions.toml`) or exact versions in frontend `package.json`. A second use triggers
+an ownership review. A shared version needs a concrete compatibility, security or maintenance reason.
 
 ## What it publishes
 

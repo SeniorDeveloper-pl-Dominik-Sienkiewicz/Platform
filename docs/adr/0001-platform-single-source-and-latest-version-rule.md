@@ -4,9 +4,9 @@
 
 Accepted — 2026-07-05
 
-Partly superseded by [ADR-0037](0037-platform-governs-the-frame.md) (2026-11-19): a library outside the frame
-belongs to the application, so a new library no longer needs a catalog entry and a release first. Everything else
-here holds for the frame.
+Partly superseded by [ADR-0037](0037-platform-governs-the-frame.md) (2026-11-19, revised 2026-12-01).
+ADR-0037 defines which dependencies belong to the frame. A second consumer triggers an ownership review.
+The release and upgrade rules below still apply to the frame.
 
 ## Context
 
