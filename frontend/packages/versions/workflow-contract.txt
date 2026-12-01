@@ -125,3 +125,11 @@ semgrep.yml input timeout-minutes type=number default=10
 semgrep.yml input config type=string default="p/default p/secrets p/java p/javascript p/typescript p/dockerfile p/github-actions"
 semgrep.yml input semgrep-version type=string default="1.168.0"
 semgrep.yml permissions contents: read
+verify-image.yml input image type=string required=true
+verify-image.yml input scan-severity type=string default=high
+verify-image.yml input timeout-minutes type=number default=30
+verify-image.yml permissions {}
+verify-image.yml job scan permissions contents: read
+verify-image.yml job scan permissions packages: read
+verify-image.yml job sign permissions id-token: write
+verify-image.yml job sign permissions packages: write

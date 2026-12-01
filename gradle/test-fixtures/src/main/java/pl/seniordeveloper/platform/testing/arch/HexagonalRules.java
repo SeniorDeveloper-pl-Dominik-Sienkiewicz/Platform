@@ -58,7 +58,8 @@ public final class HexagonalRules {
         .because("an outbound adapter never calls an inbound adapter");
   }
 
-  static ArchRule domainIsFreeOfFrameworks(String domain) {
+  /** Sprawdza, czy podane pakiety domeny są wolne od frameworków. */
+  public static ArchRule domainIsFreeOfFrameworks(String domain) {
     return noClasses()
         .that()
         .resideInAPackage(domain)
@@ -68,7 +69,8 @@ public final class HexagonalRules {
         .because("the domain stays free of frameworks");
   }
 
-  static ArchRule domainDependsOnNothingOutsideItself(
+  /** Sprawdza, czy domena nie zależy od aplikacji ani od adapterów. */
+  public static ArchRule domainDependsOnNothingOutsideItself(
       String domain, String application, String adapter) {
     return noClasses()
         .that()
@@ -79,7 +81,9 @@ public final class HexagonalRules {
         .because("the domain depends on nothing outside itself");
   }
 
-  static ArchRule applicationReachesAdaptersThroughPorts(String application, String adapter) {
+  /** Sprawdza, czy aplikacja nie zależy bezpośrednio od adapterów. */
+  public static ArchRule applicationReachesAdaptersThroughPorts(
+      String application, String adapter) {
     return noClasses()
         .that()
         .resideInAPackage(application)

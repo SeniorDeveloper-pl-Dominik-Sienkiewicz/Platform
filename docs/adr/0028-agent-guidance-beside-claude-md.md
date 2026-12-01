@@ -25,6 +25,12 @@ had only a Polish `CLAUDE.md`.
   hand-copied per-directory files named versions two releases old. A missing `CLAUDE.md` beside them becomes a
   one-line `@AGENTS.md` import; per-stack starter files copied once were rejected, as they drift the same way.
 
+## Update — root guidance and version sources
+
+Current upgrades manage a single block in root `AGENTS.md` and create its `CLAUDE.md` import when
+needed. The pinned release's manifests supply the shared versions. Consumers can remove older managed
+stack tables using the [bump runbook](../runbooks/bump-consumer.md).
+
 ## Revisit when
 
 None.

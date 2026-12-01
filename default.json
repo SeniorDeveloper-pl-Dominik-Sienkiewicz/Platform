@@ -92,8 +92,6 @@
       "description": "Frame: the frontend canon and Platform's npm packages (generated from frontend/packages/versions/versions.json by scripts/renovate-preset.py); platform-bump moves them.",
       "matchManagers": ["npm"],
       "matchPackageNames": [
-        "@eslint/compat",
-        "@eslint/js",
         "@tailwindcss/postcss",
         "@testing-library/jest-dom",
         "@testing-library/react",
@@ -105,7 +103,6 @@
         "@vitest/coverage-v8",
         "eslint",
         "eslint-config-next",
-        "globals",
         "jsdom",
         "next",
         "openapi-typescript",

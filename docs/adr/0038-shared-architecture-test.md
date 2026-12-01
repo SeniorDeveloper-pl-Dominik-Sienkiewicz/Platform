@@ -73,6 +73,12 @@ at all. Copying the test into every repository brings back the drift that Platfo
 
 ## Consequences
 
+### Application-selected rules
+
+Applications can declare named rules from `PlatformArchRules` and `HexagonalRules` in their own
+`@ArchTest` fields. The application owns the selection and package patterns. `AbstractArchitectureTest`
+continues to provide the existing inherited suite. See the [composition example](../reference.md#test-fixtures).
+
 - One class holds the architecture rules of every consumer, and a new rule reaches them all with a bump.
 - A consumer cannot leave out a single inherited rule or freeze its violations. Azimuth, Training and Touchstone
   adopt the class as it is. A future consumer that needs a freeze or a partial set composes `PlatformArchRules`

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # platform-bump podbija dosłowne piny backendu w formie konsumentów (settings plugin, katalog, settings-gradle.lockfile)
 # i nie kończy się sukcesem, gdy któryś pin pluginu ustawień został w starej wersji, bo jego zapis odbiega od wzorca.
-# Cały bin biegnie na kopii bez sąsiedniego templates-check.mjs; curl i gradlew to atrapy, więc bez sieci i Gradle.
+# Cały bin biegnie na kopii, z atrapami curl i gradlew.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)

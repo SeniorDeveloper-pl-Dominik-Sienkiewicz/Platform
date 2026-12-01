@@ -257,10 +257,6 @@ with `--write-locks`. The maintainer reviews the resulting checksums in the depe
 `observability-starter` include `gradle/build-logic` for their convention plugin, and in a composite build the
 root's file verifies everything, so their files also hold the checksums of the plugin classpath.
 
-A bump of `java`, `gradle`, `springBoot`, `springModulith`, `springAi` or `junit` also changes the stack the
-`platform-agents-backend` block names in consumers. Regenerate it with `python3 scripts/agents-stack.py`; the
-`versions` package test fails while `frontend/packages/versions/agents/stack.json` differs from the catalog.
-
 ## Gradle wrapper
 
 Every Gradle module carries the same wrapper. `gradle-wrapper.properties` pins the distribution
@@ -323,6 +319,13 @@ tested on the versions consumers run:
 `frontend/packages/versions/test/self-canon.test.mjs` runs the guard on each of those manifests and
 checks the peer ranges. Regenerate `frontend/pnpm-lock.yaml` with `pnpm install` after a canon
 bump: CI installs with `--frozen-lockfile`.
+
+### Platform-only frontend versions
+
+`versions.json` uses `versions` for consumer pins and `platformVersions` for Platform's own exact versions.
+`@eslint/js` and `globals` belong to Platform's workspace lint configuration. The published ESLint
+preset declares its own exact `@eslint/compat` dependency. The workspace version checks and generated
+CVE scan input include these three pins. Consumer checks, bumps and Renovate use the consumer map.
 
 ### Playwright for application E2E tests
 

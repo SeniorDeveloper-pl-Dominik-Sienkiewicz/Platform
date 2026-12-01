@@ -689,40 +689,20 @@ if [[ -n "$MIGRATIONS" ]] && [[ -f "$MIGRATIONS" ]]; then
 fi
 # platform-bump:migrations-end
 
-# --- Bloki platform-agents (N-SHOW-1): reguły dla agentów z wydania docelowego, tylko między markerami; reszta pliku
-#     bez zmian, brak markerów = blok dopisany na końcu, brak pliku = nowy plik. Główny blok trafia do AGENTS.md, blok
-#     backendu do backend/AGENTS.md (albo do AGENTS.md, gdy Gradle stoi w korzeniu), blok frontendu do
-#     frontend/AGENTS.md; stos biorą ze stack.json i versions.json wydania docelowego. Obok każdego z tych plików
-#     powstaje CLAUDE.md z `@AGENTS.md`, gdy go nie ma; istniejącego CLAUDE.md bump nie zmienia. ---
+# --- Wspólny blok AGENTS.md z wydania docelowego ---
 # platform-bump:agents
-agents_dir="${TARGET_LOGIC:+$TARGET_LOGIC/agents}"
-sync_agents_block() {
-  local template="$agents_dir/$1" target=$2 outcome claude
-  shift 2
-  [[ -f "$template" ]] || return 0
-  snapshot_file "$target"
-  outcome=$(python3 "$TARGET_LOGIC/bin/sync-agents-block.py" "$template" "$TARGET" "$target" "$@") \
+agents_template="${TARGET_LOGIC:+$TARGET_LOGIC/agents/platform-block.md}"
+if [[ -f "$agents_template" && -f "$TARGET_LOGIC/bin/sync-agents-block.py" ]]; then
+  snapshot_file AGENTS.md
+  outcome=$(python3 "$TARGET_LOGIC/bin/sync-agents-block.py" "$agents_template" "$TARGET" AGENTS.md) \
     || outcome="not written (see the error above)"
-  echo "==> $target, $(sed -n -E '1s/^<!-- BEGIN ([a-z-]+) .*/\1/p' "$template") block of $TARGET: $outcome"
-  claude="$(dirname "$target")/CLAUDE.md"
-  claude="${claude#./}"
-  if [[ ! -e "$claude" ]]; then
-    snapshot_file "$claude"
-    printf '@AGENTS.md\n' > "$claude"
-    echo "==> $claude created: it imports @AGENTS.md, so Claude Code reads the same guidance"
-  elif ! grep -qE '^@(\./)?AGENTS\.md[[:space:]]*$' "$claude"; then
-    echo "==> $claude does not import @AGENTS.md; add that line so Claude Code reads the Platform block"
-  fi
-}
-if [[ -n "$agents_dir" ]] && [[ -f "$TARGET_LOGIC/bin/sync-agents-block.py" ]]; then
-  sync_agents_block platform-block.md AGENTS.md
-  if [[ -f backend/build.gradle.kts || -f backend/settings.gradle.kts ]]; then
-    sync_agents_block backend-block.md backend/AGENTS.md "$agents_dir/stack.json"
-  elif [[ -f settings.gradle.kts || -f build.gradle.kts ]]; then
-    sync_agents_block backend-block.md AGENTS.md "$agents_dir/stack.json"
-  fi
-  if [[ -f frontend/package.json ]]; then
-    sync_agents_block frontend-block.md frontend/AGENTS.md "$TARGET_LOGIC/versions.json"
+  echo "==> AGENTS.md, Platform block of $TARGET: $outcome"
+  if [[ ! -e CLAUDE.md ]]; then
+    snapshot_file CLAUDE.md
+    printf '@AGENTS.md\n' > CLAUDE.md
+    echo "==> CLAUDE.md created: it imports @AGENTS.md"
+  elif ! grep -qE '^@(\./)?AGENTS\.md[[:space:]]*$' CLAUDE.md; then
+    echo "==> CLAUDE.md does not import @AGENTS.md; add that line so Claude Code reads the Platform block"
   fi
 fi
 # platform-bump:agents-end
@@ -894,16 +874,6 @@ if [[ -d backend ]]; then
   fi
 fi
 # platform-bump:local-overrides-end
-
-# --- Kopie szablonów (templates/manifest.json) kontra kanon wydania docelowego: tylko raport, kod wyjścia bez zmian.
-#     Bin obok tego skryptu; .bin/platform-bump to symlink, więc najpierw rozwiązujemy prawdziwą ścieżkę. ---
-# platform-bump:templates
-templates_check="$(dirname "$(node -e 'console.log(require("node:fs").realpathSync(process.argv[1]))' "${BASH_SOURCE[0]}")")/templates-check.mjs"
-if [[ -f "$templates_check" ]]; then
-  echo ""
-  node "$templates_check" --ref "v$TARGET" || true
-fi
-# platform-bump:templates-end
 
 echo "==> Done. Review the diff (gradle.lockfile, verification-metadata.xml) and commit it:"
 git --no-pager diff --stat

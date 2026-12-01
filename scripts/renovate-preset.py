@@ -6,7 +6,7 @@ are the `packageRules` whose description starts with "Frame:"; each one sets `en
 - the Gradle wrapper (the Gradle version belongs to the frame);
 - every library of gradle/catalog/libs.versions.toml and every `pl.seniordeveloper:*` artifact;
 - every plugin of the catalog and every `seniordev.*` convention plugin, by plugin id and by marker coordinate;
-- every key of frontend/packages/versions/versions.json and every `@seniordeveloper-pl-dominik-sienkiewicz/*` package;
+- every key of the consumer `versions` map and every `@seniordeveloper-pl-dominik-sienkiewicz/*` package;
 - the references to Platform's reusable workflows (`SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform`).
 platform-bump moves all of them. The other rules and keys of default.json are hand-written and kept as they are;
 the frame rules take the place of the old ones, or go last when there are none.
