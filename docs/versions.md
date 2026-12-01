@@ -319,6 +319,16 @@ tested on the versions consumers run:
 checks the peer ranges. Regenerate `frontend/pnpm-lock.yaml` with `pnpm install` after a canon
 bump: CI installs with `--frozen-lockfile`.
 
+### Playwright for application E2E tests
+
+The application pins `@playwright/test` at an exact version in `frontend/package.json` and commits
+`package-lock.json`. [Frontend CI](reusable-workflows.md#frontend-ciyml) uses that installed version
+when `run-e2e` is enabled. `platform-bump` preserves the app's Playwright declaration and any overrides.
+
+Upgrade to a Platform release that includes the ownership change before merging a Playwright update
+proposed by the shared Renovate preset. The preset is read from `main` and can propose updates while
+an app still uses an older canon.
+
 ### TypeScript compiler and tooling API
 
 The native TypeScript 7 compiler supplies `tsc` through the exact npm alias

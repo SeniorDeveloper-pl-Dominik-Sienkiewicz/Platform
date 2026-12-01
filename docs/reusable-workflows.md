@@ -120,8 +120,11 @@ jobs:
 ## frontend-ci.yml
 
 Installs with `npm ci`, runs the version guard, lint, typecheck, test and build, and optionally the
-Playwright tests, whose report and traces it uploads as the artifact `playwright-report-<run id>`. With
-`strict: true` the guard and the scripts `lint`, `typecheck`, `test`, `build` and `format:check` are
+Playwright tests. With `run-e2e: true`, it installs Chromium using the Playwright CLI from the caller's
+`npm ci` and runs the caller's `test:e2e` script. It uploads the report and traces as the artifact
+`playwright-report-<run id>`.
+
+With `strict: true` the guard and the scripts `lint`, `typecheck`, `test`, `build` and `format:check` are
 required, and `format:check` runs before lint. When lint, typecheck, test or build fails, an
 annotation and the job summary name that script. A strict caller whose `package.json` configures
 `platform.openapi` also gets `platform-openapi-check` ([api-contracts.md](api-contracts.md)).
