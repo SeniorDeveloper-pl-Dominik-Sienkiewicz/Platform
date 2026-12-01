@@ -2,8 +2,8 @@
 
 ## Bootstrap
 
-Frontend requirements: Node.js ≥ 22.13 (this repository is built with Node 26) and pnpm
-11.29.0.
+The frontend requires Node.js ≥ 22.13 and the pnpm version pinned in
+[`frontend/package.json`](../frontend/package.json). Platform builds its frontend on Node 26.
 
 ```bash
 # Gradle — publish every module of gradle/maven-modules.txt to the local Maven repository
@@ -25,8 +25,7 @@ gpr.owner=seniordeveloper-pl-dominik-sienkiewicz
 gpr.repo=Platform
 ```
 
-For npm, pnpm 11 requires the token in a trusted `~/.npmrc`, not in the committed
-`frontend/.npmrc`:
+For GitHub Packages npm authentication, put the token reference in the trusted `~/.npmrc`.
 
 ```properties
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
