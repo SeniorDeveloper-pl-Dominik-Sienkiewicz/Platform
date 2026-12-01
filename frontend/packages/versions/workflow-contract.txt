@@ -1,3 +1,10 @@
+android-ci.yml input platform-ref type=string required=true
+android-ci.yml input working-directory type=string default=android
+android-ci.yml input java-version type=string default="17"
+android-ci.yml input lint-task type=string default=":app:lintDebug"
+android-ci.yml input build-task type=string default=":app:assembleDebug"
+android-ci.yml input timeout-minutes type=number default=30
+android-ci.yml permissions contents: read
 api-contract.yml input spec-path type=string required=true
 api-contract.yml input base-spec-path type=string default=""
 api-contract.yml input fail-on type=string default="ERR"
@@ -57,6 +64,17 @@ frontend-ci.yml input run-e2e type=boolean default=false
 frontend-ci.yml secret gpr_token required=false
 frontend-ci.yml permissions contents: read
 frontend-ci.yml permissions packages: read
+ios-ci.yml input platform-ref type=string required=true
+ios-ci.yml input working-directory type=string default=ios
+ios-ci.yml input project type=string required=true
+ios-ci.yml input scheme type=string required=true
+ios-ci.yml input destination type=string default="generic/platform=iOS Simulator"
+ios-ci.yml input run-tests type=boolean default=false
+ios-ci.yml input skip-package-plugin-validation type=boolean default=false
+ios-ci.yml input runner type=string default=xcode-27
+ios-ci.yml input developer-dir type=string default=""
+ios-ci.yml input timeout-minutes type=number default=30
+ios-ci.yml permissions contents: read
 platform-bump.yml input timeout-minutes type=number default=30
 platform-bump.yml input version type=string default=""
 platform-bump.yml input java-version type=string default="27"

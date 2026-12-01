@@ -1,0 +1,67 @@
+name: Android CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      platform-ref:
+        description: "Exact Platform tag used in the caller's uses reference. Supplies the scripts and lint configuration."
+        type: string
+        required: true
+      working-directory:
+        description: "Directory containing the consumer's gradlew, relative to the repository root."
+        type: string
+        default: android
+      java-version:
+        description: "Temurin JDK that runs the consumer's Android Gradle wrapper."
+        type: string
+        default: "17"
+      lint-task:
+        description: "One Gradle Android Lint task for the target module and variant."
+        type: string
+        default: ":app:lintDebug"
+      build-task:
+        description: "One Gradle assemble task for the target Android variant."
+        type: string
+        default: ":app:assembleDebug"
+      timeout-minutes:
+        description: "Minutes before the Android job is cancelled."
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android Lint and Gradle assemble
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - name: Check out the consumer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: consumer
+          persist-credentials: false
+
+      - name: Check out the pinned Platform configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform
+          ref: refs/tags/${{ inputs.platform-ref }}
+          path: platform
+          sparse-checkout: android
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Run Android Lint and assemble
+        working-directory: consumer/${{ inputs.working-directory }}
+        env:
+          ANDROID_LINT_TASK: ${{ inputs.lint-task }}
+          ANDROID_BUILD_TASK: ${{ inputs.build-task }}
+        run: bash "$GITHUB_WORKSPACE/platform/android/check.sh" "$ANDROID_LINT_TASK" "$ANDROID_BUILD_TASK"

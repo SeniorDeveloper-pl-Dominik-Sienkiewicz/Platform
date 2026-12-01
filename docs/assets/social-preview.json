@@ -1,7 +1,7 @@
 {
   "name": "Platform",
   "kicker": "Shared build platform",
-  "description": "Versioned Gradle plugins, catalog, BOM and npm presets that consumer repositories use as dependencies.",
+  "description": "Versioned Gradle plugins, npm presets and shared build and lint checks for iOS and Android.",
   "accent": "#1DA6C4",
   "stack": [
     {

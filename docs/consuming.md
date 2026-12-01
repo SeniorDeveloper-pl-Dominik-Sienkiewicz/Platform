@@ -4,6 +4,9 @@ Everything below is what a consuming repository declares. Nothing here needs to 
 into the platform itself. Every task, property and default the plugins add is listed in
 [reference.md](reference.md).
 
+The [iOS](../ios/README.md) and [Android](../android/README.md) build and lint checks have their own toolchains
+and setup instructions.
+
 ## Prerequisites
 
 - **JDK 27 for the Gradle daemon.** From 1.8.0 Platform builds and tests its plugins with Gradle on
