@@ -148,38 +148,27 @@ In **Settings → Secrets and variables → Actions**, set the repository variab
 PEM private key. The workflow mints short-lived tokens for Platform. Commits from the app start PR CI
 automatically. [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
 
-### Reviewing and publishing an update
+### Reviewing and publishing updates
 
-1. Renovate opens drafts. [Dependency PR readiness](.github/workflows/dependency-pr-readiness.yml)
-   keeps one prepared PR ready for review at a time. It checks the latest CI run for the current head
-   and the successful release check for that PR and exact `main` commit. A failed preparation leaves
-   the PR in draft. A push to `main` prompts a fresh check of open PRs and returns stale candidates to
-   draft. If the ready PR closes, the workflow checks the remaining drafts. You can also run the
-   readiness workflow manually on `main` after a GitHub API failure.
+1. Renovate opens dependency PRs. The daily workflow refreshes affected Gradle locks and checksums,
+   the backend stack snapshot and the pnpm lockfile. It attaches the resulting files to the PR only
+   if the head still matches the revision it prepared. The workflow summary lists advisory IDs for
+   security PRs.
+2. Review the generated files and CI on the latest PR head before merging. After a successful
+   rebase, review the regenerated files and the new CI run. If a branch moves while the workflow
+   prepares it, use the next scheduled run or dispatch the daily workflow again. If a maintainer
+   has edited the branch, regenerate and review the affected files there before merging.
+   Review migration impact on upstream major updates and put any required consumer action in a
+   `Consumer-Action:` trailer on the merge commit.
+3. Bundle reviewed updates in a release when they are ready to ship. Follow
+   [Cutting a release](#cutting-a-release) to assign the version, record the changelog and publish
+   from the tag. For a security fix, cut a release as soon as the fix and CI are ready. Carry the CVE
+   or GHSA IDs from the PR into the changelog's `Security` section and follow the
+   [CVE response procedure](docs/versions.md#cve-response).
 
-   The daily job refreshes affected Gradle locks and checksums, the backend stack
-   snapshot and the pnpm lockfile. It adds the proposed Platform version and changelog to the same PR.
-   Check the dependency diff, new checksums, advisory IDs for security fixes and the consumer-action notes.
-2. Wait for CI on the prepared commit. A compatible update gets the next PATCH. An upstream major
-   update or consumer-action marker gets the next MINOR with migration notes. Pending hand-written
-   release notes require maintainer review. If another dependency PR merges first, wait for Renovate
-   to rebase the remaining open branches and for CI to pass on the newly prepared commits. For example,
-   if two PRs propose `2.1.1`, tagging the first makes the second compatible update propose `2.1.2`.
-   For other changes to `main`, the next scheduled or manual run refreshes the candidates.
-3. Merge the PR on GitHub. The [post-merge workflow](.github/workflows/dependency-release.yml)
-   compares the merged tree with the reviewed head. The dependency App creates the annotated tag
-   on the merge commit. That tag push starts `release.yml` once. After tagging succeeds, the App sends
-   `dependency-release-tagged` to the daily workflow on `main`. The same discovery run can open new PRs
-   and rebases the open branches Renovate manages. The workflow then recalculates their release versions
-   and changelogs. Branches edited by a maintainer require manual review. Full CI must pass before Maven
-   or npm publication.
-   A tree mismatch or an invalid version is permanent for that merge. Review the combined changes
-   on current `main`, include them in any pending hand-written notes, and follow [Cutting a release](#cutting-a-release).
-   The same recovery applies when a pending dated section prevents the daily job from preparing a PR.
-   For a transient GitHub API failure, rerun the post-merge job. It verifies an existing tag against the commit
-   and release notes. If a Release run fails, rerun its failed jobs. If an existing tag has no
-   Release run, confirm its commit and notes with the tagging job, then use the manual dispatch
-   on that tag described below.
+For Renovate PRs carried over from the previous release process, wait for the bot to rebase them onto
+the new `main`. Inspect the diff for stale changes to the Platform release version and changelog
+before marking an existing draft ready and merging it.
 
 ## Cutting a release
 

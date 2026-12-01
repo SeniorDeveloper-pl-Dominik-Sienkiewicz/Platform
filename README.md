@@ -216,15 +216,14 @@ Renovate preset is read from `main` on every Renovate run. There is no floating 
 pins the exact tag ([ADR-0002](docs/adr/0002-release-and-versioning-contract.md)).
 
 At 04:23 UTC each day, GitHub Actions checks the JVM catalog, frontend canon and GitHub Actions
-pins for stable updates. Renovate opens draft PRs. One at a time becomes ready for review after CI
-checks its prepared commit against the current tip of `main`. The daily job adds the
-Platform version, lockfiles, checksums and changelog. Merging the reviewed PR tags the merge commit
-and starts release verification. The remaining open Renovate PRs then get fresh version proposals and
-changelogs based on `main`. [Setup and release procedure](RELEASING.md#daily-dependency-releases).
+pins for stable updates. Renovate opens PRs, and the daily workflow attaches refreshed lockfiles,
+checksums and other derived files to the corresponding PR head. Reviewers check those changes and
+CI on the latest head before merging. The maintainer cuts a Platform release when the reviewed
+updates are ready to ship. [Setup and release procedure](RELEASING.md#daily-dependency-releases).
 
 ### From a tag to a consumer pull request
 
-For a manual release, run `./scripts/release.sh` on a clean `main` synchronized with `origin/main`.
+To cut a release, run `./scripts/release.sh` on a clean `main` synchronized with `origin/main`.
 It shows the proposed version and release notes for confirmation, then checks that CI passed on that exact
 `main` commit before creating the release commit and tag. [Release runbook](docs/runbooks/cut-release.md)
 
@@ -234,21 +233,18 @@ the release through a pull request, never by itself.
 ```mermaid
 sequenceDiagram
     actor M as Maintainer
-    participant D as Dependency App
+    participant D as Daily dependency workflow
     participant R as release.yml
     participant P as GitHub Packages
     participant G as GitHub Release
     participant B as platform-bump.yml
     participant C as Consumer repository
 
-    Note over M,R: Dependency PRs become ready one at a time after CI against current main
-    alt Dependency update
-        M->>D: Merge the reviewed dependency PR
-        D->>R: Push the version tag
-        D->>D: Trigger a refresh of the remaining Renovate PRs
-    else Maintainer release
-        M->>R: ./scripts/release.sh pushes main and the tag vX.Y.Z
+    opt Dependency updates
+        D->>M: Open Renovate PRs and attach generated files
+        M->>D: Review and merge the PRs after CI passes
     end
+    M->>R: ./scripts/release.sh pushes the release commit and vX.Y.Z tag
     R->>R: verify: ci.yml on the tagged commit
     R->>P: publish the Maven modules and npm packages, attest their provenance
     par checks of the published release
@@ -321,7 +317,7 @@ use. The logos only identify the services.
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub Container Registry" height="20"> | GitHub Container Registry | The images `deploy.yml` builds and pushes and `container-scan.yml` scans; cosign stores their signatures next to them | `docker/login-action` and `docker/build-push-action` on `ghcr.io` | In consumers that call `deploy.yml` or `promote.yml` |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub" height="20"> | GitOps repository | `promote.yml` commits the new image tags with `scripts/promote-image.sh`, for a cluster that Argo CD syncs | GitHub App token from `actions/create-github-app-token`, `git push` | In consumers that call `promote.yml` |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub code scanning" height="20"> | GitHub code scanning (CodeQL) | SAST of Platform's own code; the alerts appear in Code scanning | `github/codeql-action` in `codeql.yml` | Platform only: pushes, pull requests and Mondays |
-| <img src="https://cdn.simpleicons.org/renovate" alt="Renovate" height="20"> | Renovate | Proposes Platform catalog, frontend and Actions updates. Consumers use the shared preset for application-owned dependencies | Platform’s `renovate.json` and the shared `default.json` preset | Daily in Platform and after each tagged dependency PR, also in consumers that extend the preset |
+| <img src="https://cdn.simpleicons.org/renovate" alt="Renovate" height="20"> | Renovate | Proposes Platform catalog, frontend and Actions updates. Consumers use the shared preset for application-owned dependencies | Platform’s `renovate.json` and the shared `default.json` preset | Daily or on demand in Platform, also in consumers that extend the preset |
 | <img src="https://cdn.simpleicons.org/apachemaven" alt="Maven Central" height="20"> | Maven Central | Every dependency that is not a Platform artifact | `mavenCentral()` declared by `seniordev.settings-conventions` | Every consumer build |
 | | Foojay Disco API | Downloads the JDK 27 toolchain on a machine without it | `org.gradle.toolchains.foojay-resolver-convention`, applied by `seniordev.settings-conventions` | Local builds; the reusable workflows install the JDK with `setup-java` instead |
 | <img src="https://cdn.simpleicons.org/sonarqubecloud" alt="SonarQube Cloud" height="20"> | SonarQube Cloud | Static analysis and coverage of consumer code in the `dominiksienkiewicz` organization | `org.sonarqube` Gradle plugin, applied by `seniordev.quality-conventions` or `seniordev.sonar-conventions`; `https://sonarcloud.io` | Consumers; Platform does not analyse itself ([ADR-0012](docs/adr/0012-platform-scans-itself-in-sonarqube-cloud.md) is superseded) |
