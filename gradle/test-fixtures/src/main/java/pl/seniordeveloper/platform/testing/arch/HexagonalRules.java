@@ -58,7 +58,12 @@ public final class HexagonalRules {
         .because("an outbound adapter never calls an inbound adapter");
   }
 
-  /** Sprawdza, czy podane pakiety domeny są wolne od frameworków. */
+  /**
+   * Sprawdza, czy podane pakiety domeny są wolne od frameworków.
+   *
+   * @param domain wzorzec pakietów domeny w składni ArchUnit
+   * @return reguła zabraniająca zależności domeny od Springa, Jakarta Persistence i Jakarta Servlet
+   */
   public static ArchRule domainIsFreeOfFrameworks(String domain) {
     return noClasses()
         .that()
@@ -69,7 +74,14 @@ public final class HexagonalRules {
         .because("the domain stays free of frameworks");
   }
 
-  /** Sprawdza, czy domena nie zależy od aplikacji ani od adapterów. */
+  /**
+   * Sprawdza, czy domena nie zależy od aplikacji ani od adapterów.
+   *
+   * @param domain wzorzec pakietów domeny w składni ArchUnit
+   * @param application wzorzec pakietów aplikacji w składni ArchUnit
+   * @param adapter wzorzec pakietów adapterów w składni ArchUnit
+   * @return reguła zabraniająca zależności domeny od wskazanych pakietów aplikacji i adapterów
+   */
   public static ArchRule domainDependsOnNothingOutsideItself(
       String domain, String application, String adapter) {
     return noClasses()
@@ -81,7 +93,13 @@ public final class HexagonalRules {
         .because("the domain depends on nothing outside itself");
   }
 
-  /** Sprawdza, czy aplikacja nie zależy bezpośrednio od adapterów. */
+  /**
+   * Sprawdza, czy aplikacja nie zależy bezpośrednio od adapterów.
+   *
+   * @param application wzorzec pakietów aplikacji w składni ArchUnit
+   * @param adapter wzorzec pakietów adapterów w składni ArchUnit
+   * @return reguła zabraniająca zależności aplikacji od wskazanych pakietów adapterów
+   */
   public static ArchRule applicationReachesAdaptersThroughPorts(
       String application, String adapter) {
     return noClasses()
