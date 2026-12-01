@@ -6,6 +6,7 @@ release reads its row; a maintainer who bumps a toolchain, a BOM or Gradle adds 
 <!-- compatibility-matrix -->
 | Platform | Released | Java toolchain | Runtime image | JDK running Gradle | Gradle minimum | Gradle tested | Spring Boot | Spring Modulith | Spring AI | Node | Next.js | pnpm (Platform) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Unreleased | Pending | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.3 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.4.6 | 11.29.0 |
 | 2.1.0 | 2026-11-26 | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.2 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.4.6 | 11.29.0 |
 | 1.11.1 | 2026-11-20 | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.8.2 | 4.1.1 | 2.1.1 | 2.0.2 | >=22.13 | 16.4.6 | 11.18.0 |
 | 1.10.3 | 2026-11-12 | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.8.2 | 4.1.1 | 2.1.1 | 2.0.2 | >=22.13 | 16.4.2 | 11.18.0 |
@@ -28,7 +29,7 @@ a Dockerfile (`platformRuntimeImageCheck`).
 - **Java toolchain**: the bytecode consumers compile to, catalog entry `java`.
 - **Runtime image**: the final `FROM` of [`templates/Dockerfile.backend`](../templates/Dockerfile.backend).
 - **JDK running Gradle**: the JDK `backend-ci.yml` runs Gradle on; Platform's build-logic is compiled
-  for it. From 1.8.0 it equals the Java toolchain, one JDK for everything
+  for it. Since 1.8.0, backend CI and Platform's JVM builds use the same JDK as the Java toolchain
   ([ADR-0034](adr/0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)).
 - **Gradle minimum**: the oldest Gradle the settings plugin accepts and TestKit builds a consumer on.
   **Gradle tested**: Platform's own wrappers and the version `platform-bump` gives a consumer.
@@ -43,8 +44,8 @@ the workflows of a row are the ones of that release.
 
 ## Maintaining the table
 
-The top row describes `main`. When a change moves a value in it, the change edits the top row, and the
-release then keeps it as that version's row; the next change of a value adds a new top row.
+The top row describes `main`. When a tracked value changes, add an `Unreleased | Pending` row or update
+the existing pending row. `scripts/release.sh` stamps that row with the release version and date.
 `CompatibilityMatrixTest` in `gradle/build-logic` fails when the top row disagrees with the catalog,
 the Dockerfile template, the Gradle minimum, the frontend canon or the workspace manifest. Older rows
 are history and nothing checks them; releases between the listed ones were not backfilled.
