@@ -3,21 +3,27 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 workflow="$root/.github/workflows/daily-dependencies.yml"
 [[ -f "$workflow" ]] || { echo 'FAIL: no daily dependency workflow' >&2; exit 1; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+jq -e '.draftPR == false' "$root/renovate.json" >/dev/null || fail 'Renovate must open PRs ready for review without a readiness workflow'
+[[ ! -e "$root/.github/workflows/dependency-release.yml" ]] || fail 'merging a dependency PR must not trigger a Platform release'
+[[ ! -e "$root/.github/workflows/dependency-pr-readiness.yml" ]] || fail 'ordinary PR CI is the review signal'
 grep -Eq 'cron: "[0-9]+ [0-9]+ \* \* \*"' "$workflow"
 grep -q 'bash scripts/refresh-catalog-update.sh' "$workflow"
-grep -q 'bash scripts/prepare-dependency-release.sh' "$workflow"
+grep -q 'pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts' "$workflow"
+grep -q '\.advisories' "$workflow"
 grep -q 'expectedHeadOid' "$workflow"
 [[ -f "$root/.github/renovate-version" ]] || { echo 'FAIL: use one Renovate version for discovery and validation' >&2; exit 1; }
 grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' "$root/.github/renovate-version"
 for caller in "$workflow" "$root/.github/workflows/ci.yml"; do
   grep -qF '.github/renovate-version' "$caller"
 done
-release="$root/.github/workflows/dependency-release.yml"
-grep -q 'github.event.pull_request.merged == true' "$release"
-grep -q 'github.event.pull_request.head.repo.full_name == github.repository' "$release"
-grep -q 'bash scripts/tag-dependency-release.sh' "$release"
 grep -Eq 'cron: "[0-9]+ [0-9]+ \* \* \*"' "$root/.github/workflows/canon-cve-scan.yml"
-grep -q 'Check the proposed dependency release' "$root/.github/workflows/ci.yml"
+if grep -Eq 'prepare-dependency-release|dependency-release-tagged' "$workflow"; then
+  fail 'dependency discovery must be independent of release preparation and tagging'
+fi
+if grep -q 'Check the proposed dependency release' "$root/.github/workflows/ci.yml"; then
+  fail 'ordinary PR CI must accept an unchanged Platform version'
+fi
 
 # Pusta lista, kilka stron PR-ów, fork, obca gałąź oraz gałąź już przygotowana lub edytowana przez właściciela.
 tmp=$(mktemp -d)
@@ -32,6 +38,7 @@ case "$endpoint" in
   */commits/aa*) echo '{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Tomcat"}}';;
   */commits/bb*) echo '{"author":{"login":"bot[bot]"},"commit":{"message":"chore(deps): refresh generated dependency files"}}';;
   */commits/cc*) echo '{"author":{"login":"maintainer"},"commit":{"message":"docs: refine the release notes"}}';;
+  */commits/ee*) echo '{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Tomcat"}}';;
   *) exit 88;;
 esac
 GH
@@ -49,11 +56,17 @@ jq -n 'def pr($branch; $who; $repo; $sha):
    [pr("renovate/ready";"bot[bot]";"org/platform";"b"),pr("renovate/edited";"bot[bot]";"org/platform";"c"),
     pr("renovate/spoof";"human";"org/platform";"x"),pr("main";"bot[bot]";"org/platform";"x")]]' > "$tmp/pulls"
 select_pending | jq -e 'length == 1 and .[0].branch == "renovate/catalog" and .[0].head == ("a"*40) and .[0].advisories == "CVE-2026-12345 GHSA-2345-cfgh-jmpq"' >/dev/null
-echo 'OK: only pending same-repository update branches need a release candidate'
+echo 'OK: only pending same-repository update branches need generated files'
+
+# Po rebase Renovate ten sam PR znów ma surowy commit bota i nową bazę.
+jq '.[0][0].head.sha = ("e"*40) | .[0][0].base.sha = ("f"*40)' "$tmp/pulls" > "$tmp/rebased"
+mv "$tmp/rebased" "$tmp/pulls"
+select_pending | jq -e 'length == 1 and .[0].branch == "renovate/catalog" and .[0].head == ("e"*40) and .[0].base == ("f"*40)' >/dev/null
+echo 'OK: a rebased update is prepared against its new base and head'
 
 # Writer publikuje tylko bajty wygenerowanych plików, na sprawdzonej wersji gałęzi.
 writer=$(sed -n '/# >>> attach-generated/,/# <<< attach-generated/p' "$workflow")
-[[ -n "$writer" ]] || { echo 'FAIL: the writer must commit only reviewed release paths to the expected head' >&2; exit 1; }
+[[ -n "$writer" ]] || fail 'the writer must commit only generated dependency paths to the expected head'
 mkdir -p "$tmp/candidate" "$tmp/result"
 cd "$tmp/candidate"
 git init -q
@@ -62,27 +75,45 @@ git config user.name fixture
 git config commit.gpgsign false
 git config core.hooksPath /dev/null
 echo '# Changelog' > CHANGELOG.md
-mkdir -p gradle/build-logic
+mkdir -p gradle/build-logic frontend/packages/versions
 echo 'old' > gradle/build-logic/settings-gradle.lockfile
+echo 'platformVersion=2.3.3' > gradle/build-logic/gradle.properties
+echo 'old' > frontend/pnpm-lock.yaml
+echo '{"version":"2.3.3"}' > frontend/packages/versions/package.json
 echo 'original' > unrelated
-git add CHANGELOG.md gradle unrelated
+git add CHANGELOG.md gradle frontend unrelated
 git commit -qm 'chore: base'
-export EXPECTED_HEAD BRANCH=renovate/catalog RUNNER_TEMP="$tmp"
+export EXPECTED_HEAD REMOTE_HEAD BRANCH=renovate/catalog RUNNER_TEMP="$tmp"
 EXPECTED_HEAD=$(git rev-parse HEAD)
+REMOTE_HEAD=$EXPECTED_HEAD
 printf '# Changelog\n\nDependency release\n' > CHANGELOG.md
 echo 'new' > gradle/build-logic/settings-gradle.lockfile
+echo 'platformVersion=2.3.4' > gradle/build-logic/gradle.properties
+echo 'updated' > frontend/pnpm-lock.yaml
+echo '{"version":"2.3.4"}' > frontend/packages/versions/package.json
 echo 'unexpected' > unrelated
 git diff > "$tmp/result/generated.patch"
-git restore -- CHANGELOG.md gradle unrelated
+git restore -- CHANGELOG.md gradle frontend unrelated
 cat > "$tmp/gh" <<'GH'
 #!/usr/bin/env bash
 set -eu
 [[ "$*" == 'api graphql --input - --jq .data.createCommitOnBranch.commit.oid' ]]
-jq -e --arg head "$EXPECTED_HEAD" '.variables.input | .expectedHeadOid == $head and
+jq -e --arg head "$REMOTE_HEAD" '.variables.input | .expectedHeadOid == $head and
   .branch == {repositoryNameWithOwner:"org/platform",branchName:"renovate/catalog"} and
   (.fileChanges.additions | length == 2 and .[1].path == "gradle/build-logic/settings-gradle.lockfile" and
-  (.[1].contents | @base64d) == "new\n" and .[0].path == "CHANGELOG.md" and
-  (.[0].contents | @base64d) == "# Changelog\n\nDependency release\n")' > /dev/null
+  (.[1].contents | @base64d) == "new\n" and .[0].path == "frontend/pnpm-lock.yaml" and
+  (.[0].contents | @base64d) == "updated\n")' > /dev/null
+touch "$FIXTURE/accepted"
 GH
 bash -euo pipefail -c "$writer"
-echo 'OK: GitHub receives the expected head and the exact release file contents'
+[[ -f "$tmp/accepted" ]]
+echo 'OK: GitHub receives only the generated dependency files for its expected head'
+
+git restore --source=HEAD --staged --worktree -- gradle frontend
+rm "$tmp/accepted"
+REMOTE_HEAD=ffffffffffffffffffffffffffffffffffffffff
+if bash -euo pipefail -c "$writer"; then
+  fail 'a stale generated patch must fail when GitHub rejects the expected head'
+fi
+[[ ! -e "$tmp/accepted" ]] || fail 'a stale generated patch was accepted'
+echo 'OK: an outdated expected head cannot commit generated files'

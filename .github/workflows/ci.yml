@@ -542,21 +542,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the proposed dependency release (PR ${{ github.event.pull_request.number }}, base ${{ github.event.pull_request.base.sha }})
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          startsWith(github.head_ref, 'renovate/') && github.event.pull_request.user.type == 'Bot'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          PROPOSAL: ${{ github.event.pull_request.head.sha }}
-        run: |
-          git merge-base --is-ancestor "$BASE" "$PROPOSAL" || { echo "::error::Update this dependency branch against main."; exit 1; }
-          pin=gradle/build-logic/gradle.properties
-          old=$(git show "$BASE:$pin" | sed -n 's/^platformVersion=//p')
-          new=$(git show "$PROPOSAL:$pin" | sed -n 's/^platformVersion=//p')
-          [[ "$new" != "$old" ]] || { echo "::error::Wait for the daily job to prepare the release version and changelog."; exit 1; }
-          bash scripts/changelog-section.sh --consumer-action "$new" CHANGELOG.md
       # Każdy śledzony *.test.sh poza frontend/ (tamte odpala `pnpm -r test`) — nowy test nie
       # wymaga dopisania do listy. Wszystkie biegną do końca, wynik zbiorczy jak w jobie gradle.
       - name: Every script test

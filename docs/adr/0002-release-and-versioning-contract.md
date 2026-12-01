@@ -115,3 +115,11 @@ candidate. The maintainer can still use `release.sh` for other releases.
 The dependency App creates the annotated tag on the reviewed merge commit. GitHub starts the release
 on the tag push. Retrying the post-merge job verifies the existing tag and notes. Manual workflow
 dispatch remains available to recover a tagged version that has no release run.
+
+## Update — separate dependency updates from release approval
+
+The daily dependency workflow opens Renovate PRs and attaches the refreshed dependency files.
+Reviewers check the files and CI on the PR head. The maintainer uses `release.sh` to create the
+next release from reviewed changes on `main`. This replaces the draft readiness and post-merge
+tagging workflows described in the updates of 2026-11-26 and 2026-11-27. The tag still starts
+publication after full CI passes on the tagged commit.

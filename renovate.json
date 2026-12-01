@@ -4,11 +4,11 @@
   "extends": ["github>SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform"],
   "schedule": ["at any time"],
   "ignoreUnstable": true,
-  "draftPR": true,
-  "prBodyNotes": ["The daily job adds the Platform version and changelog to this branch. The PR becomes ready for review after CI passes on the prepared commit against current main. Merging publishes the reviewed release after verification."],
+  "draftPR": false,
+  "prBodyNotes": ["Review the generated dependency files and wait for CI on the latest PR head before merging. Record any consumer action in the merge commit and carry advisory IDs from security updates into the next release notes."],
   "packageRules": [
     {
-      "description": "Mark upstream major updates for migration review and a Platform minor release.",
+      "description": "Mark upstream major updates for migration review.",
       "matchUpdateTypes": ["major"],
       "additionalBranchPrefix": "major-",
       "addLabels": ["upstream-major"]
