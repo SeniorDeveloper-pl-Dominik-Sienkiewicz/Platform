@@ -1,6 +1,6 @@
 # Reusable workflows: the caller contract
 
-Platform ships 10 reusable workflows. This page lists what a caller must provide to each: the
+Platform ships 12 reusable workflows. This page lists what a caller must provide to each: the
 `permissions` it grants, the secrets and variables it passes, and a snippet to copy. Inputs, their
 types and defaults are described in the workflow files themselves (every input has a
 `description:`); this page links to them instead of repeating them.
@@ -155,6 +155,78 @@ Inputs:
 | `node-version` | string | `24` | Node.js version for install, lint, test and build. |
 | `strict` | boolean | `false` | Require the Platform guard and the lint, typecheck, test, build and format:check scripts, run format:check, and check the OpenAPI types when package.json configures platform.openapi. |
 | `run-e2e` | boolean | `false` | Run the Playwright end-to-end tests (`npm run test:e2e`) after the build. |
+<!-- /docs-gen -->
+
+## ios-ci.yml
+
+Runs strict SwiftLint and `swift format lint`, generates the project with XcodeGen and builds the
+selected Xcode scheme for the simulator with signing disabled. To run simulator tests, set
+`run-tests: true` and pass a concrete installed simulator as `destination`. The runner must have
+Xcode and the simulator platform. The workflow installs checksum-verified SwiftLint and XcodeGen.
+[Local usage and XcodeGen defaults](../ios/README.md).
+
+- Permissions: `contents: read`.
+- Set `platform-ref` to the exact tag in `uses`. The workflow checks out the iOS scripts and rules from
+  that tag. `platform-bump` updates both references.
+- Inputs: [ios-ci.yml](../.github/workflows/ios-ci.yml).
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  ios:
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/ios-ci.yml@vX.Y.Z
+    with:
+      platform-ref: vX.Y.Z
+      project: App.xcodeproj
+      scheme: App
+```
+
+<!-- docs-gen:inputs ios-ci.yml -->
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `platform-ref` | string | required | Exact Platform tag used in the caller's uses reference. Supplies the scripts and lint configuration. |
+| `working-directory` | string | `ios` | Directory containing the consumer's XcodeGen project.yml, relative to the repository root. |
+| `project` | string | required | Path to the generated .xcodeproj, relative to the iOS working directory. |
+| `scheme` | string | required | Shared Xcode scheme to build. |
+| `destination` | string | `generic/platform=iOS Simulator` | Xcode destination. Setting run-tests requires a specific installed iOS simulator. |
+| `run-tests` | boolean | `false` | Run the scheme's simulator tests; Xcode also builds the scheme. |
+| `skip-package-plugin-validation` | boolean | `false` | Pass Xcode's skipPackagePluginValidation flag when the caller trusts its pinned Swift package plugins. |
+| `runner` | string | `xcode-27` | macOS runner label with Xcode and the iOS simulator platform. |
+| `developer-dir` | string | empty | Optional Xcode Developer directory on the selected runner; empty uses the runner's default Xcode. |
+| `timeout-minutes` | number | `30` | Minutes before the iOS job is cancelled. |
+<!-- /docs-gen -->
+
+## android-ci.yml
+
+Runs Android Lint with warnings treated as errors and assembles the selected variant using the
+consumer's Gradle wrapper. It uses Temurin 17 by default and the Android SDK on the Ubuntu 24.04 runner.
+Set `java-version` for a wrapper that needs a different JDK. [Local usage and lint policy](../android/README.md).
+
+- Permissions: `contents: read`.
+- Set `platform-ref` to the exact tag in `uses`. The workflow checks out the Android scripts and policy
+  from that tag. `platform-bump` updates both references.
+- Inputs: [android-ci.yml](../.github/workflows/android-ci.yml).
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  android:
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/android-ci.yml@vX.Y.Z
+    with:
+      platform-ref: vX.Y.Z
+```
+
+<!-- docs-gen:inputs android-ci.yml -->
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `platform-ref` | string | required | Exact Platform tag used in the caller's uses reference. Supplies the scripts and lint configuration. |
+| `working-directory` | string | `android` | Directory containing the consumer's gradlew, relative to the repository root. |
+| `java-version` | string | `17` | Temurin JDK that runs the consumer's Android Gradle wrapper. |
+| `lint-task` | string | `:app:lintDebug` | One Gradle Android Lint task for the target module and variant. |
+| `build-task` | string | `:app:assembleDebug` | One Gradle assemble task for the target Android variant. |
+| `timeout-minutes` | number | `30` | Minutes before the Android job is cancelled. |
 <!-- /docs-gen -->
 
 ## api-contract.yml

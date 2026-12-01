@@ -1,0 +1,12 @@
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        project.pluginManager.withPlugin(pluginId) {
+            project.extensions.getByName('androidComponents').finalizeDsl({ android ->
+                android.lint.abortOnError = true
+                android.lint.ignoreWarnings = false
+                android.lint.warningsAsErrors = true
+                android.lint.checkDependencies = true
+            } as Action)
+        }
+    }
+}
