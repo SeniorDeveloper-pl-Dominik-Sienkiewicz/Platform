@@ -155,7 +155,7 @@ the logic. What each caller must grant and pass, with a snippet per workflow, is
 | Workflow | What it does |
 |---|---|
 | `backend-ci.yml` | runs the Gradle tasks of a Spring backend (default `build`) on the platform toolchain |
-| `frontend-ci.yml` | installs, lints, type-checks, tests and builds a frontend; `strict: true` makes every standard script and the `platform-versions-check` guard mandatory, and checks the OpenAPI types of a repository that configures `platform.openapi` |
+| `frontend-ci.yml` | installs, lints, type-checks, tests and builds a frontend, with optional E2E using the caller's Playwright version. Strict mode requires the standard scripts and version guard, and checks configured OpenAPI types. |
 | `ios-ci.yml` | runs SwiftLint and Swift format in strict mode, generates the Xcode project and builds or tests an unsigned simulator scheme |
 | `android-ci.yml` | runs Android Lint with warnings treated as errors and assembles the selected variant with the consumer’s Gradle wrapper on a configurable JDK (default 17) |
 | `api-contract.yml` | fails a pull request that breaks the committed OpenAPI spec (oasdiff), unless it carries the `api-breaking` label; see [docs/api-contracts.md](docs/api-contracts.md) |

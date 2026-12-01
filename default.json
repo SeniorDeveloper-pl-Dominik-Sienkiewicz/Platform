@@ -95,7 +95,6 @@
       "matchPackageNames": [
         "@eslint/compat",
         "@eslint/js",
-        "@playwright/test",
         "@tailwindcss/postcss",
         "@testing-library/jest-dom",
         "@testing-library/react",
