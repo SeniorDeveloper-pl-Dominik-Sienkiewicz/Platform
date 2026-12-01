@@ -452,8 +452,8 @@ Declare it as `implementation(appLibs.own.library)`. Two rules still apply:
 A consumer that keeps `gradle.lockfile` or `verification-metadata.xml` regenerates them itself after changing an
 application-owned library: `platform-bump` does not touch `backend/gradle/app.versions.toml`.
 
-When a second repository needs the same library, move it into the frame: a catalog entry and a release
-([add a JVM library](runbooks/add-jvm-library.md)).
+When a second repository needs the same library, [review its ownership](adr/0037-platform-governs-the-frame.md).
+A justified shared version takes a catalog entry and a release ([add a JVM library](runbooks/add-jvm-library.md)).
 
 A version set through a BOM property (`extra["jackson-bom.version"]`) or a resolution rule
 (`useVersion`, `force`) bypasses that check. `platformBomOverrideCheck` warns about the first,
