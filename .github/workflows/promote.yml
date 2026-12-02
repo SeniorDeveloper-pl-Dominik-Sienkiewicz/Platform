@@ -10,6 +10,8 @@ name: Promote images (reusable)
 # jednego pliku values.yaml.
 # service-images: nowszy deploy.yml buduje, skanuje i podpisuje dodatkowe obrazy. Tagi usług trafiają do
 # values-<katalog>.yaml w tym samym commicie co tagi głównych obrazów.
+# image-only: repo bez backendu Gradle i bez frontendu; deploy.yml (tryb image-only, od v2.6.0) buduje jeden obraz
+# ghcr.io/<owner>/<app-name> z Dockerfile i pliku VERSION, a jego tag idzie do values.yaml.
 # Wdraża dopiero Argo CD, który widzi commit. Wycofanie to revert tego commitu; wejść rollbacku tu nie ma.
 #
 # Wołane z cienkiego callera z jawnymi sekretami (nie `inherit`) — snippet w docs/reusable-workflows.md.
@@ -23,7 +25,7 @@ on:
   workflow_call:
     inputs:
       app-name:
-        description: "Image name prefix, e.g. myapp for the images myapp-backend and myapp-frontend."
+        description: "Image name prefix, e.g. myapp for the images myapp-backend and myapp-frontend; with image-only, the name of the one image."
         type: string
         required: true
       infra-repository:
@@ -31,7 +33,7 @@ on:
         type: string
         required: true
       values-dir:
-        description: "Directory of the GitOps repository with values-backend.yaml and values-frontend.yaml, or values.yaml with single-image, relative to its root."
+        description: "Directory of the GitOps repository with values-backend.yaml and values-frontend.yaml, or values.yaml with single-image or image-only, relative to its root."
         type: string
         required: true
       single-image:
@@ -42,6 +44,14 @@ on:
         description: "Whitespace-separated service directories at the caller repository root, e.g. media-renderer. Each signed image is promoted to values-<directory>.yaml under values-dir."
         type: string
         default: ""
+      image-only:
+        description: "Build the one image ghcr.io/<owner>/<app-name> from a Dockerfile and a VERSION file with the image-only mode of deploy.yml, and promote it to values.yaml in values-dir; for a repository with no Gradle backend and no frontend. Not with single-image or service-images."
+        type: boolean
+        default: false
+      image-directory:
+        description: "With image-only: the directory, relative to the repository root, that holds the Dockerfile, the VERSION file and the build context."
+        type: string
+        default: "."
       promote-app-id:
         description: "The GitHub App's Client ID (recommended) or App ID; the App may write contents to infra-repository."
         type: string
@@ -89,10 +99,23 @@ jobs:
         env:
           PROMOTE_APP_ID: ${{ inputs.promote-app-id }}
           PROMOTE_APP_KEY: ${{ secrets.PROMOTE_APP_KEY }}
+          IMAGE_ONLY: ${{ inputs.image-only }}
+          SINGLE_IMAGE: ${{ inputs.single-image }}
+          SERVICE_IMAGES: ${{ inputs.service-images }}
         # Klucz App jest tylko sprawdzany pod kątem pustki; jego wartość nigdy nie trafia do wyjścia.
         run: |
           # >>> promote-preflight
           set -euo pipefail
+          if [[ "${IMAGE_ONLY:-false}" == true ]]; then
+            if [[ "${SINGLE_IMAGE:-false}" == true ]]; then
+              echo "::error::image-only builds one image from a Dockerfile; remove single-image from the caller."
+              exit 1
+            fi
+            if [[ -n "${SERVICE_IMAGES//[[:space:]]/}" ]]; then
+              echo "::error::image-only builds one image from a Dockerfile; remove service-images from the caller."
+              exit 1
+            fi
+          fi
           missing=()
           for v in PROMOTE_APP_ID PROMOTE_APP_KEY; do
             [ -n "${!v:-}" ] || missing+=("$v")
@@ -108,7 +131,7 @@ jobs:
   # ---- Budowanie, skan i podpis obrazów: ta sama ścieżka co przy SSH, bez kroku SSH ----
   build:
     needs: preflight
-    if: ${{ inputs.service-images == '' }}
+    if: ${{ inputs.service-images == '' && !inputs.image-only }}
     # Pełne odwołanie zamiast ./: caller przypina ten workflow do adnotowanego taga, a GitHub szuka ./ pod obiektem taga,
     # nie pod jego commitem, i run pada na starcie z „workflow was not found” (ADR-0035). Przesuwanie pinu: RELEASING.md.
     uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@1337c3f7db80b969d4462d9728c4c95bd03a5c47 # v2.1.0
@@ -150,10 +173,30 @@ jobs:
       NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
+  # Obraz z samego Dockerfile: osobny pin z tego samego powodu; build nie czyta paczek Gradle ani npm, więc dostaje
+  # tylko SNYK_TOKEN.
+  build-image:
+    needs: preflight
+    if: ${{ inputs.image-only }}
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@280cb4ccb56c032c8995a6dd1305352e77a508a2 # v2.6.0
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      app-name: ${{ inputs.app-name }}
+      scan-images: true
+      has-migrate: false
+      image-only: true
+      image-directory: ${{ inputs.image-directory }}
+      build-timeout-minutes: ${{ inputs.build-timeout-minutes }}
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
   # ---- Commit tagów do repozytorium GitOps ----
   promote:
-    needs: [build, build-services]
-    if: ${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.build-services.result == 'success') }}
+    needs: [build, build-services, build-image]
+    if: ${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.build-services.result == 'success' || needs.build-image.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.promote-timeout-minutes }}
     # Token workflow nie pisze; zapis do repo GitOps idzie tokenem App.
@@ -169,6 +212,8 @@ jobs:
       SERVICE_IMAGES: ${{ inputs.service-images }}
       SERVICE_TAGS: ${{ needs.build-services.outputs.service-tags }}
       SINGLE_IMAGE: ${{ inputs.single-image }}
+      IMAGE_ONLY: ${{ inputs.image-only }}
+      IMAGE_TAG: ${{ needs.build-image.outputs.image-tag }}
     steps:
       - name: Split infra-repository into owner and name
         id: repo
@@ -213,7 +258,14 @@ jobs:
           # >>> promote-images
           set -euo pipefail
           image_prefix="ghcr.io/$(printf '%s' "$GHCR_OWNER" | tr '[:upper:]' '[:lower:]')/$APP_NAME"
-          if [[ "$SINGLE_IMAGE" == true ]]; then
+          if [[ "${IMAGE_ONLY:-false}" == true ]]; then
+            if [[ ! "$IMAGE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::deploy.yml returned an invalid image tag '$IMAGE_TAG'."
+              exit 1
+            fi
+            message="chore: promote $APP_NAME to $IMAGE_TAG"
+            values=("$VALUES_DIR/values.yaml=$image_prefix:$IMAGE_TAG")
+          elif [[ "$SINGLE_IMAGE" == true ]]; then
             message="chore: promote $APP_NAME to $BACKEND_TAG"
             values=("$VALUES_DIR/values.yaml=$image_prefix-backend:$BACKEND_TAG")
           else

@@ -547,6 +547,7 @@ with read-only package access, which the signing does not wait for.
   identity; Snyk scans it as advice. The `image-tag` output carries the tag, while `backend-tag` and
   `frontend-tag` are empty. A large image, for example one with PyTorch, needs a longer
   `build-timeout-minutes`, which limits the `build-push` job that builds and scans it.
+  [`promote.yml`](#promoteyml) passes it on from its own `image-only` and `image-directory` inputs since 2.6.1.
 - No SSH deploy: since 1.13.0 there is no `deploy` job, `production` environment, SSH secret, compose input or
   rollback dispatch, because no consumer deployed over SSH. Roll back a promotion by reverting its commit in the
   GitOps repository.
@@ -647,13 +648,23 @@ review and merge, later releases can update the tags automatically.
   `ghcr.io/<lowercase GHCR_OWNER>/<app-name>-<directory>`. The workflow updates all requested values files
   in one commit in either primary image mode. An absent, invalid or unexpected service tag fails promotion
   before any values file is updated.
+- One image from a Dockerfile (Platform 2.6.1): `image-only: true` is for a repository with no Gradle backend and
+  no frontend. The `build-image` job calls `deploy.yml` with its [`image-only`](#deployyml) mode and passes
+  `image-directory` on, so one image, `ghcr.io/<lowercase GHCR_OWNER>/<app-name>` without a suffix, is built from
+  `<image-directory>/Dockerfile`, tagged with the `X.Y.Z` in `<image-directory>/VERSION`, gated by Grype and Trivy
+  and signed. `promote` then sets `image.tag` in `values.yaml` under `values-dir`, with the message
+  `chore: promote <app> to <tag>`; its `image.repository` must already be that repository. A tag that is not
+  `X.Y.Z` fails promotion before the values file is updated. The `preflight` job refuses `image-only` together
+  with `single-image` or a non-empty `service-images` before anything is built. Pass a longer
+  `build-timeout-minutes` for a large image.
 
 - Permissions: `contents: read`, `packages: write` (the selected build pushes to GHCR) and `id-token: write`,
   which the build passes on to the `sign` job of `deploy.yml`. GitHub checks the permissions of every nested job before the
   run starts, so a caller without it fails at startup. The `promote` job needs only `contents: read`; it writes with
   the App token.
 - Secrets: `GPR_USER`, `GPR_KEY`, `NPM_GH_TOKEN` and optionally `SNYK_TOKEN`, as for `deploy.yml`, and
-  `PROMOTE_APP_KEY`, the private key of the GitHub App, which is required. Pass them explicitly: a called
+  `PROMOTE_APP_KEY`, the private key of the GitHub App, which is required. With `image-only` only the optional
+  `SNYK_TOKEN` and `PROMOTE_APP_KEY` are used. Pass them explicitly: a called
   workflow gets nothing else, and `secrets: inherit` would hand over every secret of the repository.
 - Variables: `GHCR_OWNER`, as for `deploy.yml`, and `PROMOTE_APP_ID`, the App identifier that the snippet below
   passes as `promote-app-id`. `DEPLOY_PATH` and the SSH secrets are not used.
@@ -676,8 +687,9 @@ review and merge, later releases can update the tags automatically.
   its time limit. It is not meant to block one (`continue-on-error`), but that has not yet been observed in a
   nested call.
 - Preflight: the `preflight` job fails first, before anything is built, when `promote-app-id` or the secret
-  `PROMOTE_APP_KEY` is empty; it names the missing setting and never prints the key. `build` needs it.
-- Pinned `deploy.yml`: both build jobs call `deploy.yml` by its full reference at a commit because GitHub
+  `PROMOTE_APP_KEY` is empty, or when `image-only` comes with `single-image` or `service-images`; it names the
+  missing or conflicting setting and never prints the key. Every build job needs it.
+- Pinned `deploy.yml`: each build job calls `deploy.yml` by its full reference at a commit because GitHub
   looks a relative reference in a workflow called through an annotated tag up at the tag object and fails at startup
   with "workflow was not found" ([ADR-0035](adr/0035-promotion-by-commit-for-argo-cd.md)). So a change to `deploy.yml`
   reaches `promote.yml` only when that pin moves, in a later release. Version 1.8.9 of `promote.yml` cannot start;
@@ -686,9 +698,10 @@ review and merge, later releases can update the tags automatically.
   (`ed968fa29674b4ea944ff06902fde2e69b0570a7`) and passes the service list to `deploy.yml`. All images in
   that run use that SHA in their certificate subjects
   ([identity](security-scanning.md#signed-images)). An admission policy that pins a specific SHA must accept
-  the v2.5.0 SHA before the caller opts in. The [`image-only`](#deployyml) mode of `deploy.yml` 2.6.0 has no
-  `promote.yml` input yet: it reaches promotions in the release that pins the commit of the v2.6.0 tag, because
-  passing it to an older `deploy.yml` fails at startup. A gate or signing failure blocks the entire promotion.
+  the v2.5.0 SHA before the caller opts in. With `image-only`, `build-image` uses the commit of the v2.6.0 tag
+  (`280cb4ccb56c032c8995a6dd1305352e77a508a2`), the first `deploy.yml` with that mode, and the same holds for its
+  SHA. Each mode keeps its own pin, so the certificate identity of an existing caller does not change.
+  A gate or signing failure blocks the entire promotion.
   Accept a finding in both `.grype.yaml` and `.trivyignore.yaml`
   ([accepting a finding](security-scanning.md#accepting-a-finding)).
 
@@ -715,16 +728,42 @@ jobs:
       PROMOTE_APP_KEY: ${{ secrets.PROMOTE_APP_KEY }}
 ```
 
+A repository that holds only a `Dockerfile` and a `VERSION` file passes no Platform package secret:
+
+```yaml
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/release'
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/promote.yml@vX.Y.Z
+    with:
+      app-name: myservice
+      image-only: true
+      infra-repository: <owner>/<gitops-repo>
+      values-dir: clusters/prod/myservice
+      promote-app-id: ${{ vars.PROMOTE_APP_ID }}
+      platform-ref: vX.Y.Z
+      build-timeout-minutes: 90
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      PROMOTE_APP_KEY: ${{ secrets.PROMOTE_APP_KEY }}
+```
+
 Inputs:
 
 <!-- docs-gen:inputs promote.yml -->
 | Input | Type | Default | Description |
 |---|---|---|---|
-| `app-name` | string | required | Image name prefix, e.g. myapp for the images myapp-backend and myapp-frontend. |
+| `app-name` | string | required | Image name prefix, e.g. myapp for the images myapp-backend and myapp-frontend; with image-only, the name of the one image. |
 | `infra-repository` | string | required | GitOps repository that holds the values files, as owner/name. The App token is limited to it. |
-| `values-dir` | string | required | Directory of the GitOps repository with values-backend.yaml and values-frontend.yaml, or values.yaml with single-image, relative to its root. |
+| `values-dir` | string | required | Directory of the GitOps repository with values-backend.yaml and values-frontend.yaml, or values.yaml with single-image or image-only, relative to its root. |
 | `single-image` | boolean | `false` | Promote the primary backend image to values.yaml in values-dir when the application's boot jar serves its own frontend. |
 | `service-images` | string | empty | Whitespace-separated service directories at the caller repository root, e.g. media-renderer. Each signed image is promoted to values-<directory>.yaml under values-dir. |
+| `image-only` | boolean | `false` | Build the one image ghcr.io/<owner>/<app-name> from a Dockerfile and a VERSION file with the image-only mode of deploy.yml, and promote it to values.yaml in values-dir; for a repository with no Gradle backend and no frontend. Not with single-image or service-images. |
+| `image-directory` | string | `.` | With image-only: the directory, relative to the repository root, that holds the Dockerfile, the VERSION file and the build context. |
 | `promote-app-id` | string | required | The GitHub App's Client ID (recommended) or App ID; the App may write contents to infra-repository. |
 | `platform-ref` | string | required | The exact Platform tag the caller pins, e.g. v1.13.0; scripts/promote-image.sh is taken from it. |
 | `build-timeout-minutes` | number | `30` | Minutes before the build-push job of deploy.yml is cancelled; GitHub's default is 360. |

@@ -80,3 +80,14 @@ the input is empty. The promotion consumes `service-tags` only after the selecte
 It commits the requested service tags to `values-<directory>.yaml` alongside the primary tags in one GitOps commit.
 A caller opting in must have values files for the services and allow the v2.5.0 signer if its admission
 policy pins a specific SHA.
+
+## Update (Platform 2.6.1)
+
+Callers that set `image-only` build through a third job, `build-image`, which calls the `deploy.yml` commit of v2.6.0
+(`280cb4ccb56c032c8995a6dd1305352e77a508a2`), the first one with that mode, and passes `image-directory` on. The
+build needs no Platform package secret, so the job passes only `SNYK_TOKEN`. The promotion commits the `image-tag`
+output to `values.yaml` under `values-dir`, whose `image.repository` must be `ghcr.io/<lowercase GHCR_OWNER>/<app-name>`
+without a suffix, and refuses a tag that is not `X.Y.Z` before any values file changes. The `preflight` job refuses
+`image-only` together with `single-image` or `service-images`. The v2.1.0 and v2.5.0 pins and their signer
+identities are unchanged for every other caller. A caller opting in must allow the v2.6.0 signer if its admission
+policy pins a specific SHA.
