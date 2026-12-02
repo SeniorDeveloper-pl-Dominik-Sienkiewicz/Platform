@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # promote.yml i przypięty przez niego deploy.yml, przypadek po przypadku: preflight i pin wołanego deploy.yml, uprawnienia
-# podpisu (id-token może nadać tylko job build) i tryb jednego obrazu. Bloki wycięte z workflowów biegną na atrapach.
+# podpisu (id-token może nadać tylko job build), tryb jednego obrazu, obrazy usług i obraz z samego Dockerfile
+# (image-only). Bloki wycięte z workflowów biegną na atrapach.
 # Wspólne helpery (fail, job) są w lib/workflow.sh.
 # shellcheck disable=SC2016 # dosłowne wyrażenia GitHuba
 set -euo pipefail
@@ -129,8 +130,8 @@ grep -qF 'secret-key-value' "$tmp/out" && fail 'the promote preflight must not p
 promote_job=$(job promote)
 [[ "$(grep -cE '^      (contents: read|packages: write)$' <<< "$build_job")" == 2 ]] \
   || fail 'the build job needs permissions contents: read and packages: write'
-grep -qFx '    needs: [build, build-services]' <<< "$promote_job" || fail 'promote must wait for both build routes'
-grep -qFx "    if: \${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.build-services.result == 'success') }}" <<< "$promote_job" \
+grep -qFx '    needs: [build, build-services, build-image]' <<< "$promote_job" || fail 'promote must wait for every build route'
+grep -qFx "    if: \${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.build-services.result == 'success' || needs.build-image.result == 'success') }}" <<< "$promote_job" \
   || fail 'promote must run only when the selected build and its gates succeeded'
 grep -qE '^      contents: read$' <<< "$promote_job" || fail 'the promote job needs contents: read'
 grep -qE '^      contents: write' <<< "$promote_job" && fail 'the workflow token of promote must not write; the App token does'
@@ -243,8 +244,8 @@ input=$(sed -n '/^      service-images:$/,/^      [a-z-]*:$/p' "$workflow")
 grep -qFx '        type: string' <<< "$input" || fail 'promote.yml must declare the service-images string input'
 grep -qFx '        default: ""' <<< "$input" || fail 'service-images must be opt-in'
 build_services=$(job build-services)
-grep -qFx "    if: \${{ inputs.service-images == '' }}" <<< "$(job build)" \
-  || fail 'legacy builds must only run without service-images'
+grep -qFx "    if: \${{ inputs.service-images == '' && !inputs.image-only }}" <<< "$(job build)" \
+  || fail 'legacy builds must only run without service-images and without image-only'
 grep -qFx "    if: \${{ inputs.service-images != '' }}" <<< "$build_services" \
   || fail 'the service build must run only when requested'
 grep -qFx '    needs: preflight' <<< "$build_services" || fail 'service builds must wait for preflight'
@@ -307,4 +308,113 @@ for tags in '' 'queue=2.0.1' 'media-renderer=latest' 'media-renderer=2.0.1 queue
   grep -qF '::error::' "$tmp/out" || fail 'unexpected service tags must be reported as a workflow error'
 done
 echo 'OK: promote.yml commits all configured services and primary images together, and refuses unexpected service tags'
+)
+
+# --- image-only ---
+# Obraz z samego Dockerfile: osobny job build-image woła deploy.yml z wydania, które ma tryb image-only, a promocja
+# zapisuje jeden tag ghcr.io/<owner>/<app-name> do values.yaml. Osobny pin zostawia tożsamość podpisu obecnych callerów.
+(
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+deploy="$root/.github/workflows/deploy.yml"
+
+# --- wejścia ---
+input=$(sed -n '/^      image-only:$/,/^      [a-z-]*:$/p' "$workflow")
+[[ -n "$input" ]] || fail 'promote.yml must declare the image-only input'
+grep -qFx '        type: boolean' <<< "$input" || fail 'image-only must be a boolean'
+grep -qFx '        default: false' <<< "$input" || fail 'image-only must default to false, so existing callers build as before'
+input=$(sed -n '/^      image-directory:$/,/^      [a-z-]*:$/p' "$workflow")
+[[ -n "$input" ]] || fail 'promote.yml must declare the image-directory input'
+grep -qFx '        type: string' <<< "$input" || fail 'image-directory must be a string'
+grep -qFx '        default: "."' <<< "$input" || fail 'image-directory must default to the repository root, as in deploy.yml'
+
+# --- build-image: deploy.yml z wydania, które ma image-only, przypięty po SHA commita taga ---
+build_image=$(job build-image)
+[[ -n "$build_image" ]] || fail 'promote.yml must have a build-image job'
+grep -qFx '    needs: preflight' <<< "$build_image" || fail 'build-image must wait for the promote preflight'
+grep -qFx '    if: ${{ inputs.image-only }}' <<< "$build_image" || fail 'build-image must run only with image-only'
+uses=$(grep -E '^    uses: ' <<< "$build_image" || true)
+[[ "$uses" =~ ^\ {4}uses:\ SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/\.github/workflows/deploy\.yml@([0-9a-f]{40})\ \#\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+  || fail 'build-image must call deploy.yml by its full reference at a commit SHA with a # vX.Y.Z comment'
+sha=${BASH_REMATCH[1]}
+version=${BASH_REMATCH[2]}
+printf '2.6.0\n%s\n' "$version" | sort -C -V \
+  || fail "deploy.yml has the image-only mode since v2.6.0: build-image must not pin an older one, got v$version"
+if tagged=$(git -C "$root" rev-parse -q --verify "refs/tags/v$version^{commit}" 2>/dev/null); then
+  [[ "$tagged" == "$sha" ]] || fail "build-image pins deploy.yml at $sha, but v$version is the commit $tagged"
+fi
+build_image_with=$(awk '/^    with:$/ { p = 1; next } p && /^      / { print; next } p { exit }' <<< "$build_image")
+expected_with='      app-name: ${{ inputs.app-name }}
+      scan-images: true
+      has-migrate: false
+      image-only: true
+      image-directory: ${{ inputs.image-directory }}
+      build-timeout-minutes: ${{ inputs.build-timeout-minutes }}'
+[[ "$build_image_with" == "$expected_with" ]] \
+  || fail "build-image must pass deploy.yml exactly the inputs of its image-only mode, got: $(paste -sd'|' - <<< "$build_image_with")"
+while IFS= read -r line; do
+  name=$(sed -E 's/^ +([a-z-]+):.*/\1/' <<< "$line")
+  grep -qE "^      $name:$" "$deploy" || fail "build-image passes $name, which deploy.yml does not declare"
+done <<< "$build_image_with"
+build_image_secrets=$(awk '/^    secrets:$/ { p = 1; next } p && /^      / { print; next } p { exit }' <<< "$build_image")
+[[ "$build_image_secrets" == '      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}' ]] \
+  || fail "build-image must pass only SNYK_TOKEN: an image-only build reads no Gradle or npm packages, got: $(paste -sd'|' - <<< "$build_image_secrets")"
+for grant in 'contents: read' 'packages: write' 'id-token: write'; do
+  grep -qFx "      $grant" <<< "$build_image" \
+    || fail "build-image must grant $grant: the sign job of deploy.yml requests id-token: write and packages: write"
+done
+
+# --- promote: czeka na build-image i dostaje jego tag ---
+promote_job=$(job promote)
+grep -qFx '      IMAGE_ONLY: ${{ inputs.image-only }}' <<< "$promote_job" || fail 'promotion must receive the image-only mode'
+grep -qFx '      IMAGE_TAG: ${{ needs.build-image.outputs.image-tag }}' <<< "$promote_job" \
+  || fail 'promotion must use the image tag of the build that gated and signed the image'
+
+# --- preflight: image-only wyklucza pozostałe tryby, zanim ruszy build ---
+preflight_job=$(job preflight)
+for line in '          IMAGE_ONLY: ${{ inputs.image-only }}' '          SINGLE_IMAGE: ${{ inputs.single-image }}' \
+  '          SERVICE_IMAGES: ${{ inputs.service-images }}'; do
+  grep -qFx -- "$line" <<< "$preflight_job" || fail "the promote preflight must read${line#*:} through its env:"
+done
+block promote-preflight > "$tmp/promote-preflight.sh"
+mode_preflight() {
+  (env PROMOTE_APP_ID=id PROMOTE_APP_KEY=key IMAGE_ONLY="$1" SINGLE_IMAGE="$2" SERVICE_IMAGES="$3" \
+    bash "$tmp/promote-preflight.sh") > "$tmp/out" 2>&1
+}
+mode_preflight true false '' || fail 'the promote preflight must pass image-only alone'
+mode_preflight false true 'media-renderer' || fail 'the promote preflight must leave the other modes as they were'
+mode_preflight true true '' && fail 'the promote preflight must refuse image-only with single-image'
+grep -qF '::error::' "$tmp/out" && grep -qF 'single-image' "$tmp/out" || fail 'the refusal must name single-image'
+mode_preflight true false 'media-renderer' && fail 'the promote preflight must refuse image-only with service-images'
+grep -qF '::error::' "$tmp/out" && grep -qF 'service-images' "$tmp/out" || fail 'the refusal must name service-images'
+
+# --- promocja: jeden tag do values.yaml, bez sufiksu obrazu ---
+block promote-images > "$tmp/promote-images.sh"
+mkdir -p "$tmp/work/_platform/scripts"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$ARGS"\n' > "$tmp/work/_platform/scripts/promote-image.sh"
+run_image_promotion() {
+  rm -f "$tmp/args"
+  (cd "$tmp/work" && env ARGS="$tmp/args" GHCR_OWNER=Example-Org APP_NAME=example VALUES_DIR=clusters/prod/example \
+    IMAGE_ONLY=true IMAGE_TAG="$1" BACKEND_TAG='' FRONTEND_TAG='' SINGLE_IMAGE=false SERVICE_IMAGES='' SERVICE_TAGS='' \
+    bash "$tmp/promote-images.sh") > "$tmp/out" 2>&1
+}
+run_image_promotion 1.4.0 || fail 'an image-only promotion must succeed with a release tag'
+diff -u <(printf '%s\n' '--require-repository' 'chore: promote example to 1.4.0' \
+  'clusters/prod/example/values.yaml=ghcr.io/example-org/example:1.4.0') "$tmp/args" \
+  || fail 'an image-only promotion must commit exactly the one image tag to values.yaml'
+for tag in '' latest 1.4 '1.4.0 1.4.1' 1.4.0-rc.1; do
+  run_image_promotion "$tag" && fail "an image-only promotion must refuse the tag '$tag'"
+  [[ ! -e "$tmp/args" ]] || fail 'an invalid image tag must fail before any GitOps update'
+  grep -qF '::error::' "$tmp/out" || fail 'an invalid image tag must be reported as a workflow error'
+done
+
+# --- kontrakt dla platform-workflows-check ---
+for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/templates/tests/fixtures/workflow-contract.txt"; do
+  for entry in 'promote.yml input image-only type=boolean default=false' 'promote.yml input image-directory type=string default="."' \
+    'promote.yml job build-image permissions id-token: write'; do
+    grep -qFx "$entry" "$contract" || fail "${contract#"$root"/} must list: $entry"
+  done
+done
+
+echo 'OK: image-only builds one image through deploy.yml v2.6.0 or later and promotes its tag to values.yaml'
 )

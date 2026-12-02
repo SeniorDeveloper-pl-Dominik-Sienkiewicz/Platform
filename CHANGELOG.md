@@ -20,6 +20,26 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-02
+
+### Consumer action required
+
+None.
+
+### Added
+
+- `promote.yml` gains the optional inputs `image-only` (default `false`, so every caller builds and promotes as
+  before) and `image-directory` (default `.`). With `image-only: true` a new job, `build-image`, calls the
+  `deploy.yml` of v2.6.0 by the commit of its tag (`280cb4ccb56c032c8995a6dd1305352e77a508a2`) in its `image-only`
+  mode: one image, `ghcr.io/<lowercase GHCR_OWNER>/<app-name>`, built from `<image-directory>/Dockerfile` and tagged
+  with the `X.Y.Z` in `<image-directory>/VERSION`, gated by Grype and Trivy and signed keyless. The `promote` job
+  then sets `image.tag` in `values.yaml` under `values-dir`, whose `image.repository` must already name that image.
+  The caller passes only `SNYK_TOKEN` (optional) and `PROMOTE_APP_KEY`. The `preflight` job refuses `image-only`
+  together with `single-image` or `service-images` before any build. The `build` and `build-services` jobs keep
+  their v2.1.0 and v2.5.0 pins, so the certificate identity of every existing caller is unchanged; a cluster whose
+  admission policy pins a specific SHA must allow the v2.6.0 commit before a caller opts in
+  ([ADR-0035](docs/adr/0035-promotion-by-commit-for-argo-cd.md), updated).
+
 ## [2.6.0] - 2026-12-02
 
 ### Consumer action required
