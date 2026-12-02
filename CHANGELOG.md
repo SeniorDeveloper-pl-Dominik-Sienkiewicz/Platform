@@ -20,6 +20,33 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-02
+
+### Consumer action required
+
+None.
+
+### Added
+
+- `deploy.yml` gains the optional input `image-only` (default `false`, so every caller behaves as before), for a
+  repository with no Gradle backend and no frontend: it builds one image, `ghcr.io/<lowercase GHCR_OWNER>/<app-name>`,
+  from `<image-directory>/Dockerfile`, tagged with the `X.Y.Z` in `<image-directory>/VERSION` and `latest`, and skips
+  a tag that is already in GHCR. The new input `image-directory` (default `.`, the repository root) is the build
+  context. The run reads no `backend/gradle.properties` or `frontend/package.json`, sets up no JDK or Gradle, runs no
+  `bootJar` and gives the build no credential, so the preflight requires only `GHCR_OWNER`. With
+  `scan-images: true` the image goes through the same Grype and Trivy gates as the backend, by digest, and the
+  `sign` job signs it keyless with the unchanged certificate identity; Snyk scans it as advice. An invalid
+  directory, a missing `Dockerfile` or `VERSION`, a version other than `X.Y.Z`, or `image-only` together with
+  `single-image`, `service-images`, `has-worker` or `has-migrate: true` fails the `versions` job before any build;
+  set `has-migrate: false`. The new output `image-tag` carries the tag; `backend-tag` and `frontend-tag` are empty
+  in this mode. A large image needs a longer `build-timeout-minutes`
+  ([ADR-0036](docs/adr/0036-images-signed-keyless-after-the-gates.md), amended).
+
+### Changed
+
+- `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0 and v2.5.0, which
+  have no `image-only`. Promoting such an image needs the next release, which pins the commit of the v2.6.0 tag.
+
 ## [2.5.1] - 2026-12-02
 
 ### Consumer action required

@@ -84,3 +84,21 @@ frontend. The rule above that `sign` refuses anything but this application's bac
 anything but a digest of this application's backend, frontend or listed service image. The default, empty, leaves
 every existing caller unchanged. `promote.yml` gains the matching input only after its `deploy.yml` pin moves to a
 release with this change ([ADR-0035](0035-promotion-by-commit-for-argo-cd.md)).
+
+## Amended (2026-12-02, image-only)
+
+A repository can hold no Gradle backend and no frontend at all: the Guardrails AI server is a Python image built from
+a `Dockerfile`, and no official image of it exists. Its image must still be built, gated and signed by this workflow,
+because the cluster admits the owner's images only with a signature whose certificate names
+`Platform/.github/workflows/deploy.yml@<SHA>` and the calling repository; a workflow of its own in that repository
+would sign with another identity. `deploy.yml` therefore gains the input `image-only`: one image
+`<app-name>`, without a suffix, built from `<image-directory>/Dockerfile` and tagged with the `X.Y.Z` in
+`<image-directory>/VERSION`, a file any language can keep. The `versions` job validates the directory and the
+version and refuses the inputs of the other images (`single-image`, `service-images`, `has-worker`, `has-migrate`)
+instead of ignoring them. The build gets no Platform package secret and runs no JDK or Gradle. The image takes the
+backend's place in the chain above: `build-push` resolves it to a digest that must exist, Grype and Trivy gate it
+with `scan-severity` and only fixable findings, and `sign` signs it in the same job, so the certificate identity is
+unchanged. The rule that `sign` refuses anything but a digest of this application's images now also admits the
+`image-only` digest, and only in that mode. The default, `false`, leaves every existing caller unchanged.
+`promote.yml` gains the matching input only after its `deploy.yml` pin moves to a release with this change
+([ADR-0035](0035-promotion-by-commit-for-argo-cd.md)).

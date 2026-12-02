@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # deploy.yml, przypadek po przypadku: cache warstw budowania obrazów, podpisany łańcuch dostaw (digesty, bramki Grype
-# i Trivy, podpis cosign keyless), tryb jednego obrazu i miejsce zwalniane na bazy Trivy. Bloki wycięte z workflowu
+# i Trivy, podpis cosign keyless), tryb jednego obrazu, obrazy usług, obraz z samego Dockerfile (image-only)
+# i miejsce zwalniane na bazy Trivy. Bloki wycięte z workflowu
 # biegną na atrapach docker, trivy, cosign i gh, więc testy uruchamiają dostarczany kod.
 # Wspólne helpery (fail, block, job, step, line_of, pinned) są w lib/workflow.sh.
 # shellcheck disable=SC2016 # dosłowne wyrażenia GitHuba
@@ -242,7 +243,7 @@ grep -q '::warning' "$tmp/out" && fail 'an image that was not built needs no war
 # GitHub pomija wyjście joba, w którym jest wartość sekretu, a właściciel w referencji obrazu bywa wartością sekretu
 # (GPR_USER konsumenta), więc build-push wystawia same digesty, a sign składa z nich referencje.
 job_outputs=$(awk '/^    outputs:$/ { p = 1; next } p && /^      / { print; next } p { exit }' <<< "$build_push")
-[[ "$job_outputs" == $'      backend-digest: ${{ steps.digests.outputs.backend-digest }}\n      frontend-digest: ${{ steps.digests.outputs.frontend-digest }}\n      migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}\n      worker-digest: ${{ steps.warn-phase.outputs.worker-digest }}\n      service-digests: ${{ steps.digests.outputs.service-digests }}' ]] \
+[[ "$job_outputs" == $'      backend-digest: ${{ steps.digests.outputs.backend-digest }}\n      frontend-digest: ${{ steps.digests.outputs.frontend-digest }}\n      migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}\n      worker-digest: ${{ steps.warn-phase.outputs.worker-digest }}\n      service-digests: ${{ steps.digests.outputs.service-digests }}\n      image-digest: ${{ steps.digests.outputs.image-digest }}' ]] \
   || fail "build-push must expose only the scanned digests, never a reference with the owner, which GitHub drops when a secret holds that value; got: $(paste -sd'|' - <<< "$job_outputs")"
 grep -qF 'id-token' <<< "$build_push" && fail 'build-push runs dependency code, so it must never get id-token: write'
 sign=$(job sign)
@@ -382,7 +383,7 @@ bootjar_line=$(line_of build-push '- name: Build bootJar')
   || fail 'Node, npm ci and npm run build must run in that order before bootJar, which packs the export'
 grep -qFx "        if: \${{ !inputs.single-image && steps.exists.outputs.frontend == 'false' }}" \
   <<< "$(step build-push 'Build & push — frontend')" || fail 'a single image must not build the frontend image'
-grep -qFx '        if: ${{ inputs.scan-images && !inputs.single-image }}' <<< "$(step build-push 'Grype scan — frontend')" \
+grep -qFx '        if: ${{ inputs.scan-images && !inputs.single-image && !inputs.image-only }}' <<< "$(step build-push 'Grype scan — frontend')" \
   || fail 'a single image must not scan a frontend image'
 
 # --- Snyk: skanuje tylko obrazy, które powstały ---
@@ -672,4 +673,251 @@ for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/
 done
 
 echo 'OK: service-images builds, gates and signs each service image like the backend and the frontend; empty changes nothing'
+)
+
+# --- image-only ---
+# Obraz z samego Dockerfile (image-only): repozytorium bez backendu Gradle i frontendu buduje jeden obraz
+# ghcr.io/<owner>/<app-name> z Dockerfile w image-directory, z tagiem = wersja X.Y.Z z pliku VERSION obok niego. Bez
+# odczytu Gradle, JDK, bootJar, obrazów backendu i frontendu i bez sekretów Platform w buildzie, ale z tymi samymi
+# bramkami Grype i Trivy i tym samym podpisem co backend. Domyślne false nie zmienia niczego. Bloki preflightu, wersji,
+# istniejących tagów, digestów, Snyka i podpisu są wycinane między znacznikami i uruchamiane z atrapami.
+(
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+image_digest="sha256:$(printf 'c%.0s' {1..64})"
+image="ghcr.io/owner/app@$image_digest"
+
+# --- wejścia i wyjście workflowu ---
+input=$(sed -n '/^      image-only:$/,/^      [a-z-]*:$/p' "$workflow")
+[[ -n "$input" ]] || fail 'deploy.yml must declare the image-only input'
+grep -qFx '        type: boolean' <<< "$input" || fail 'image-only must be a boolean'
+grep -qFx '        default: false' <<< "$input" || fail 'image-only must default to false, so every caller behaves as before'
+input=$(sed -n '/^      image-directory:$/,/^      [a-z-]*:$/p' "$workflow")
+[[ -n "$input" ]] || fail 'deploy.yml must declare the image-directory input'
+grep -qFx '        type: string' <<< "$input" || fail 'image-directory must be a string'
+grep -qFx '        default: "."' <<< "$input" || fail 'image-directory must default to the repository root'
+grep -qFx '        value: ${{ jobs.versions.outputs.image }}' <<< "$(sed -n '/^      image-tag:$/,/^      [a-z-]*:$/p' "$workflow")" \
+  || fail 'deploy.yml must expose the image-tag output from jobs.versions.outputs.image'
+
+# --- preflight: obraz nie czyta pakietów Platform, więc wymaga tylko GHCR_OWNER ---
+grep -qFx '          IMAGE_ONLY: ${{ inputs.image-only }}' <<< "$(job preflight)" \
+  || fail 'the preflight must pass inputs.image-only as IMAGE_ONLY in its env:'
+block preflight > "$tmp/preflight.sh"
+(env -u GPR_USER -u GPR_KEY -u NPM_GH_TOKEN IMAGE_ONLY=true GHCR_OWNER=o bash "$tmp/preflight.sh") > "$tmp/out" 2>&1 \
+  || fail 'image-only must pass the preflight without GPR_USER, GPR_KEY and NPM_GH_TOKEN: its build reads no Platform package'
+(env -u GHCR_OWNER IMAGE_ONLY=true GPR_USER=u GPR_KEY=k NPM_GH_TOKEN=n bash "$tmp/preflight.sh") > "$tmp/out" 2>&1 \
+  && fail 'image-only must still require GHCR_OWNER, the owner of the signed image'
+grep -qF 'GHCR_OWNER' "$tmp/out" || fail 'the preflight must name GHCR_OWNER when it is missing'
+(env -u GPR_KEY IMAGE_ONLY=false GPR_USER=u NPM_GH_TOKEN=n GHCR_OWNER=o bash "$tmp/preflight.sh") > "$tmp/out" 2>&1 \
+  && fail 'without image-only the preflight must still require GPR_KEY'
+
+# --- versions: bez backend/ i frontend/; wersja z VERSION, katalog i inne tryby walidowane przed buildem ---
+versions_job=$(job versions)
+grep -qFx '          IMAGE_ONLY: ${{ inputs.image-only }}' <<< "$versions_job" \
+  || fail 'the versions step must pass inputs.image-only as IMAGE_ONLY in its env:'
+grep -qFx '      image: ${{ steps.image.outputs.image }}' <<< "$versions_job" || fail 'the versions job must output image'
+block versions > "$tmp/versions.sh"
+mkdir -p "$tmp/empty"
+for source in backend changelog; do
+  : > "$tmp/github-output"
+  (cd "$tmp/empty" && env GITHUB_OUTPUT="$tmp/github-output" GHCR_OWNER=Owner MIGRATE_TAG_SOURCE="$source" SINGLE_IMAGE=false \
+    IMAGE_ONLY=true bash "$tmp/versions.sh") > "$tmp/out" 2>&1 \
+    || fail 'with image-only the versions block must run without backend/gradle.properties and frontend/package.json'
+  [[ "$(paste -sd' ' - < "$tmp/github-output")" == 'owner=owner backend= frontend= migrate=' ]] \
+    || fail "image-only leaves the backend, frontend and migration tags empty, got: $(paste -sd' ' - < "$tmp/github-output")"
+done
+
+image_step=$(step versions 'Read the image version')
+[[ -n "$image_step" ]] || fail "the versions job must have the step 'Read the image version'"
+grep -qFx '        id: image' <<< "$image_step" || fail 'the image version step must have the id image'
+grep -qFx '        if: ${{ inputs.image-only }}' <<< "$image_step" || fail 'the image version step runs only with image-only'
+for pass in '          IMAGE_DIRECTORY: ${{ inputs.image-directory }}' '          SINGLE_IMAGE: ${{ inputs.single-image }}' \
+  '          SERVICE_IMAGES: ${{ inputs.service-images }}' '          HAS_MIGRATE: ${{ inputs.has-migrate }}' \
+  '          HAS_WORKER: ${{ inputs.has-worker }}'; do
+  grep -qFx -- "$pass" <<< "$image_step" || fail "the image version step must pass in its env: $pass"
+done
+block image-version > "$tmp/image-version.sh"
+[[ -s "$tmp/image-version.sh" ]] || fail 'deploy.yml has no image-version block between its markers'
+repo="$tmp/repo"
+mkdir -p "$repo/server" "$repo/nodocker" "$repo/noversion" "$repo/.hidden"
+: > "$repo/Dockerfile"
+: > "$repo/server/Dockerfile"
+: > "$repo/noversion/Dockerfile"
+: > "$repo/.hidden/Dockerfile"
+printf '2.0.0' > "$repo/server/VERSION"
+printf '1.0.0\n' > "$repo/nodocker/VERSION"
+printf '1.0.0\n' > "$repo/.hidden/VERSION"
+image_version() {
+  : > "$tmp/github-output"
+  (cd "$repo" && env GITHUB_OUTPUT="$tmp/github-output" IMAGE_DIRECTORY=. SINGLE_IMAGE=false SERVICE_IMAGES='' \
+    HAS_MIGRATE=false HAS_WORKER=false "$@" bash "$tmp/image-version.sh") > "$tmp/out" 2>&1 || return 1
+  cat "$tmp/github-output"
+}
+for version in '1.4' '1.4.0-rc.1' 'v1.4.0' '' ' 1.4.0' $'1.4.0\n1.5.0' $'1.4.0\r'; do
+  printf '%s\n' "$version" > "$repo/VERSION"
+  image_version > /dev/null && fail "VERSION '$version' must fail the versions job: the tag is X.Y.Z"
+  grep -qF '::error::image-only' "$tmp/out" || fail "the refusal of VERSION '$version' must be an ::error:: annotation naming image-only"
+done
+printf '1.4.0\n' > "$repo/VERSION"
+[[ "$(image_version)" == 'image=1.4.0' ]] \
+  || fail "the image takes the X.Y.Z of VERSION in the repository root, got: $(cat "$tmp/github-output")"
+[[ "$(image_version IMAGE_DIRECTORY=server)" == 'image=2.0.0' ]] \
+  || fail "the image takes the VERSION next to the Dockerfile in image-directory, got: $(cat "$tmp/github-output")"
+[[ "$(image_version SERVICE_IMAGES=$' \n ')" == 'image=1.4.0' ]] || fail 'service-images with only whitespace lists no service'
+for dir in '' '..' '../repo' '/tmp' 'server/' './server' 'server/../..' '.hidden' '*' 'missing' 'nodocker' 'noversion'; do
+  image_version IMAGE_DIRECTORY="$dir" > /dev/null && fail "image-directory '$dir' must fail the versions job"
+  grep -qF '::error::image-only' "$tmp/out" || fail "the refusal of image-directory '$dir' must be an ::error:: annotation naming image-only"
+done
+for setting in SINGLE_IMAGE=true SERVICE_IMAGES=media-renderer HAS_MIGRATE=true HAS_WORKER=true; do
+  name=$(tr 'A-Z_' 'a-z-' <<< "${setting%%=*}")
+  image_version "$setting" > /dev/null && fail "image-only with $name must fail the versions job instead of dropping that image"
+  grep -qF "::error::image-only" "$tmp/out" && grep -qF "$name" "$tmp/out" \
+    || fail "the refusal of image-only with $name must be an ::error:: annotation naming $name"
+done
+
+# --- build-push: bez JDK i Gradle, kroki innych obrazów czekają na wyjście exists, którego image-only nie ustawia ---
+build_push=$(job build-push)
+grep -qFx '      IMAGE_VER: ${{ needs.versions.outputs.image }}' <<< "$build_push" \
+  || fail 'build-push must take the image version from the versions job'
+grep -qFx '    timeout-minutes: ${{ inputs.build-timeout-minutes }}' <<< "$build_push" \
+  || fail 'the image is built in build-push, whose limit callers raise with build-timeout-minutes'
+unguarded=$(awk -v guard='        if: ${{ !inputs.image-only }}' '
+  /^      - / { if (setup && !guarded) print first; first = $0; setup = 0; guarded = 0 }
+  /uses: (actions\/setup-java|gradle\/actions\/setup-gradle)@/ || /- name: Expose the toolchain JDK to Gradle$/ { setup = 1 }
+  $0 == guard { guarded = 1 }
+  END { if (setup && !guarded) print first }' <<< "$build_push")
+[[ -z "$unguarded" ]] || fail "the JDK and Gradle setup must not run with image-only: $(paste -sd'|' - <<< "$unguarded")"
+[[ $(grep -cFx '        if: ${{ !inputs.image-only }}' <<< "$build_push") -eq 4 ]] \
+  || fail 'both setup-java steps, setup-gradle and the toolchain export must be skipped with image-only'
+for name in 'Set up Node for the frontend export' 'Install the frontend for the export' 'Build the frontend export' 'Build bootJar' \
+  'Build & push — backend' 'Build & push — migrate' 'Build & push — eval-worker' 'Build & push — frontend'; do
+  condition=$(grep -E '^        if: ' <<< "$(step build-push "$name")" || true)
+  [[ "$condition" == *"steps.exists.outputs."*" == 'false'"* ]] \
+    || fail "'$name' must wait for its exists output, which image-only leaves unset, got: $condition"
+done
+
+exists_step=$(awk '$0 == "      - id: exists" { p = 1; print; next } p && /^      - / { exit } p' <<< "$build_push")
+grep -qFx '          IMAGE_ONLY: ${{ inputs.image-only }}' <<< "$exists_step" \
+  || fail 'the exists step must pass inputs.image-only as IMAGE_ONLY in its env:'
+block image-exists > "$tmp/exists.sh"
+[[ -s "$tmp/exists.sh" ]] || fail 'deploy.yml has no image-exists block between its markers'
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+[[ "$1 $2" == "manifest inspect" ]] || exit 2
+[[ " ${EXISTING:-} " == *" $3 "* ]]
+STUB
+chmod +x "$tmp/bin/docker"
+exists() {
+  : > "$tmp/github-output"
+  (env PATH="$tmp/bin:$PATH" GITHUB_OUTPUT="$tmp/github-output" REGISTRY=ghcr.io OWNER=owner APP=app IMAGE_VER=1.4.0 \
+    BACKEND_VER='' FRONTEND_VER='' MIGRATE_VER='' MIGRATE_IMAGE_SUFFIX=migrate "$@" bash "$tmp/exists.sh") > "$tmp/out" 2>&1 \
+    || fail 'the image-exists block must run'
+  paste -sd' ' - < "$tmp/github-output"
+}
+[[ "$(exists IMAGE_ONLY=true)" == 'image=false' ]] || fail 'image-only must report only whether its image tag is in GHCR'
+[[ "$(exists IMAGE_ONLY=true EXISTING=ghcr.io/owner/app:1.4.0)" == 'image=true' ]] \
+  || fail 'an image tag already in GHCR must not be built again'
+[[ "$(exists IMAGE_ONLY=false BACKEND_VER=2.0.0 FRONTEND_VER=3.0.0 MIGRATE_VER=2.0.0 EXISTING=ghcr.io/owner/app-backend:2.0.0)" \
+  == 'backend=true frontend=false migrate=false worker=false' ]] || fail 'without image-only the exists step must report the four images as before'
+
+build_step=$(step build-push 'Build & push — image')
+[[ -n "$build_step" ]] || fail "build-push must have the step 'Build & push — image'"
+grep -qFx "        if: \${{ inputs.image-only && steps.exists.outputs.image == 'false' }}" <<< "$build_step" \
+  || fail 'the image is built exactly with image-only and when its tag is not in GHCR yet'
+[[ "$(grep -E '^        uses: ' <<< "$build_step")" == "$(grep -E '^        uses: ' <<< "$(step build-push 'Build & push — backend')")" ]] \
+  || fail 'the image must be built with the build-push-action pin of the backend'
+for line in '          context: ${{ inputs.image-directory }}' '          file: ${{ inputs.image-directory }}/Dockerfile' \
+  '          push: true' '            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:${{ env.IMAGE_VER }}' \
+  '            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:latest'; do
+  grep -qFx -- "$line" <<< "$build_step" || fail "the image build must set: $line"
+done
+grep -qE 'secrets|NPM_GH_TOKEN|GPR_' <<< "$build_step" && fail 'the image build gets no credential: it reads no Platform package'
+[[ "$(line_of build-push '- name: Build & push — image')" -lt "$(line_of build-push '- name: Resolve the digests of the scanned images')" ]] \
+  || fail 'the image is pushed before the digests are resolved'
+
+# --- digest, bramki Grype i Trivy ---
+grep -qFx '          IMAGE_ONLY: ${{ inputs.image-only }}' <<< "$(step build-push 'Resolve the digests of the scanned images')" \
+  || fail 'the digest step must pass inputs.image-only as IMAGE_ONLY in its env:'
+block image-digests > "$tmp/digests.sh"
+cat > "$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+[[ "$4" == ghcr.io/owner/app:1.4.0 ]] || { echo "no such manifest: $4" >&2; exit 1; }
+printf '{"digest":"sha256:%s"}\n' "$(printf 'c%.0s' {1..64})"
+STUB
+digests() {
+  : > "$tmp/github-output"
+  (env PATH="$tmp/bin:$PATH" GITHUB_OUTPUT="$tmp/github-output" REGISTRY=ghcr.io OWNER=owner APP=app BACKEND_VER='' \
+    FRONTEND_VER='' MIGRATE_VER='' MIGRATE_IMAGE_SUFFIX=migrate SINGLE_IMAGE=false IMAGE_ONLY=true "$@" bash "$tmp/digests.sh") \
+    > "$tmp/out" 2>&1 || return 1
+  paste -sd'|' - < "$tmp/github-output"
+}
+outputs=$(digests IMAGE_VER=1.4.0) || fail 'the image-digests block must run with image-only'
+[[ "$outputs" == "image=$image|images=$image|image-digest=$image_digest" ]] \
+  || fail "image-only must resolve only its image, as the one gated image, got: $outputs"
+digests IMAGE_VER=9.9.9 > /dev/null && fail 'an image tag missing from GHCR must fail the digest step'
+
+gate=$(step build-push 'Grype scan — image (gate)')
+[[ -n "$gate" ]] || fail "build-push must have the step 'Grype scan — image (gate)'"
+grep -qFx '        if: ${{ inputs.scan-images && inputs.image-only }}' <<< "$gate" \
+  || fail 'the image Grype gate runs exactly when the images are scanned with image-only'
+[[ "$(grep -E '^        uses: ' <<< "$gate")" == "$(grep -E '^        uses: ' <<< "$(step build-push 'Grype scan — backend (gate)')")" ]] \
+  || fail 'the image must be scanned with the scan-action pin of the backend gate'
+for line in '          image: ${{ steps.digests.outputs.image }}' '          fail-build: true' \
+  '          severity-cutoff: ${{ inputs.scan-severity }}' '          only-fixed: true'; do
+  grep -qFx -- "$line" <<< "$gate" || fail "the image Grype gate must set: $line"
+done
+grep -qF 'continue-on-error' <<< "$gate" && fail 'the image Grype scan is a gate, not a warn phase'
+grep -qFx '        if: ${{ inputs.scan-images && !inputs.image-only }}' <<< "$(step build-push 'Grype scan — backend (gate)')" \
+  || fail 'image-only has no backend image for the backend Grype gate'
+gate_line=$(line_of build-push '- name: Grype scan — image (gate)')
+[[ "$(line_of build-push '- name: Resolve the digests of the scanned images')" -lt "$gate_line" \
+  && "$gate_line" -lt "$(line_of build-push '- name: Free the disk for the Trivy databases')" ]] \
+  || fail 'the image Grype gate runs after the digests and before the disk is freed for Trivy'
+
+# --- Snyk: tylko ten obraz ---
+snyk_job=$(job snyk-advisory)
+for pass in '      IMAGE_ONLY: ${{ inputs.image-only }}' '      IMAGE_VER: ${{ needs.versions.outputs.image }}'; do
+  grep -qFx -- "$pass" <<< "$snyk_job" || fail "the Snyk job must get in its env: $pass"
+done
+block snyk-scan > "$tmp/snyk.sh"
+printf '#!/usr/bin/env bash\n[[ "$1" == pull ]] && echo "$2" >> "$PULLS"\nexit 0\n' > "$tmp/bin/docker"
+: > "$tmp/pulls"
+(env PATH="$tmp/bin:$PATH" PULLS="$tmp/pulls" IMAGE_PREFIX=ghcr.io/o/app BACKEND_VER='' FRONTEND_VER='' SINGLE_IMAGE=false \
+  SERVICES='' IMAGE_ONLY=true IMAGE_VER=1.4.0 SNYK_IMAGE=snyk bash "$tmp/snyk.sh") > "$tmp/out" 2>&1 \
+  || fail 'the snyk-scan block must run with image-only'
+[[ "$(paste -sd' ' - < "$tmp/pulls")" == 'ghcr.io/o/app:1.4.0' ]] \
+  || fail "with image-only Snyk must scan only the image, got: $(paste -sd' ' - < "$tmp/pulls")"
+
+# --- sign: podpis tego digestu po obu bramkach ---
+sign_job=$(job sign)
+for pass in '      IMAGE_ONLY: ${{ inputs.image-only }}' '      IMAGE_DIGEST: ${{ needs.build-push.outputs.image-digest }}'; do
+  grep -qFx -- "$pass" <<< "$sign_job" || fail "sign must get in its env: $pass"
+done
+block sign-images > "$tmp/sign.sh"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$CALLS"\n' > "$tmp/bin/cosign"
+chmod +x "$tmp/bin/cosign"
+sign_images() {
+  : > "$tmp/calls"
+  (env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" IMAGE_PREFIX=ghcr.io/owner/app IMAGE_ONLY=true "$@" bash "$tmp/sign.sh") \
+    > "$tmp/out" 2>&1
+}
+sign_images IMAGE_DIGEST="$image_digest" || fail 'the sign-images block must sign the image with image-only'
+[[ "$(paste -sd'|' - < "$tmp/calls")" == "sign --yes $image" ]] \
+  || fail "image-only must sign exactly its scanned digest, keyless, got: $(paste -sd'|' - < "$tmp/calls")"
+sign_images IMAGE_DIGEST='' && fail 'image-only without an image digest must not sign'
+grep -qF 'build-push resolved no image digest' "$tmp/out" || fail 'a missing image digest must name build-push as the job that resolved none'
+for bad in '1.4.0' 'sha256:abc' "$image_digest ghcr.io/owner/other@$image_digest"; do
+  sign_images IMAGE_DIGEST="$bad" && fail "sign must refuse the image digest '$bad'"
+  [[ ! -s "$tmp/calls" ]] || fail "sign must not call cosign at all for the image digest '$bad'"
+done
+
+# --- kontrakt dla platform-workflows-check ---
+for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/templates/tests/fixtures/workflow-contract.txt"; do
+  for entry in 'deploy.yml input image-only type=boolean default=false' 'deploy.yml input image-directory type=string default="."'; do
+    grep -qFx "$entry" "$contract" || fail "${contract#"$root"/} must list: $entry"
+  done
+done
+
+echo 'OK: image-only builds one image from a Dockerfile, gates it with Grype and Trivy and signs it; the default changes nothing'
 )

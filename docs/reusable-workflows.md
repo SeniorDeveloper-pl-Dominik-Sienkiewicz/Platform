@@ -508,10 +508,12 @@ with read-only package access, which the signing does not wait for.
   with the others. A later MINOR makes these scans gates. The identity in the certificate, and how to verify it, are in
   [security-scanning.md](security-scanning.md#signed-images).
 - Secrets: `GPR_USER`, `GPR_KEY`, `NPM_GH_TOKEN` and optionally `SNYK_TOKEN`, passed by the caller.
-  They are declared optional so that the `preflight` job, not GitHub, names the missing ones.
+  They are declared optional so that the `preflight` job, not GitHub, names the missing ones. With
+  `image-only` only `SNYK_TOKEN` is used, and it stays optional.
 - Variables: `GHCR_OWNER`.
 - Inputs: [deploy.yml](../.github/workflows/deploy.yml); `app-name` is required. The `backend-tag` and
-  `frontend-tag` outputs carry the pushed tags; [`promote.yml`](#promoteyml) uses them.
+  `frontend-tag` outputs carry the pushed tags, and `image-tag` the tag of an `image-only` image;
+  [`promote.yml`](#promoteyml) uses them.
 - One image: `single-image: true` is for an application whose boot jar serves its own frontend. Before
   `bootJar`, `build-push` sets up Node 24 and runs `npm ci --ignore-scripts` in `frontend/` with
   `NPM_GH_TOKEN` as `GITHUB_TOKEN`, which the `.npmrc` template reads, then `npm run build` without any
@@ -529,6 +531,22 @@ with read-only package access, which the signing does not wait for.
   is resolved to a digest, gated by Grype and Trivy exactly like the backend and the frontend (not in the warn
   phase), and signed by the `sign` job; Snyk scans it as advice. The `service-tags` output lists the tags as
   `<dir>=<tag>` pairs. The default, empty, builds nothing more.
+- One image from a Dockerfile (since 2.6.0): `image-only: true` is for a repository with no Gradle backend and no
+  frontend, for example a Python service. It builds one image, `ghcr.io/<lowercase GHCR_OWNER>/<app-name>`
+  without a suffix, from `<image-directory>/Dockerfile` with `image-directory` as the build context; the default
+  `.` is the repository root. The tag is the content of `<image-directory>/VERSION`, which must be exactly
+  `X.Y.Z` (a trailing newline is allowed), and `latest` is pushed alongside it. A tag that is already in GHCR is
+  not built again. The `versions` job reads neither `backend/gradle.properties` nor `frontend/package.json` and
+  stops the run before a build when the directory is not `.` or a plain relative path, when the `Dockerfile` or
+  `VERSION` is missing or the version is not `X.Y.Z`, or when `single-image`, `service-images`, `has-worker` or
+  `has-migrate` is set; `has-migrate` defaults to `true`, so pass `has-migrate: false`. `build-push` sets up no
+  JDK and no Gradle, runs no `bootJar` and gives the build no credential: the preflight requires only the
+  variable `GHCR_OWNER`. Keep a `.dockerignore`, because the whole directory is sent to the builder. With
+  `scan-images: true` the image is resolved to a digest, gated by Grype and Trivy at `scan-severity` with
+  fixable findings only, exactly like the backend, and signed by the `sign` job with the same certificate
+  identity; Snyk scans it as advice. The `image-tag` output carries the tag, while `backend-tag` and
+  `frontend-tag` are empty. A large image, for example one with PyTorch, needs a longer
+  `build-timeout-minutes`, which limits the `build-push` job that builds and scans it.
 - No SSH deploy: since 1.13.0 there is no `deploy` job, `production` environment, SSH secret, compose input or
   rollback dispatch, because no consumer deployed over SSH. Roll back a promotion by reverting its commit in the
   GitOps repository.
@@ -551,6 +569,28 @@ jobs:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 ```
 
+A repository that holds only a `Dockerfile` and a `VERSION` file passes no Platform package secret. A direct
+caller pinned to a tag signs with `deploy.yml@refs/tags/vX.Y.Z` in the certificate subject; a cluster that admits
+only `deploy.yml@<commit SHA>` needs the call through [`promote.yml`](#promoteyml) or a pin by commit SHA:
+
+```yaml
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+jobs:
+  build:
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@vX.Y.Z
+    with:
+      app-name: myservice
+      image-only: true
+      has-migrate: false
+      scan-images: true
+      build-timeout-minutes: 90
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+```
+
 Inputs:
 
 <!-- docs-gen:inputs deploy.yml -->
@@ -568,6 +608,8 @@ Inputs:
 | `scan-severity` | string | `high` | Fail threshold of the Grype and Trivy gates for scan-images: negligible, low, medium, high or critical. |
 | `single-image` | boolean | `false` | Build one image, for an application whose boot jar serves its frontend: npm ci and npm run build in frontend/ before bootJar, then only the backend image is built, scanned and pushed, and frontend-tag is empty. |
 | `service-images` | string | empty | Whitespace-separated directories at the repository root, e.g. media-renderer, each with a Dockerfile and a package.json. Each becomes the image <app-name>-<dir>, tagged with the version of its package.json, gated and signed like the backend and the frontend. |
+| `image-only` | boolean | `false` | Build one image from a Dockerfile, for a repository with no Gradle backend and no frontend: ghcr.io/<owner>/<app-name>, tagged with the X.Y.Z in the file VERSION next to that Dockerfile, gated and signed like the backend. Needs has-migrate: false; no Platform package secret. |
+| `image-directory` | string | `.` | With image-only, the directory holding the Dockerfile and VERSION, relative to the repository root, e.g. server; it is also the build context. |
 <!-- /docs-gen -->
 
 ## promote.yml
@@ -644,7 +686,9 @@ review and merge, later releases can update the tags automatically.
   (`ed968fa29674b4ea944ff06902fde2e69b0570a7`) and passes the service list to `deploy.yml`. All images in
   that run use that SHA in their certificate subjects
   ([identity](security-scanning.md#signed-images)). An admission policy that pins a specific SHA must accept
-  the v2.5.0 SHA before the caller opts in. A gate or signing failure blocks the entire promotion.
+  the v2.5.0 SHA before the caller opts in. The [`image-only`](#deployyml) mode of `deploy.yml` 2.6.0 has no
+  `promote.yml` input yet: it reaches promotions in the release that pins the commit of the v2.6.0 tag, because
+  passing it to an older `deploy.yml` fails at startup. A gate or signing failure blocks the entire promotion.
   Accept a finding in both `.grype.yaml` and `.trivyignore.yaml`
   ([accepting a finding](security-scanning.md#accepting-a-finding)).
 

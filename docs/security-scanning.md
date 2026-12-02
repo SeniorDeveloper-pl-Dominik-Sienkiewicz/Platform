@@ -84,7 +84,9 @@ therefore never runs it.
   `single-image` is set, to a digest once. Grype and Trivy scan that digest, and the `sign` job signs the same
   digest. `build-push` passes `sign` only the digests, and `sign` adds `ghcr.io/<owner>/<app-name>` itself:
   GitHub drops a job output that contains a secret's value, and the owner's login is often a secret's value,
-  for example `GPR_USER`. The migration and `eval-worker` images (`has-migrate`, `has-worker`) are in a warn phase
+  for example `GPR_USER`. With `image-only`, the one image `ghcr.io/<owner>/<app-name>` built from a
+  `Dockerfile` takes the backend's place: it is resolved, gated and signed the same way, and nothing else is
+  built. The migration and `eval-worker` images (`has-migrate`, `has-worker`) are in a warn phase
   ([ADR-0019](adr/0019-new-failure-modes-warn-first.md)): Grype and Trivy scan them by digest with the same
   threshold, a finding leaves a `PLAT-SCA-001 (warn phase)` warning instead of failing the run, and `sign` signs
   each of them only when both scans passed. A later MINOR turns these scans into gates.

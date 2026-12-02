@@ -15,11 +15,15 @@ name: Build, scan and sign images (reusable)
 #     obraz bez podpisu, a nie wywraca runu
 #   • service-images: dodatkowe obrazy produkcyjne <app>-<katalog> z katalogów w korzeniu repo (Dockerfile +
 #     package.json, tag = wersja z package.json); te same bramki Grype i Trivy co backend i frontend i ten sam podpis
+#   • image-only: repo bez backendu Gradle i frontendu, sam Dockerfile w image-directory (domyślnie korzeń repo);
+#     jeden obraz <app> z tagiem = wersja X.Y.Z z pliku VERSION obok Dockerfile, bez JDK, bootJar i sekretów
+#     Platform w buildzie; te same bramki Grype i Trivy i ten sam podpis co backend
 #
 # Wołane z cienkiego callera z jawnymi sekretami (nie `inherit`) — snippet w docs/reusable-workflows.md:
 #   uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@vX.Y.Z
 #   secrets: { GPR_USER: ${{ secrets.GPR_USER }}, GPR_KEY: ${{ secrets.GPR_KEY }}, … }
-# Różnice między repo idą przez `with:` (app-name, has-worker, migrate-*, single-image, service-images, scan-images).
+# Różnice między repo idą przez `with:` (app-name, has-worker, migrate-*, single-image, service-images, image-only,
+# image-directory, scan-images).
 
 on:
   workflow_call:
@@ -72,16 +76,27 @@ on:
         description: "Whitespace-separated directories at the repository root, e.g. media-renderer, each with a Dockerfile and a package.json. Each becomes the image <app-name>-<dir>, tagged with the version of its package.json, gated and signed like the backend and the frontend."
         type: string
         default: ""
+      image-only:
+        description: "Build one image from a Dockerfile, for a repository with no Gradle backend and no frontend: ghcr.io/<owner>/<app-name>, tagged with the X.Y.Z in the file VERSION next to that Dockerfile, gated and signed like the backend. Needs has-migrate: false; no Platform package secret."
+        type: boolean
+        default: false
+      image-directory:
+        description: "With image-only, the directory holding the Dockerfile and VERSION, relative to the repository root, e.g. server; it is also the build context."
+        type: string
+        default: "."
     outputs:
       backend-tag:
-        description: "Tag of the backend image: the version of the checkout."
+        description: "Tag of the backend image: the version of the checkout; empty with image-only."
         value: ${{ jobs.versions.outputs.backend }}
       frontend-tag:
-        description: "Tag of the frontend image: the version of the checkout; empty with single-image."
+        description: "Tag of the frontend image: the version of the checkout; empty with single-image or image-only."
         value: ${{ jobs.versions.outputs.frontend }}
       service-tags:
         description: "Tags of the service images as space-separated <dir>=<tag> pairs, in the order of service-images; empty without service-images."
         value: ${{ jobs.versions.outputs.services }}
+      image-tag:
+        description: "Tag of the image-only image: the X.Y.Z in <image-directory>/VERSION; empty without image-only."
+        value: ${{ jobs.versions.outputs.image }}
     # Wszystkie required: false — brak wymaganego sekretu zgłasza preflight czytelnym błędem, zanim ruszy build.
     # Zmienna GHCR_OWNER idzie z kontekstu `vars` callera.
     secrets:
@@ -122,11 +137,15 @@ jobs:
           GPR_KEY: ${{ secrets.GPR_KEY }}
           NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
           GHCR_OWNER: ${{ vars.GHCR_OWNER }}
+          IMAGE_ONLY: ${{ inputs.image-only }}
         run: |
           # >>> preflight
           set -euo pipefail
+          required=(GPR_USER GPR_KEY NPM_GH_TOKEN GHCR_OWNER)
+          # image-only nie buduje bootJar ani frontendu, więc nie czyta pakietów Gradle i npm Platform.
+          if [ "${IMAGE_ONLY:-false}" = "true" ]; then required=(GHCR_OWNER); fi
           missing=()
-          for v in GPR_USER GPR_KEY NPM_GH_TOKEN GHCR_OWNER; do
+          for v in "${required[@]}"; do
             [ -n "${!v:-}" ] || missing+=("$v")
           done
           if [ ${#missing[@]} -gt 0 ]; then
@@ -149,6 +168,7 @@ jobs:
       frontend: ${{ steps.v.outputs.frontend }}
       migrate: ${{ steps.v.outputs.migrate }}
       services: ${{ steps.services.outputs.services }}
+      image: ${{ steps.image.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,19 +179,23 @@ jobs:
           GHCR_OWNER: ${{ vars.GHCR_OWNER || github.repository_owner }}
           MIGRATE_TAG_SOURCE: ${{ inputs.migrate-tag-source }}
           SINGLE_IMAGE: ${{ inputs.single-image }}
+          IMAGE_ONLY: ${{ inputs.image-only }}
         run: |
           # >>> versions
           set -euo pipefail
           owner="$(echo "$GHCR_OWNER" | tr '[:upper:]' '[:lower:]')"
-          backend="$(grep -E '^version=' backend/gradle.properties | head -1 | cut -d= -f2 | tr -d '[:space:]')"
-          frontend=""
-          if [ "${SINGLE_IMAGE:-false}" != "true" ]; then
-            frontend="$(node -p "require('./frontend/package.json').version")"
-          fi
-          if [ "$MIGRATE_TAG_SOURCE" = "changelog" ]; then
-            migrate="$(find backend/src/main/resources/db/changelog/changes -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -oE '^[0-9]{4}' | sort | tail -1)"
-          else
-            migrate="$backend"
+          backend="" frontend="" migrate=""
+          # image-only nie ma backendu, frontendu ani migracji; wersję obrazu czyta krok image.
+          if [ "${IMAGE_ONLY:-false}" != "true" ]; then
+            backend="$(grep -E '^version=' backend/gradle.properties | head -1 | cut -d= -f2 | tr -d '[:space:]')"
+            if [ "${SINGLE_IMAGE:-false}" != "true" ]; then
+              frontend="$(node -p "require('./frontend/package.json').version")"
+            fi
+            if [ "$MIGRATE_TAG_SOURCE" = "changelog" ]; then
+              migrate="$(find backend/src/main/resources/db/changelog/changes -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -oE '^[0-9]{4}' | sort | tail -1)"
+            else
+              migrate="$backend"
+            fi
           fi
           { echo "owner=$owner"; echo "backend=$backend"; echo "frontend=$frontend"; echo "migrate=$migrate"; } | tee -a "$GITHUB_OUTPUT"
           # <<< versions
@@ -207,6 +231,37 @@ jobs:
           done
           echo "services=${services[*]-}" | tee -a "$GITHUB_OUTPUT"
           # <<< service-versions
+      # image-only: katalog i wersja walidowane przed buildem, bo trafiają do kontekstu budowania i tagu obrazu.
+      # Wejścia innych obrazów odpadają tu, zamiast zostać po cichu pominięte.
+      - name: Read the image version
+        id: image
+        if: ${{ inputs.image-only }}
+        shell: bash
+        env:
+          IMAGE_DIRECTORY: ${{ inputs.image-directory }}
+          SINGLE_IMAGE: ${{ inputs.single-image }}
+          SERVICE_IMAGES: ${{ inputs.service-images }}
+          HAS_MIGRATE: ${{ inputs.has-migrate }}
+          HAS_WORKER: ${{ inputs.has-worker }}
+        run: |
+          # >>> image-version
+          set -euo pipefail
+          refuse() { echo "::error::image-only: $*"; exit 1; }
+          [ "${SINGLE_IMAGE:-false}" != "true" ] || refuse "single-image builds a backend image; remove single-image."
+          [ -z "${SERVICE_IMAGES//[[:space:]]/}" ] || refuse "service-images adds images to an application; remove service-images."
+          [ "${HAS_MIGRATE:-false}" != "true" ] || refuse "there is no migration image; set has-migrate: false."
+          [ "${HAS_WORKER:-false}" != "true" ] || refuse "has-worker builds the eval-worker image from a backend; remove has-worker."
+          dir=${IMAGE_DIRECTORY:-}
+          if [ "$dir" != "." ] && [[ ! "$dir" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$ ]]; then
+            refuse "image-directory must be '.' or a relative path such as server, without '.' or '..' segments, got '$dir'."
+          fi
+          [ -d "$dir" ] || refuse "the directory '$dir' does not exist."
+          [ -f "$dir/Dockerfile" ] || refuse "'$dir/Dockerfile' does not exist."
+          [ -f "$dir/VERSION" ] || refuse "'$dir/VERSION' does not exist; it holds the X.Y.Z tag of the image."
+          version=$(< "$dir/VERSION")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || refuse "'$dir/VERSION' must hold X.Y.Z, got '$version'."
+          echo "image=$version" | tee -a "$GITHUB_OUTPUT"
+          # <<< image-version
 
   # ---- Build + push: build-push-action + idempotentny skip istniejącego tagu ----
   build-push:
@@ -224,12 +279,14 @@ jobs:
       migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}
       worker-digest: ${{ steps.warn-phase.outputs.worker-digest }}
       service-digests: ${{ steps.digests.outputs.service-digests }}
+      image-digest: ${{ steps.digests.outputs.image-digest }}
     env:
       OWNER: ${{ needs.versions.outputs.owner }}
       APP: ${{ inputs.app-name }}
       BACKEND_VER: ${{ needs.versions.outputs.backend }}
       FRONTEND_VER: ${{ needs.versions.outputs.frontend }}
       MIGRATE_VER: ${{ needs.versions.outputs.migrate }}
+      IMAGE_VER: ${{ needs.versions.outputs.image }}
     steps:
       # Bez zapisanego tokenu: ten job trzyma packages: write, a dalej buduje kod repo.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -251,19 +308,24 @@ jobs:
       # Toolchain JDK z setup-java (API Adoptium), nie z Foojay: 2026-09-25 Foojay indeksował Temurin 27
       # dla linuksa tylko jako build Alpine (musl), resolver wybierał go na runnerze glibc i Gradle
       # odrzucał rozpakowane archiwum. Jawna ścieżka w installations.paths omija provisioning.
+      # image-only nie uruchamia Gradle, więc JDK i cache Gradle nie są mu potrzebne.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: toolchain-jdk
+        if: ${{ !inputs.image-only }}
         with:
           distribution: temurin
           java-version: ${{ inputs.toolchain-java-version }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: ${{ !inputs.image-only }}
         with:
           distribution: temurin
           java-version: ${{ inputs.java-version }}
       # Jak w backend-ci: cache Gradle przed zapisem installations.paths. Na gałęzi `release` (nie domyślnej)
       # setup-gradle tylko czyta cache, który zapisały joby backendu konsumenta na main.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        if: ${{ !inputs.image-only }}
       - name: Expose the toolchain JDK to Gradle
+        if: ${{ !inputs.image-only }}
         env:
           TOOLCHAIN_JDK: ${{ steps.toolchain-jdk.outputs.path }}
         run: |
@@ -271,19 +333,26 @@ jobs:
           echo "org.gradle.java.installations.paths=$TOOLCHAIN_JDK" >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
 
       # Które tagi już są w GHCR -> pomijamy rebuild (oszczędność minut, brak nadpisania :wersja).
+      # image-only zgłasza tylko swój obraz: kroki bootJar, eksportu frontendu i obrazów backendu, frontendu, migracji
+      # i eval-worker czekają na wyjście == 'false', którego wtedy nie ma, więc się nie uruchamiają.
       - id: exists
         shell: bash
         env:
           MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
+          IMAGE_ONLY: ${{ inputs.image-only }}
         run: |
+          # >>> image-exists
           set -euo pipefail
           chk() { docker manifest inspect "$1" >/dev/null 2>&1 && echo true || echo false; }
-          {
+          if [ "${IMAGE_ONLY:-false}" = "true" ]; then
+            echo "image=$(chk "$REGISTRY/$OWNER/$APP:$IMAGE_VER")"
+          else
             echo "backend=$(chk "$REGISTRY/$OWNER/$APP-backend:$BACKEND_VER")"
             echo "frontend=$(chk "$REGISTRY/$OWNER/$APP-frontend:$FRONTEND_VER")"
             echo "migrate=$(chk "$REGISTRY/$OWNER/$APP-$MIGRATE_IMAGE_SUFFIX:$MIGRATE_VER")"
             echo "worker=$(chk "$REGISTRY/$OWNER/$APP-eval-worker:$BACKEND_VER")"
-          } | tee -a "$GITHUB_OUTPUT"
+          fi | tee -a "$GITHUB_OUTPUT"
+          # <<< image-exists
 
       # single-image: jar backendu niesie eksport frontendu, który build konsumenta pakuje przy bootJar, więc eksport
       # powstaje przed nim. Token tylko w npm ci, jak w frontend-ci: npm run build to już kod zależności.
@@ -368,6 +437,21 @@ jobs:
           cache-from: type=gha,scope=${{ inputs.app-name }}-frontend
           cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-frontend
 
+      # image-only: kontekst = image-directory, bez sekretów BuildKit, bo obraz nie czyta pakietów Platform. Duży obraz
+      # (np. z torch) wydłuża build; limit joba podnosi caller przez build-timeout-minutes.
+      - name: Build & push — image
+        if: ${{ inputs.image-only && steps.exists.outputs.image == 'false' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.image-directory }}
+          file: ${{ inputs.image-directory }}/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:${{ env.IMAGE_VER }}
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:latest
+          cache-from: type=gha,scope=${{ inputs.app-name }}-image
+          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-image
+
       # Liczba obrazów usług zależy od wejścia, więc pętla buildx zamiast kroku build-push-action na obraz. Cache GHA
       # wymaga tokenu runtime, który dostają tylko akcje, nie skrypty run; cache warstw idzie inline w obrazie
       # i wraca z :latest w GHCR. Provenance jak w build-push-action (mode=min); token npm jako sekret BuildKit
@@ -406,6 +490,7 @@ jobs:
         if: ${{ inputs.scan-images }}
         env:
           SINGLE_IMAGE: ${{ inputs.single-image }}
+          IMAGE_ONLY: ${{ inputs.image-only }}
           HAS_MIGRATE: ${{ inputs.has-migrate }}
           HAS_WORKER: ${{ inputs.has-worker }}
           MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
@@ -414,6 +499,13 @@ jobs:
           # >>> image-digests
           set -euo pipefail
           digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
+          # image-only: jedyny obraz, na liście bramki; innych obrazów w tym trybie nie ma (krok image w versions).
+          if [ "${IMAGE_ONLY:-false}" = "true" ]; then
+            image_digest=$(digest_of "$REGISTRY/$OWNER/$APP:$IMAGE_VER")
+            image="$REGISTRY/$OWNER/$APP@$image_digest"
+            { echo "image=$image"; echo "images=$image"; echo "image-digest=$image_digest"; } | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # warn_phase_ref <zmienna> <nazwa:tag>: referencja po digeście albo ostrzeżenie i pusta zmienna.
           warn_phase_ref() {
             local digest
@@ -451,7 +543,7 @@ jobs:
       #      podpisze obrazu, więc Kyverno go nie wpuści, choć leży w GHCR.
       #      Base-image OS CVE, tylko fixowalne. Snyk (druga opinia) biegnie w osobnym jobie snyk-advisory.
       - name: Grype scan — backend (gate)
-        if: ${{ inputs.scan-images }}
+        if: ${{ inputs.scan-images && !inputs.image-only }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.digests.outputs.backend }}
@@ -460,10 +552,19 @@ jobs:
           only-fixed: true
           output-format: table
       - name: Grype scan — frontend (gate)
-        if: ${{ inputs.scan-images && !inputs.single-image }}
+        if: ${{ inputs.scan-images && !inputs.single-image && !inputs.image-only }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.digests.outputs.frontend }}
+          fail-build: true
+          severity-cutoff: ${{ inputs.scan-severity }}
+          only-fixed: true
+          output-format: table
+      - name: Grype scan — image (gate)
+        if: ${{ inputs.scan-images && inputs.image-only }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ steps.digests.outputs.image }}
           fail-build: true
           severity-cutoff: ${{ inputs.scan-severity }}
           only-fixed: true
@@ -624,6 +725,8 @@ jobs:
       FRONTEND_VER: ${{ needs.versions.outputs.frontend }}
       SINGLE_IMAGE: ${{ inputs.single-image }}
       SERVICES: ${{ needs.versions.outputs.services }}
+      IMAGE_ONLY: ${{ inputs.image-only }}
+      IMAGE_VER: ${{ needs.versions.outputs.image }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
       # Obraz przypięty digestem, CLI wbudowany przy budowie (snyk/snyk-images 54dbb8b, stan 2026-10-18).
       # Lustro: container-scan.yml.
@@ -640,8 +743,12 @@ jobs:
         run: |
           # >>> snyk-scan
           set -uo pipefail
-          images=("$IMAGE_PREFIX-backend:$BACKEND_VER")
-          [ "$SINGLE_IMAGE" = "true" ] || images+=("$IMAGE_PREFIX-frontend:$FRONTEND_VER")
+          if [ "${IMAGE_ONLY:-false}" = "true" ]; then
+            images=("$IMAGE_PREFIX:$IMAGE_VER")
+          else
+            images=("$IMAGE_PREFIX-backend:$BACKEND_VER")
+            [ "$SINGLE_IMAGE" = "true" ] || images+=("$IMAGE_PREFIX-frontend:$FRONTEND_VER")
+          fi
           read -r -a pairs <<< "${SERVICES:-}"
           for pair in ${pairs[@]+"${pairs[@]}"}; do images+=("$IMAGE_PREFIX-${pair%%=*}:${pair#*=}"); done
           for image in "${images[@]}"; do
@@ -671,6 +778,8 @@ jobs:
       MIGRATE_DIGEST: ${{ needs.build-push.outputs.migrate-digest }}
       WORKER_DIGEST: ${{ needs.build-push.outputs.worker-digest }}
       SERVICE_DIGESTS: ${{ needs.build-push.outputs.service-digests }}
+      IMAGE_ONLY: ${{ inputs.image-only }}
+      IMAGE_DIGEST: ${{ needs.build-push.outputs.image-digest }}
       MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
       IMAGE_PREFIX: ghcr.io/${{ needs.versions.outputs.owner }}/${{ inputs.app-name }}
     steps:
@@ -687,11 +796,20 @@ jobs:
         run: |
           # >>> sign-images
           set -euo pipefail
-          if [ -z "${BACKEND_DIGEST:-}" ]; then
-            echo "::error::build-push resolved no backend digest to sign."
-            exit 1
+          # image-only: obraz to sam prefiks aplikacji, bez -backend.
+          if [ "${IMAGE_ONLY:-false}" = "true" ]; then
+            if [ -z "${IMAGE_DIGEST:-}" ]; then
+              echo "::error::build-push resolved no image digest to sign."
+              exit 1
+            fi
+            images=("$IMAGE_PREFIX@$IMAGE_DIGEST")
+          else
+            if [ -z "${BACKEND_DIGEST:-}" ]; then
+              echo "::error::build-push resolved no backend digest to sign."
+              exit 1
+            fi
+            images=("$IMAGE_PREFIX-backend@$BACKEND_DIGEST")
           fi
-          images=("$IMAGE_PREFIX-backend@$BACKEND_DIGEST")
           if [ -n "${FRONTEND_DIGEST:-}" ]; then images+=("$IMAGE_PREFIX-frontend@$FRONTEND_DIGEST"); fi
           read -r -a pairs <<< "${SERVICE_DIGESTS:-}"
           for pair in ${pairs[@]+"${pairs[@]}"}; do
