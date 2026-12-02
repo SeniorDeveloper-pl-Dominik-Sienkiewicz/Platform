@@ -43,6 +43,7 @@ deploy.yml input has-migrate type=boolean default=true
 deploy.yml input scan-images type=boolean default=false
 deploy.yml input scan-severity type=string default=high
 deploy.yml input single-image type=boolean default=false
+deploy.yml input service-images type=string default=""
 deploy.yml secret GPR_USER required=false
 deploy.yml secret GPR_KEY required=false
 deploy.yml secret NPM_GH_TOKEN required=false

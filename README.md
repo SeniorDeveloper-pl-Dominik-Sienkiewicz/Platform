@@ -94,7 +94,7 @@ flowchart LR
     npm[("GitHub Packages<br/>npm")]
     release[("GitHub Release<br/>notes and offline assets")]
 
-    subgraph consumer["Consumer repository: Azimuth, Touchstone, Training"]
+    subgraph consumer["Consumer repository: Azimuth, SkillSprintPlus, Touchstone, Training"]
         gradleBuild["backend Gradle build"]
         bump["platform-bump<br/>stub or platform-bump.yml"]
         frontend["frontend<br/>package.json"]
@@ -137,6 +137,7 @@ and signing configuration.
 | Repository | Layout |
 |---|---|
 | `SeniorDeveloper-pl-Dominik-Sienkiewicz/Azimuth` | backend and frontend |
+| `SeniorDeveloper-pl-Dominik-Sienkiewicz/SkillSprintPlus` | backend, frontend and a Node service image (`media-renderer`) |
 | `SeniorDeveloper-pl-Dominik-Sienkiewicz/Touchstone` | multi-module backend, no frontend |
 | `SeniorDeveloper-pl-Dominik-Sienkiewicz/Training` | backend and frontend |
 

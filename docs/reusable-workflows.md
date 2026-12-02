@@ -518,6 +518,17 @@ with read-only package access, which the signing does not wait for.
   credential; the application's build packs the export into the jar. Only `<app>-backend` is built,
   scanned and pushed, `frontend/package.json` is not read and `frontend-tag` is empty.
   [`promote.yml`](#promoteyml) passes it on from its own `single-image` input.
+- Service images (since 2.5.0): `service-images` lists further production images as whitespace-separated
+  directories at the repository root, for example `service-images: media-renderer`. The `versions` job checks each
+  name against `^[a-z0-9][a-z0-9-]*$`, refuses `backend`, `frontend`, `eval-worker`, the migration suffix and
+  duplicates, and requires `<dir>/Dockerfile` and `<dir>/package.json` with an `X.Y.Z` `version`; any failure stops
+  the run before a build. `build-push` builds `<dir>` with `<dir>/Dockerfile` as
+  `ghcr.io/<lowercase GHCR_OWNER>/<app-name>-<dir>`, tagged with that version and `latest`, and skips a tag that is
+  already in GHCR. `NPM_GH_TOKEN` is offered as the BuildKit secret `github_token`, as for the frontend. The layer
+  cache is inline in the image rather than in the GitHub Actions cache. With `scan-images: true` each service image
+  is resolved to a digest, gated by Grype and Trivy exactly like the backend and the frontend (not in the warn
+  phase), and signed by the `sign` job; Snyk scans it as advice. The `service-tags` output lists the tags as
+  `<dir>=<tag>` pairs. The default, empty, builds nothing more.
 - No SSH deploy: since 1.13.0 there is no `deploy` job, `production` environment, SSH secret, compose input or
   rollback dispatch, because no consumer deployed over SSH. Roll back a promotion by reverting its commit in the
   GitOps repository.
@@ -556,6 +567,7 @@ Inputs:
 | `scan-images` | boolean | `false` | Scan the pushed images by digest (Grype and Trivy gates, optional Snyk), then sign the scanned digests with cosign keyless; the caller grants id-token: write. Opt-in. |
 | `scan-severity` | string | `high` | Fail threshold of the Grype and Trivy gates for scan-images: negligible, low, medium, high or critical. |
 | `single-image` | boolean | `false` | Build one image, for an application whose boot jar serves its frontend: npm ci and npm run build in frontend/ before bootJar, then only the backend image is built, scanned and pushed, and frontend-tag is empty. |
+| `service-images` | string | empty | Whitespace-separated directories at the repository root, e.g. media-renderer, each with a Dockerfile and a package.json. Each becomes the image <app-name>-<dir>, tagged with the version of its package.json, gated and signed like the backend and the frontend. |
 <!-- /docs-gen -->
 
 ## promote.yml
@@ -624,8 +636,10 @@ review and merge, later releases can update the tags automatically.
   `@<sha>` in the certificate subject of promoted images
   ([identity](security-scanning.md#signed-images)); an admission policy that matches `deploy.yml@` with the
   documented regular expression is unaffected, one that pins the old commit must allow the new one first. A
-  change to `deploy.yml` after 2.1.0, such as the warn-phase scan of the migration and `eval-worker` images,
-  reaches promotions only after a release and another pin move. A promotion fails, and commits
+  change to `deploy.yml` after 2.1.0, such as the warn-phase scan of the migration and `eval-worker` images
+  or the [`service-images`](#deployyml) input of 2.5.0, reaches promotions only after a release and another pin
+  move. Until then `promote.yml` has no `service-images` input: it would pass it to a `deploy.yml` that does not
+  declare it, and GitHub rejects the run at startup. A promotion fails, and commits
   nothing, when either gate or the signature fails. Accept a finding in both `.grype.yaml`
   and `.trivyignore.yaml` ([accepting a finding](security-scanning.md#accepting-a-finding)).
 
