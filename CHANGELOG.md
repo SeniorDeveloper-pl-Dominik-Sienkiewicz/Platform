@@ -36,6 +36,7 @@ None.
   builds, duplicates, a missing directory, `Dockerfile` or `package.json`, and a version other than `X.Y.Z` fail the
   `versions` job before any build. The new output `service-tags` lists the tags as `<dir>=<tag>` pairs
   ([ADR-0036](docs/adr/0036-images-signed-keyless-after-the-gates.md), amended).
+- SkillSprintPlus is a consumer again (`scripts/consumers.txt`, README).
 
 ### Changed
 
