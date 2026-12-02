@@ -71,3 +71,16 @@ With the SSH deploy gone, a direct caller of `deploy.yml` with `scan-images: tru
 digest leaves a `PLAT-SCA-001 (warn phase)` warning, and `sign` signs each of them only when both scans passed. A
 signature therefore keeps its meaning. A later MINOR makes these scans gates. `promote.yml` passes
 `has-migrate: false` and builds no worker, so promotion is not affected.
+
+## Amended (2026-12-02)
+
+An application can ship more than a backend and a frontend: SkillSprintPlus adds a Node service. `deploy.yml` gains
+the input `service-images`, a list of directories at the repository root, each built as `<app-name>-<dir>` and
+tagged with the version of its `package.json`. These are production images, so they join the gated chain rather
+than the warn phase of the migration and `eval-worker` images: `build-push` resolves each to a digest that must
+exist, Grype (the CLI of the same `anchore/scan-action` pin, in a loop, because the number of images depends on the
+input) and Trivy gate it with `scan-severity` and only fixable findings, and `sign` signs it with the backend and the
+frontend. The rule above that `sign` refuses anything but this application's backend or frontend digest now reads:
+anything but a digest of this application's backend, frontend or listed service image. The default, empty, leaves
+every existing caller unchanged. `promote.yml` gains the matching input only after its `deploy.yml` pin moves to a
+release with this change ([ADR-0035](0035-promotion-by-commit-for-argo-cd.md)).

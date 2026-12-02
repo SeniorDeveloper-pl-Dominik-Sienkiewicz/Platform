@@ -13,11 +13,13 @@ name: Build, scan and sign images (reusable)
 #     dokładnie te digesty, dopiero gdy obie bramki przeszły (łańcuch dostaw, Kyverno verifyImages po stronie klastra);
 #     obrazy migracji i eval-worker skanuje i podpisuje w fazie ostrzeżenia (ADR-0019): znalezisko ostrzega i zostawia
 #     obraz bez podpisu, a nie wywraca runu
+#   • service-images: dodatkowe obrazy produkcyjne <app>-<katalog> z katalogów w korzeniu repo (Dockerfile +
+#     package.json, tag = wersja z package.json); te same bramki Grype i Trivy co backend i frontend i ten sam podpis
 #
 # Wołane z cienkiego callera z jawnymi sekretami (nie `inherit`) — snippet w docs/reusable-workflows.md:
 #   uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@vX.Y.Z
 #   secrets: { GPR_USER: ${{ secrets.GPR_USER }}, GPR_KEY: ${{ secrets.GPR_KEY }}, … }
-# Różnice między repo idą przez `with:` (app-name, has-worker, migrate-*, single-image, scan-images).
+# Różnice między repo idą przez `with:` (app-name, has-worker, migrate-*, single-image, service-images, scan-images).
 
 on:
   workflow_call:
@@ -66,6 +68,10 @@ on:
         description: "Build one image, for an application whose boot jar serves its frontend: npm ci and npm run build in frontend/ before bootJar, then only the backend image is built, scanned and pushed, and frontend-tag is empty."
         type: boolean
         default: false
+      service-images:
+        description: "Whitespace-separated directories at the repository root, e.g. media-renderer, each with a Dockerfile and a package.json. Each becomes the image <app-name>-<dir>, tagged with the version of its package.json, gated and signed like the backend and the frontend."
+        type: string
+        default: ""
     outputs:
       backend-tag:
         description: "Tag of the backend image: the version of the checkout."
@@ -73,6 +79,9 @@ on:
       frontend-tag:
         description: "Tag of the frontend image: the version of the checkout; empty with single-image."
         value: ${{ jobs.versions.outputs.frontend }}
+      service-tags:
+        description: "Tags of the service images as space-separated <dir>=<tag> pairs, in the order of service-images; empty without service-images."
+        value: ${{ jobs.versions.outputs.services }}
     # Wszystkie required: false — brak wymaganego sekretu zgłasza preflight czytelnym błędem, zanim ruszy build.
     # Zmienna GHCR_OWNER idzie z kontekstu `vars` callera.
     secrets:
@@ -139,6 +148,7 @@ jobs:
       backend: ${{ steps.v.outputs.backend }}
       frontend: ${{ steps.v.outputs.frontend }}
       migrate: ${{ steps.v.outputs.migrate }}
+      services: ${{ steps.services.outputs.services }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,6 +175,38 @@ jobs:
           fi
           { echo "owner=$owner"; echo "backend=$backend"; echo "frontend=$frontend"; echo "migrate=$migrate"; } | tee -a "$GITHUB_OUTPUT"
           # <<< versions
+      # Katalogi usług walidowane przed buildem: nazwa trafia do nazwy obrazu, ścieżki i pliku values w promocji.
+      - name: Read the service image versions
+        id: services
+        if: ${{ inputs.service-images != '' }}
+        shell: bash
+        env:
+          SERVICE_IMAGES: ${{ inputs.service-images }}
+          MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
+        run: |
+          # >>> service-versions
+          set -euo pipefail
+          refuse() { echo "::error::service-images: $*"; exit 1; }
+          # Bez globbingu: wartość '*' ma odpaść na walidacji nazwy, a nie rozwinąć się do katalogów repo.
+          set -f
+          services=()
+          seen=" "
+          for dir in ${SERVICE_IMAGES:-}; do
+            [[ "$dir" =~ ^[a-z0-9][a-z0-9-]*$ ]] || refuse "'$dir' must match ^[a-z0-9][a-z0-9-]*\$, a directory at the repository root."
+            case "$dir" in
+              backend | frontend | eval-worker | "$MIGRATE_IMAGE_SUFFIX") refuse "'$dir' would take the name of an image deploy.yml already builds." ;;
+            esac
+            [[ "$seen" != *" $dir "* ]] || refuse "'$dir' is listed twice."
+            seen+="$dir "
+            [ -d "$dir" ] || refuse "the directory '$dir' does not exist at the repository root."
+            [ -f "$dir/Dockerfile" ] || refuse "'$dir/Dockerfile' does not exist."
+            [ -f "$dir/package.json" ] || refuse "'$dir/package.json' does not exist."
+            version="$(node -p "require('./$dir/package.json').version")"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || refuse "the version of '$dir/package.json' must be X.Y.Z, got '$version'."
+            services+=("$dir=$version")
+          done
+          echo "services=${services[*]-}" | tee -a "$GITHUB_OUTPUT"
+          # <<< service-versions
 
   # ---- Build + push: build-push-action + idempotentny skip istniejącego tagu ----
   build-push:
@@ -181,6 +223,7 @@ jobs:
       frontend-digest: ${{ steps.digests.outputs.frontend-digest }}
       migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}
       worker-digest: ${{ steps.warn-phase.outputs.worker-digest }}
+      service-digests: ${{ steps.digests.outputs.service-digests }}
     env:
       OWNER: ${{ needs.versions.outputs.owner }}
       APP: ${{ inputs.app-name }}
@@ -325,6 +368,34 @@ jobs:
           cache-from: type=gha,scope=${{ inputs.app-name }}-frontend
           cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-frontend
 
+      # Liczba obrazów usług zależy od wejścia, więc pętla buildx zamiast kroku build-push-action na obraz. Cache GHA
+      # wymaga tokenu runtime, który dostają tylko akcje, nie skrypty run; cache warstw idzie inline w obrazie
+      # i wraca z :latest w GHCR. Provenance jak w build-push-action (mode=min); token npm jako sekret BuildKit
+      # github_token, jak dla frontendu, przez env, nigdy w wierszu poleceń.
+      - name: Build & push — service images
+        if: ${{ inputs.service-images != '' }}
+        env:
+          SERVICES: ${{ needs.versions.outputs.services }}
+          NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
+        run: |
+          # >>> service-build
+          set -euo pipefail
+          read -r -a pairs <<< "${SERVICES:-}"
+          for pair in ${pairs[@]+"${pairs[@]}"}; do
+            dir=${pair%%=*}
+            version=${pair#*=}
+            image="$REGISTRY/$OWNER/$APP-$dir"
+            if docker manifest inspect "$image:$version" > /dev/null 2>&1; then
+              echo "$image:$version is already in GHCR; not building it again."
+              continue
+            fi
+            docker buildx build "$dir" --file "$dir/Dockerfile" --push --provenance=mode=min \
+              --secret id=github_token,env=NPM_GH_TOKEN \
+              --cache-from "type=registry,ref=$image:latest" --cache-to type=inline \
+              --tag "$image:$version" --tag "$image:latest"
+          done
+          # <<< service-build
+
       # Cache warstw (cache-from/cache-to wyżej) dzieli limit 10 GB cache Actions repo konsumenta z cache Gradle;
       # GitHub usuwa najstarsze wpisy po przekroczeniu, więc przy rzadkich wydaniach to zysk, nie ryzyko.
       # Bramki i podpis dotyczą tych samych bajtów: tag z GHCR zamieniany na digest raz, potem wszystko po digeście.
@@ -338,6 +409,7 @@ jobs:
           HAS_MIGRATE: ${{ inputs.has-migrate }}
           HAS_WORKER: ${{ inputs.has-worker }}
           MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
+          SERVICES: ${{ needs.versions.outputs.services }}
         run: |
           # >>> image-digests
           set -euo pipefail
@@ -362,9 +434,18 @@ jobs:
           if [ "${HAS_MIGRATE:-false}" = "true" ]; then warn_phase_ref migrate "$APP-$MIGRATE_IMAGE_SUFFIX:$MIGRATE_VER"; fi
           if [ "${HAS_WORKER:-false}" = "true" ]; then warn_phase_ref worker "$APP-eval-worker:$BACKEND_VER"; fi
           warn_images="$migrate${migrate:+${worker:+ }}$worker"
-          { echo "backend=$backend"; echo "frontend=$frontend"; echo "images=$backend${frontend:+ $frontend}"
+          # Obrazy usług są produkcyjne: na liście bramki, a brak digestu wywraca krok jak dla backendu.
+          service_images="" service_digests=()
+          read -r -a pairs <<< "${SERVICES:-}"
+          for pair in ${pairs[@]+"${pairs[@]}"}; do
+            service_digest=$(digest_of "$REGISTRY/$OWNER/$APP-${pair%%=*}:${pair#*=}")
+            service_images+=" $REGISTRY/$OWNER/$APP-${pair%%=*}@$service_digest"
+            service_digests+=("${pair%%=*}=$service_digest")
+          done
+          { echo "backend=$backend"; echo "frontend=$frontend"; echo "images=$backend${frontend:+ $frontend}$service_images"
             echo "backend-digest=$backend_digest"; echo "frontend-digest=$frontend_digest"
-            echo "migrate=$migrate"; echo "worker=$worker"; echo "warn-images=$warn_images"; } | tee -a "$GITHUB_OUTPUT"
+            echo "migrate=$migrate"; echo "worker=$worker"; echo "warn-images=$warn_images"
+            echo "service-digests=${service_digests[*]-}"; } | tee -a "$GITHUB_OUTPUT"
           # <<< image-digests
       # ---- Opt-in gate: skan obrazów PO push, PRZED podpisem. Fail Grype albo Trivy => job pada => job sign nie
       #      podpisze obrazu, więc Kyverno go nie wpuści, choć leży w GHCR.
@@ -387,6 +468,28 @@ jobs:
           severity-cutoff: ${{ inputs.scan-severity }}
           only-fixed: true
           output-format: table
+      # Obrazy usług: liczba zależy od wejścia, więc Grype z tego samego pinu scan-action w pętli, z flagami bramek
+      # wyżej; .grype.yaml w korzeniu repo czyta tak samo. Każdy obraz skanowany nawet po porażce poprzedniego.
+      - name: Set up Grype for the service images
+        id: grype-cli
+        if: ${{ inputs.scan-images && inputs.service-images != '' }}
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      - name: Grype scan — service images (gate)
+        if: ${{ inputs.scan-images && inputs.service-images != '' }}
+        env:
+          GRYPE: ${{ steps.grype-cli.outputs.cmd }}
+          SERVICE_DIGESTS: ${{ steps.digests.outputs.service-digests }}
+          SCAN_SEVERITY: ${{ inputs.scan-severity }}
+        run: |
+          # >>> grype-services
+          set -uo pipefail
+          read -r -a pairs <<< "${SERVICE_DIGESTS:-}"
+          failed=0
+          for pair in ${pairs[@]+"${pairs[@]}"}; do
+            "$GRYPE" "$REGISTRY/$OWNER/$APP-${pair%%=*}@${pair#*=}" --fail-on "$SCAN_SEVERITY" --only-fixed --output table || failed=1
+          done
+          exit "$failed"
+          # <<< grype-services
       # Faza ostrzeżenia (ADR-0019): ten sam skan co bramka, ale porażka tylko zostawia obraz bez podpisu; wynik czyta
       # krok warn-phase. W późniejszym MINOR te kroki staną się bramkami.
       - name: Grype scan — migrate (warn phase)
@@ -520,6 +623,7 @@ jobs:
       BACKEND_VER: ${{ needs.versions.outputs.backend }}
       FRONTEND_VER: ${{ needs.versions.outputs.frontend }}
       SINGLE_IMAGE: ${{ inputs.single-image }}
+      SERVICES: ${{ needs.versions.outputs.services }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
       # Obraz przypięty digestem, CLI wbudowany przy budowie (snyk/snyk-images 54dbb8b, stan 2026-10-18).
       # Lustro: container-scan.yml.
@@ -538,6 +642,8 @@ jobs:
           set -uo pipefail
           images=("$IMAGE_PREFIX-backend:$BACKEND_VER")
           [ "$SINGLE_IMAGE" = "true" ] || images+=("$IMAGE_PREFIX-frontend:$FRONTEND_VER")
+          read -r -a pairs <<< "${SERVICES:-}"
+          for pair in ${pairs[@]+"${pairs[@]}"}; do images+=("$IMAGE_PREFIX-${pair%%=*}:${pair#*=}"); done
           for image in "${images[@]}"; do
             docker pull "$image"
             docker run --rm -e SNYK_TOKEN -v /var/run/docker.sock:/var/run/docker.sock \
@@ -564,6 +670,7 @@ jobs:
       FRONTEND_DIGEST: ${{ needs.build-push.outputs.frontend-digest }}
       MIGRATE_DIGEST: ${{ needs.build-push.outputs.migrate-digest }}
       WORKER_DIGEST: ${{ needs.build-push.outputs.worker-digest }}
+      SERVICE_DIGESTS: ${{ needs.build-push.outputs.service-digests }}
       MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
       IMAGE_PREFIX: ghcr.io/${{ needs.versions.outputs.owner }}/${{ inputs.app-name }}
     steps:
@@ -586,6 +693,14 @@ jobs:
           fi
           images=("$IMAGE_PREFIX-backend@$BACKEND_DIGEST")
           if [ -n "${FRONTEND_DIGEST:-}" ]; then images+=("$IMAGE_PREFIX-frontend@$FRONTEND_DIGEST"); fi
+          read -r -a pairs <<< "${SERVICE_DIGESTS:-}"
+          for pair in ${pairs[@]+"${pairs[@]}"}; do
+            if [[ "$pair" != *=* || ! "${pair%%=*}" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+              echo "::error::Refusing to sign the service image '$pair': expected <dir>=<digest>."
+              exit 1
+            fi
+            images+=("$IMAGE_PREFIX-${pair%%=*}@${pair#*=}")
+          done
           if [ -n "${MIGRATE_DIGEST:-}" ]; then images+=("$IMAGE_PREFIX-${MIGRATE_IMAGE_SUFFIX:?}@$MIGRATE_DIGEST"); fi
           if [ -n "${WORKER_DIGEST:-}" ]; then images+=("$IMAGE_PREFIX-eval-worker@$WORKER_DIGEST"); fi
           for image in "${images[@]}"; do

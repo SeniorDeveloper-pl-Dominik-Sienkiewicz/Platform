@@ -20,6 +20,28 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-02
+
+### Consumer action required
+
+None.
+
+### Added
+
+- `deploy.yml` gains the optional input `service-images` (default empty, so every caller behaves as before): whitespace-separated directories at the repository root, each with a
+  `Dockerfile` and a `package.json`. Each is built as `ghcr.io/<lowercase GHCR_OWNER>/<app-name>-<dir>`, tagged with
+  the `X.Y.Z` version of its `package.json` and `latest`, and skipped when that tag is already in GHCR. With
+  `scan-images: true` it goes through the same Grype and Trivy gates as the backend and the frontend, by digest, and
+  the `sign` job signs it keyless; Snyk scans it as advice. Invalid names, names of the images `deploy.yml` already
+  builds, duplicates, a missing directory, `Dockerfile` or `package.json`, and a version other than `X.Y.Z` fail the
+  `versions` job before any build. The new output `service-tags` lists the tags as `<dir>=<tag>` pairs
+  ([ADR-0036](docs/adr/0036-images-signed-keyless-after-the-gates.md), amended).
+
+### Changed
+
+- `promote.yml` is unchanged in this release: it still builds with the `deploy.yml` of v2.1.0, which has no
+  `service-images`. Promoting service images needs the next release, which moves that pin to v2.5.0.
+
 ## [2.4.0] - 2026-12-02
 
 ### Consumer action required

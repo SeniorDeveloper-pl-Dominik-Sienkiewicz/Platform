@@ -94,21 +94,21 @@ digests() {
   paste -sd'|' - < "$tmp/github-output"
 }
 outputs=$(digests SINGLE_IMAGE=false) || fail 'the image-digests block must run for two images'
-[[ "$outputs" == "backend=$backend|frontend=$frontend|images=$backend $frontend|backend-digest=$backend_digest|frontend-digest=$frontend_digest|migrate=|worker=|warn-images=" ]] \
+[[ "$outputs" == "backend=$backend|frontend=$frontend|images=$backend $frontend|backend-digest=$backend_digest|frontend-digest=$frontend_digest|migrate=|worker=|warn-images=|service-digests=" ]] \
   || fail "two images must resolve to the digest references and the digests of the backend and the frontend, got: $outputs"
 outputs=$(digests SINGLE_IMAGE=true FRONTEND_VER='') || fail 'the image-digests block must run for a single image'
-[[ "$outputs" == "backend=$backend|frontend=|images=$backend|backend-digest=$backend_digest|frontend-digest=|migrate=|worker=|warn-images=" ]] \
+[[ "$outputs" == "backend=$backend|frontend=|images=$backend|backend-digest=$backend_digest|frontend-digest=|migrate=|worker=|warn-images=|service-digests=" ]] \
   || fail "a single image must resolve only the backend, got: $outputs"
 digests SINGLE_IMAGE=false BACKEND_VER=9.9.9 > /dev/null && fail 'a tag missing from GHCR must fail the digest step'
 
 # Obrazy migracji i eval-worker: skan i podpis w fazie ostrzeżenia (ADR-0019). Digest ustalany jak dla bramkowanych
 # obrazów, ale nie trafia do listy bramki, a brak obrazu w GHCR tylko ostrzega.
 outputs=$(digests SINGLE_IMAGE=false HAS_MIGRATE=true HAS_WORKER=true) || fail 'the image-digests block must run with the migrate and eval-worker images'
-[[ "$outputs" == "backend=$backend|frontend=$frontend|images=$backend $frontend|backend-digest=$backend_digest|frontend-digest=$frontend_digest|migrate=$migrate|worker=$worker|warn-images=$migrate $worker" ]] \
+[[ "$outputs" == "backend=$backend|frontend=$frontend|images=$backend $frontend|backend-digest=$backend_digest|frontend-digest=$frontend_digest|migrate=$migrate|worker=$worker|warn-images=$migrate $worker|service-digests=" ]] \
   || fail "the migrate and eval-worker images must resolve to digest references outside the gated list, got: $outputs"
 outputs=$(digests SINGLE_IMAGE=false HAS_MIGRATE=true HAS_WORKER=true MIGRATE_VER=0007) \
   || fail 'a migrate image missing from GHCR must not fail the digest step in the warn phase'
-[[ "$outputs" == *"|migrate=|worker=$worker|warn-images=$worker" ]] || fail "a migrate image missing from GHCR is left out, got: $outputs"
+[[ "$outputs" == *"|migrate=|worker=$worker|warn-images=$worker|service-digests=" ]] || fail "a migrate image missing from GHCR is left out, got: $outputs"
 grep -qF '::warning title=PLAT-SCA-001 (warn phase)::' "$tmp/out" || fail 'a migrate image missing from GHCR must leave a warning'
 
 last_build=$(grep -nF -- '- name: Build & push' <<< "$build_push" | tail -1 | cut -d: -f1)
@@ -242,7 +242,7 @@ grep -q '::warning' "$tmp/out" && fail 'an image that was not built needs no war
 # GitHub pomija wyjście joba, w którym jest wartość sekretu, a właściciel w referencji obrazu bywa wartością sekretu
 # (GPR_USER konsumenta), więc build-push wystawia same digesty, a sign składa z nich referencje.
 job_outputs=$(awk '/^    outputs:$/ { p = 1; next } p && /^      / { print; next } p { exit }' <<< "$build_push")
-[[ "$job_outputs" == $'      backend-digest: ${{ steps.digests.outputs.backend-digest }}\n      frontend-digest: ${{ steps.digests.outputs.frontend-digest }}\n      migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}\n      worker-digest: ${{ steps.warn-phase.outputs.worker-digest }}' ]] \
+[[ "$job_outputs" == $'      backend-digest: ${{ steps.digests.outputs.backend-digest }}\n      frontend-digest: ${{ steps.digests.outputs.frontend-digest }}\n      migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}\n      worker-digest: ${{ steps.warn-phase.outputs.worker-digest }}\n      service-digests: ${{ steps.digests.outputs.service-digests }}' ]] \
   || fail "build-push must expose only the scanned digests, never a reference with the owner, which GitHub drops when a secret holds that value; got: $(paste -sd'|' - <<< "$job_outputs")"
 grep -qF 'id-token' <<< "$build_push" && fail 'build-push runs dependency code, so it must never get id-token: write'
 sign=$(job sign)
@@ -475,4 +475,201 @@ grep -qF '::warning::' "$tmp/out" || fail 'a failed buildx prune must leave a wa
 [[ -n "$(calls_of sudo)" && ! -e "$tmp/home/.cache/grype" ]] || fail 'a failed buildx prune must not stop the rest of the cleanup'
 
 echo 'OK: deploy.yml frees the buildx cache, the Grype database and, on GitHub runners, unused toolchains before Trivy'
+)
+
+# --- service-images ---
+# Obrazy usług (service-images): katalogi w korzeniu repo konsumenta z Dockerfile i package.json, każdy jako obraz
+# <app>-<katalog> z tagiem = wersja z jego package.json. To obrazy produkcyjne: te same bramki Grype i Trivy co backend
+# i frontend (nie faza ostrzeżenia) i podpis w jobie sign. Pusty domyślny input nie zmienia niczego. Bloki wersji,
+# budowania, digestów, Grype, Snyka i podpisu są wycinane między znacznikami i uruchamiane z atrapami.
+(
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+renderer_digest="sha256:$(printf 'c%.0s' {1..64})"
+pdf_digest="sha256:$(printf 'd%.0s' {1..64})"
+backend_digest="sha256:$(printf 'b%.0s' {1..64})"
+renderer="ghcr.io/owner/app-media-renderer@$renderer_digest"
+pdf="ghcr.io/owner/app-pdf@$pdf_digest"
+
+# --- wejście i wyjście workflowu ---
+input=$(sed -n '/^      service-images:$/,/^      [a-z-]*:$/p' "$workflow")
+[[ -n "$input" ]] || fail 'deploy.yml must declare the service-images input'
+grep -qFx '        type: string' <<< "$input" || fail 'service-images must be a string'
+grep -qFx '        default: ""' <<< "$input" || fail 'service-images must default to empty, so every caller behaves as before'
+grep -qFx '        value: ${{ jobs.versions.outputs.services }}' <<< "$(sed -n '/^      service-tags:$/,/^      [a-z-]*:$/p' "$workflow")" \
+  || fail 'deploy.yml must expose the service-tags output from jobs.versions.outputs.services'
+
+# --- versions: walidacja katalogów i wersja z package.json ---
+versions_job=$(job versions)
+grep -qFx '      services: ${{ steps.services.outputs.services }}' <<< "$versions_job" || fail 'the versions job must output services'
+services_step=$(step versions 'Read the service image versions')
+[[ -n "$services_step" ]] || fail "the versions job must have the step 'Read the service image versions'"
+grep -qFx '        id: services' <<< "$services_step" || fail 'the service versions step must have the id services'
+grep -qFx "        if: \${{ inputs.service-images != '' }}" <<< "$services_step" || fail 'the service versions step runs only with service-images'
+grep -qFx '          SERVICE_IMAGES: ${{ inputs.service-images }}' <<< "$services_step" || fail 'service-images must reach the script through env:'
+grep -qFx '          MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}' <<< "$services_step" \
+  || fail 'the service versions step must know the migration image suffix, which a service must not take'
+block service-versions > "$tmp/service-versions.sh"
+[[ -s "$tmp/service-versions.sh" ]] || fail 'deploy.yml has no service-versions block between its markers'
+checkout="$tmp/checkout"
+service() { mkdir -p "$checkout/$1"; : > "$checkout/$1/Dockerfile"; printf '{ "name": "%s", "version": "%s" }\n' "$1" "$2" > "$checkout/$1/package.json"; }
+service media-renderer 1.2.3
+service pdf 0.1.0
+service backend 2.0.0
+service prerelease 1.0.0-rc.1
+service short 1.2
+mkdir -p "$checkout/nodocker" "$checkout/nopackage"
+printf '{ "version": "1.0.0" }\n' > "$checkout/nodocker/package.json"
+: > "$checkout/nopackage/Dockerfile"
+service_versions() {
+  : > "$tmp/github-output"
+  (cd "$checkout" && env GITHUB_OUTPUT="$tmp/github-output" MIGRATE_IMAGE_SUFFIX=migrate SERVICE_IMAGES="$1" \
+    bash "$tmp/service-versions.sh") > "$tmp/out" 2>&1 || return 1
+  cat "$tmp/github-output"
+}
+[[ "$(service_versions media-renderer)" == 'services=media-renderer=1.2.3' ]] \
+  || fail "one service takes the version of its package.json, got: $(cat "$tmp/github-output")"
+[[ "$(service_versions $'media-renderer\n  pdf ')" == 'services=media-renderer=1.2.3 pdf=0.1.0' ]] \
+  || fail "services are separated by any whitespace and keep their order, got: $(cat "$tmp/github-output")"
+[[ "$(service_versions '')" == 'services=' ]] || fail 'no service gives an empty list'
+for bad in 'Media' '-media' 'media_renderer' '../media-renderer' 'media/renderer' '*' 'missing' 'nodocker' 'nopackage' \
+  'prerelease' 'short' 'backend' 'frontend' 'eval-worker' 'migrate' 'pdf pdf'; do
+  service_versions "$bad" > /dev/null && fail "service-images '$bad' must fail the versions job"
+  grep -qF '::error::' "$tmp/out" || fail "the refusal of service-images '$bad' must be an ::error:: annotation"
+  grep -qF 'service-images' "$tmp/out" || fail "the refusal of service-images '$bad' must name service-images"
+done
+
+# --- build-push: budowanie, pominięcie istniejącego tagu, sekret npm ---
+build_step=$(step build-push 'Build & push — service images')
+[[ -n "$build_step" ]] || fail "build-push must have the step 'Build & push — service images'"
+grep -qFx "        if: \${{ inputs.service-images != '' }}" <<< "$build_step" || fail 'service images are built only with service-images'
+grep -qFx '          SERVICES: ${{ needs.versions.outputs.services }}' <<< "$build_step" || fail 'the build must take the validated services from versions'
+grep -qFx '          NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}' <<< "$build_step" || fail 'the build must offer NPM_GH_TOKEN as a BuildKit secret, as the frontend build does'
+block service-build > "$tmp/service-build.sh"
+[[ -s "$tmp/service-build.sh" ]] || fail 'deploy.yml has no service-build block between its markers'
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CALLS"
+if [[ "$1 $2" == "manifest inspect" ]]; then [[ " ${EXISTING:-} " == *" $3 "* ]]; exit; fi
+exit 0
+STUB
+chmod +x "$tmp/bin/docker"
+service_build() {
+  : > "$tmp/calls"
+  (env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" REGISTRY=ghcr.io OWNER=owner APP=app NPM_GH_TOKEN=npm-token "$@" \
+    bash "$tmp/service-build.sh") > "$tmp/out" 2>&1
+}
+service_build SERVICES='media-renderer=1.2.3 pdf=0.1.0' EXISTING='ghcr.io/owner/app-pdf:0.1.0' || fail 'the service-build block must run'
+builds=$(grep '^buildx build ' "$tmp/calls" || true)
+[[ $(grep -c . <<< "$builds") -eq 1 ]] || fail "a tag already in GHCR is not built again, got: $(paste -sd'|' - <<< "$builds")"
+for arg in 'media-renderer ' '--file media-renderer/Dockerfile' '--push' '--tag ghcr.io/owner/app-media-renderer:1.2.3' \
+  '--tag ghcr.io/owner/app-media-renderer:latest' '--secret id=github_token,env=NPM_GH_TOKEN' '--provenance=mode=min'; do
+  grep -qF -- "$arg" <<< "$builds" || fail "the service build must pass $arg, got: $builds"
+done
+grep -qF 'npm-token' "$tmp/calls" && fail 'the npm token must reach BuildKit through env, never on the command line'
+service_build SERVICES='' || fail 'the service-build block must run without services'
+[[ ! -s "$tmp/calls" ]] || fail 'without services nothing is built'
+[[ "$(line_of build-push '- name: Build & push — service images')" -lt "$(line_of build-push '- name: Resolve the digests of the scanned images')" ]] \
+  || fail 'service images are pushed before the digests are resolved'
+
+# --- digesty: obrazy usług na liście bramki ---
+digests_step=$(step build-push 'Resolve the digests of the scanned images')
+grep -qFx '          SERVICES: ${{ needs.versions.outputs.services }}' <<< "$digests_step" || fail 'the digest step must take the services from versions'
+grep -qFx '      service-digests: ${{ steps.digests.outputs.service-digests }}' <<< "$(job build-push)" \
+  || fail 'build-push must expose the service digests, without the owner'
+block image-digests > "$tmp/digests.sh"
+cat > "$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+case "$4" in
+  ghcr.io/owner/app-backend:2.0.0) hex=b ;;
+  ghcr.io/owner/app-media-renderer:1.2.3) hex=c ;;
+  ghcr.io/owner/app-pdf:0.1.0) hex=d ;;
+  *) echo "no such manifest: $4" >&2; exit 1 ;;
+esac
+printf '{"digest":"sha256:%s"}\n' "$(printf "$hex%.0s" {1..64})"
+STUB
+digests() {
+  : > "$tmp/github-output"
+  (env PATH="$tmp/bin:$PATH" GITHUB_OUTPUT="$tmp/github-output" REGISTRY=ghcr.io OWNER=owner APP=app BACKEND_VER=2.0.0 \
+    FRONTEND_VER='' MIGRATE_VER=2.0.0 MIGRATE_IMAGE_SUFFIX=migrate SINGLE_IMAGE=true "$@" bash "$tmp/digests.sh") > "$tmp/out" 2>&1 || return 1
+  paste -sd'|' - < "$tmp/github-output"
+}
+outputs=$(digests SERVICES='media-renderer=1.2.3 pdf=0.1.0') || fail 'the image-digests block must run with services'
+[[ "$outputs" == "backend=ghcr.io/owner/app-backend@$backend_digest|frontend=|images=ghcr.io/owner/app-backend@$backend_digest $renderer $pdf|backend-digest=$backend_digest|frontend-digest=|migrate=|worker=|warn-images=|service-digests=media-renderer=$renderer_digest pdf=$pdf_digest" ]] \
+  || fail "service images join the gated list and expose their digests, got: $outputs"
+digests SERVICES='media-renderer=9.9.9' > /dev/null && fail 'a service tag missing from GHCR must fail the digest step, as a gated image'
+
+# --- bramka Grype dla obrazów usług ---
+setup_grype=$(step build-push 'Set up Grype for the service images')
+[[ -n "$setup_grype" ]] || fail "build-push must have the step 'Set up Grype for the service images'"
+grep -qFx '        id: grype-cli' <<< "$setup_grype" || fail 'the Grype setup must have the id grype-cli'
+grep -qE '^        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7\.4\.3$' <<< "$setup_grype" \
+  || fail 'the service images must be scanned by the Grype of the scan-action pin the other gates use'
+service_if="        if: \${{ inputs.scan-images && inputs.service-images != '' }}"
+grep -qFx -- "$service_if" <<< "$setup_grype" || fail 'Grype is set up for services exactly when they are scanned'
+gate=$(step build-push 'Grype scan — service images (gate)')
+[[ -n "$gate" ]] || fail "build-push must have the step 'Grype scan — service images (gate)'"
+grep -qFx -- "$service_if" <<< "$gate" || fail 'the service Grype gate runs exactly when services are scanned'
+grep -qF 'continue-on-error' <<< "$gate" && fail 'the service Grype scan is a gate, not a warn phase'
+for pass in '          GRYPE: ${{ steps.grype-cli.outputs.cmd }}' '          SERVICE_DIGESTS: ${{ steps.digests.outputs.service-digests }}' \
+  '          SCAN_SEVERITY: ${{ inputs.scan-severity }}'; do
+  grep -qFx -- "$pass" <<< "$gate" || fail "the service Grype gate must pass in its env: $pass"
+done
+gate_line=$(line_of build-push '- name: Grype scan — service images (gate)')
+[[ "$(line_of build-push '- name: Resolve the digests of the scanned images')" -lt "$(line_of build-push '- name: Set up Grype for the service images')" \
+  && "$(line_of build-push '- name: Set up Grype for the service images')" -lt "$gate_line" \
+  && "$gate_line" -lt "$(line_of build-push '- name: Free the disk for the Trivy databases')" ]] \
+  || fail 'the service Grype gate runs after the digests and before the disk is freed for Trivy'
+block grype-services > "$tmp/grype.sh"
+[[ -s "$tmp/grype.sh" ]] || fail 'deploy.yml has no grype-services block between its markers'
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$CALLS"\n[[ -n "${FAIL_ON:-}" && "$1" == *"$FAIL_ON"* ]] && exit 1\nexit 0\n' > "$tmp/bin/grype"
+chmod +x "$tmp/bin/grype"
+grype_services() {
+  : > "$tmp/calls"
+  (env CALLS="$tmp/calls" GRYPE="$tmp/bin/grype" REGISTRY=ghcr.io OWNER=owner APP=app SCAN_SEVERITY=high \
+    SERVICE_DIGESTS="media-renderer=$renderer_digest pdf=$pdf_digest" "$@" bash "$tmp/grype.sh") > "$tmp/out" 2>&1
+}
+grype_services || fail 'the grype-services block must pass when Grype finds nothing'
+[[ "$(paste -sd'|' - < "$tmp/calls")" == "$renderer --fail-on high --only-fixed --output table|$pdf --fail-on high --only-fixed --output table" ]] \
+  || fail "Grype must scan each service by its digest with the gate's flags, got: $(paste -sd'|' - < "$tmp/calls")"
+grype_services FAIL_ON=app-media-renderer && fail 'a finding in a service image must fail the gate'
+[[ $(grep -c . "$tmp/calls") -eq 2 ]] || fail 'a finding in one service must not stop the scan of the others'
+
+# --- Snyk: także obrazy usług ---
+grep -qFx '      SERVICES: ${{ needs.versions.outputs.services }}' <<< "$(job snyk-advisory)" || fail 'the Snyk job must take the services'
+block snyk-scan > "$tmp/snyk.sh"
+printf '#!/usr/bin/env bash\n[[ "$1" == pull ]] && echo "$2" >> "$PULLS"\nexit 0\n' > "$tmp/bin/docker"
+: > "$tmp/pulls"
+(env PATH="$tmp/bin:$PATH" PULLS="$tmp/pulls" IMAGE_PREFIX=ghcr.io/o/app BACKEND_VER=2.0.0 FRONTEND_VER='' SINGLE_IMAGE=true \
+  SERVICES='media-renderer=1.2.3' SNYK_IMAGE=snyk bash "$tmp/snyk.sh") > "$tmp/out" 2>&1 || fail 'the snyk-scan block must run with services'
+[[ "$(paste -sd' ' - < "$tmp/pulls")" == 'ghcr.io/o/app-backend:2.0.0 ghcr.io/o/app-media-renderer:1.2.3' ]] \
+  || fail "Snyk must also scan the service images, got: $(paste -sd' ' - < "$tmp/pulls")"
+
+# --- sign: podpis obrazów usług po bramkach ---
+grep -qFx '      SERVICE_DIGESTS: ${{ needs.build-push.outputs.service-digests }}' <<< "$(job sign)" \
+  || fail 'sign must sign exactly the service digests that build-push scanned'
+block sign-images > "$tmp/sign.sh"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$CALLS"\n' > "$tmp/bin/cosign"
+chmod +x "$tmp/bin/cosign"
+sign_images() {
+  : > "$tmp/calls"
+  (env PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" IMAGE_PREFIX=ghcr.io/owner/app BACKEND_DIGEST="$backend_digest" "$@" \
+    bash "$tmp/sign.sh") > "$tmp/out" 2>&1
+}
+sign_images SERVICE_DIGESTS="media-renderer=$renderer_digest pdf=$pdf_digest" || fail 'the sign-images block must sign the service images'
+[[ "$(paste -sd'|' - < "$tmp/calls")" == "sign --yes ghcr.io/owner/app-backend@$backend_digest|sign --yes $renderer|sign --yes $pdf" ]] \
+  || fail "each service digest must be signed keyless, got: $(paste -sd'|' - < "$tmp/calls")"
+for bad in 'media-renderer=sha256:abc' "Media=$renderer_digest" "../x=$renderer_digest" "$renderer_digest" "media-renderer=$renderer_digest pdf="; do
+  sign_images SERVICE_DIGESTS="$bad" && fail "sign must refuse the service digests '$bad'"
+  [[ ! -s "$tmp/calls" ]] || fail "sign must not call cosign at all for the service digests '$bad'"
+done
+
+# --- kontrakt dla platform-workflows-check ---
+for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/templates/tests/fixtures/workflow-contract.txt"; do
+  grep -qFx 'deploy.yml input service-images type=string default=""' "$contract" \
+    || fail "${contract#"$root"/} must list the service-images input of deploy.yml"
+done
+
+echo 'OK: service-images builds, gates and signs each service image like the backend and the frontend; empty changes nothing'
 )
