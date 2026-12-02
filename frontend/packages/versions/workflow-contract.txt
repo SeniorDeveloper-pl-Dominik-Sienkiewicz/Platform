@@ -92,6 +92,7 @@ promote.yml input app-name type=string required=true
 promote.yml input infra-repository type=string required=true
 promote.yml input values-dir type=string required=true
 promote.yml input single-image type=boolean default=false
+promote.yml input service-images type=string default=""
 promote.yml input promote-app-id type=string required=true
 promote.yml input platform-ref type=string required=true
 promote.yml input build-timeout-minutes type=number default=30
@@ -106,6 +107,9 @@ promote.yml job preflight permissions {}
 promote.yml job build permissions contents: read
 promote.yml job build permissions packages: write
 promote.yml job build permissions id-token: write
+promote.yml job build-services permissions contents: read
+promote.yml job build-services permissions packages: write
+promote.yml job build-services permissions id-token: write
 promote.yml job promote permissions contents: read
 scorecard.yml input timeout-minutes type=number default=10
 scorecard.yml permissions contents: read

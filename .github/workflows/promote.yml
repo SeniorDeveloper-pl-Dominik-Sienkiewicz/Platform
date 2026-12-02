@@ -8,6 +8,8 @@ name: Promote images (reusable)
 #      (scripts/promote-image.sh), tokenem GitHub App z zapisem `contents` tylko do tego jednego repo.
 # single-image: jeden obraz backendu z eksportem frontendu w jarze (tryb single-image deploy.yml), a jego tag idzie do
 # jednego pliku values.yaml.
+# service-images: nowszy deploy.yml buduje, skanuje i podpisuje dodatkowe obrazy. Tagi usług trafiają do
+# values-<katalog>.yaml w tym samym commicie co tagi głównych obrazów.
 # Wdraża dopiero Argo CD, który widzi commit. Wycofanie to revert tego commitu; wejść rollbacku tu nie ma.
 #
 # Wołane z cienkiego callera z jawnymi sekretami (nie `inherit`) — snippet w docs/reusable-workflows.md.
@@ -33,9 +35,13 @@ on:
         type: string
         required: true
       single-image:
-        description: "Promote one image, for an application whose boot jar serves its frontend: deploy.yml builds it with single-image, and its tag goes to values.yaml in values-dir."
+        description: "Promote the primary backend image to values.yaml in values-dir when the application's boot jar serves its own frontend."
         type: boolean
         default: false
+      service-images:
+        description: "Whitespace-separated service directories at the caller repository root, e.g. media-renderer. Each signed image is promoted to values-<directory>.yaml under values-dir."
+        type: string
+        default: ""
       promote-app-id:
         description: "The GitHub App's Client ID (recommended) or App ID; the App may write contents to infra-repository."
         type: string
@@ -102,6 +108,7 @@ jobs:
   # ---- Budowanie, skan i podpis obrazów: ta sama ścieżka co przy SSH, bez kroku SSH ----
   build:
     needs: preflight
+    if: ${{ inputs.service-images == '' }}
     # Pełne odwołanie zamiast ./: caller przypina ten workflow do adnotowanego taga, a GitHub szuka ./ pod obiektem taga,
     # nie pod jego commitem, i run pada na starcie z „workflow was not found” (ADR-0035). Przesuwanie pinu: RELEASING.md.
     uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@1337c3f7db80b969d4462d9728c4c95bd03a5c47 # v2.1.0
@@ -121,10 +128,32 @@ jobs:
       NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
+  # Osobny pin dla usług zachowuje tożsamość podpisu obecnych callerów; uses: nie przyjmuje wyrażeń.
+  build-services:
+    needs: preflight
+    if: ${{ inputs.service-images != '' }}
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@ed968fa29674b4ea944ff06902fde2e69b0570a7 # v2.5.0
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      app-name: ${{ inputs.app-name }}
+      scan-images: true
+      has-migrate: false
+      single-image: ${{ inputs.single-image }}
+      service-images: ${{ inputs.service-images }}
+      build-timeout-minutes: ${{ inputs.build-timeout-minutes }}
+    secrets:
+      GPR_USER: ${{ secrets.GPR_USER }}
+      GPR_KEY: ${{ secrets.GPR_KEY }}
+      NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
   # ---- Commit tagów do repozytorium GitOps ----
   promote:
-    needs: build
-    if: ${{ needs.build.result == 'success' }}
+    needs: [build, build-services]
+    if: ${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.build-services.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.promote-timeout-minutes }}
     # Token workflow nie pisze; zapis do repo GitOps idzie tokenem App.
@@ -135,8 +164,11 @@ jobs:
       GHCR_OWNER: ${{ vars.GHCR_OWNER }}
       APP_NAME: ${{ inputs.app-name }}
       VALUES_DIR: ${{ inputs.values-dir }}
-      BACKEND_TAG: ${{ needs.build.outputs.backend-tag }}
-      FRONTEND_TAG: ${{ needs.build.outputs.frontend-tag }}
+      BACKEND_TAG: ${{ needs.build.outputs.backend-tag || needs.build-services.outputs.backend-tag }}
+      FRONTEND_TAG: ${{ needs.build.outputs.frontend-tag || needs.build-services.outputs.frontend-tag }}
+      SERVICE_IMAGES: ${{ inputs.service-images }}
+      SERVICE_TAGS: ${{ needs.build-services.outputs.service-tags }}
+      SINGLE_IMAGE: ${{ inputs.single-image }}
     steps:
       - name: Split infra-repository into owner and name
         id: repo
@@ -176,23 +208,38 @@ jobs:
           persist-credentials: false
 
       - name: Commit the new image tags
-        if: ${{ !inputs.single-image }}
+        shell: bash
         run: |
+          # >>> promote-images
           set -euo pipefail
           image_prefix="ghcr.io/$(printf '%s' "$GHCR_OWNER" | tr '[:upper:]' '[:lower:]')/$APP_NAME"
-          bash _platform/scripts/promote-image.sh --require-repository \
-            "chore: promote $APP_NAME to backend $BACKEND_TAG, frontend $FRONTEND_TAG" \
-            "$VALUES_DIR/values-backend.yaml=$image_prefix-backend:$BACKEND_TAG" \
-            "$VALUES_DIR/values-frontend.yaml=$image_prefix-frontend:$FRONTEND_TAG"
+          if [[ "$SINGLE_IMAGE" == true ]]; then
+            message="chore: promote $APP_NAME to $BACKEND_TAG"
+            values=("$VALUES_DIR/values.yaml=$image_prefix-backend:$BACKEND_TAG")
+          else
+            message="chore: promote $APP_NAME to backend $BACKEND_TAG, frontend $FRONTEND_TAG"
+            values=(
+              "$VALUES_DIR/values-backend.yaml=$image_prefix-backend:$BACKEND_TAG"
+              "$VALUES_DIR/values-frontend.yaml=$image_prefix-frontend:$FRONTEND_TAG"
+            )
+          fi
 
-      # Jeden obraz: frontend-tag z deploy.yml jest pusty, więc idzie tylko tag backendu, do jednego pliku.
-      - name: Commit the new image tag
-        if: ${{ inputs.single-image }}
-        run: |
-          # >>> promote-single
-          set -euo pipefail
-          image_prefix="ghcr.io/$(printf '%s' "$GHCR_OWNER" | tr '[:upper:]' '[:lower:]')/$APP_NAME"
-          bash _platform/scripts/promote-image.sh --require-repository \
-            "chore: promote $APP_NAME to $BACKEND_TAG" \
-            "$VALUES_DIR/values.yaml=$image_prefix-backend:$BACKEND_TAG"
-          # <<< promote-single
+          read -r -a services <<< "${SERVICE_IMAGES//$'\n'/ }"
+          read -r -a tags <<< "${SERVICE_TAGS//$'\n'/ }"
+          if (( ${#tags[@]} != ${#services[@]} )); then
+            echo "::error::deploy.yml returned a different number of tags than requested service-images."
+            exit 1
+          fi
+          for i in "${!services[@]}"; do
+            service=${services[i]}
+            pair=${tags[i]}
+            tag=${pair#*=}
+            if [[ "$pair" != "$service="* || ! "$service" =~ ^[a-z0-9][a-z0-9-]*$ || ! "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::deploy.yml returned an invalid tag pair for service '$service'."
+              exit 1
+            fi
+            values+=("$VALUES_DIR/values-$service.yaml=$image_prefix-$service:$tag")
+          done
+
+          bash _platform/scripts/promote-image.sh --require-repository "$message" "${values[@]}"
+          # <<< promote-images
