@@ -164,7 +164,7 @@ the logic. What each caller must grant and pass, with a snippet per workflow, is
 | `security-scan.yml` | dependency CVE scan: CycloneDX SBOM + Grype for the backend, `package-lock.json` for the frontend; CRITICAL and HIGH fail the build |
 | `semgrep.yml` | Semgrep SAST over the source code |
 | `container-scan.yml` | scans published images: Grype is the gate, Snyk a non-blocking second opinion |
-| `deploy.yml` | builds and pushes images to GHCR; with `scan-images`, gates them by digest with Grype and Trivy and signs them with cosign keyless only after both pass; it deploys nothing, `promote.yml` calls it |
+| `deploy.yml` | builds and pushes images to GHCR (an application's backend and frontend, or with `image-only` one image from a `Dockerfile`); with `scan-images`, gates them by digest with Grype and Trivy and signs them with cosign keyless only after both pass; it deploys nothing, `promote.yml` calls it |
 | `promote.yml` | builds and pushes the images through `deploy.yml` without SSH, gates them with Grype and Trivy and signs them keyless (one primary image with `single-image`, additional images with `service-images`), then commits the new image tags to a GitOps repository with a GitHub App token, for a cluster that Argo CD syncs |
 | `verify-image.yml` | scans a single GHCR image manifest by digest with Grype and Trivy, then signs the verified digest with cosign |
 | `platform-bump.yml` | bumps the repository to a Platform release and opens a pull request with the diff, release notes and consumer actions |
