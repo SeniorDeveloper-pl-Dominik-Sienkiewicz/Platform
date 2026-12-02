@@ -71,3 +71,12 @@ whose admission policy matches the documented `deploy.yml@` regular expression n
 `deploy.yml@d88288965f4377fbab95db2f850aa70a1d0a2d3f` must allow
 `deploy.yml@1337c3f7db80b969d4462d9728c4c95bd03a5c47` before it promotes with the release that carries this pin.
 Changes to `deploy.yml` after 2.1.0 reach promotions only after the next release and another pin move.
+
+## Update (Platform 2.5.1)
+
+Callers that set `service-images` use the `deploy.yml` commit from v2.5.0
+(`ed968fa29674b4ea944ff06902fde2e69b0570a7`). The existing v2.1.0 pin and signer identity apply when
+the input is empty. The promotion consumes `service-tags` only after the selected build succeeds.
+It commits the requested service tags to `values-<directory>.yaml` alongside the primary tags in one GitOps commit.
+A caller opting in must have values files for the services and allow the v2.5.0 signer if its admission
+policy pins a specific SHA.

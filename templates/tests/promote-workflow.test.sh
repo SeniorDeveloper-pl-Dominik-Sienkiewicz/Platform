@@ -11,7 +11,7 @@ workflow="$root/.github/workflows/promote.yml"
 
 # --- deploy-and-promote ---
 # deploy.yml z drzewa nie ma ścieżki SSH: tylko buduje, skanuje i podpisuje. promote.yml buduje przez deploy.yml
-# przypięty po SHA wydania (2.1.0) i zapisuje tagi w repozytorium GitOps. Blok preflightu jest wycinany
+# przypięty po SHA wydania i zapisuje tagi w repozytorium GitOps. Blok preflightu jest wycinany
 # między znacznikami i uruchamiany.
 (
 deploy="$root/.github/workflows/deploy.yml"
@@ -55,7 +55,8 @@ grep -qF 'GPR_KEY' "$tmp/out" || fail 'the preflight must name GPR_KEY when it i
 # object instead of its commit, and the run fails at startup with "workflow was not found" (ADR-0035).
 grep -qE '^[[:space:]]+(- )?uses: *(\./|\$/)' "$promote" \
   && fail 'promote.yml must not use a relative reference: called through an annotated tag it fails with "workflow was not found"'
-build_uses=$(sed -n '/^  build:$/,/^  promote:$/p' "$promote" | grep -E '^    uses: ' || true)
+build_job=$(job build)
+build_uses=$(grep -E '^    uses: ' <<< "$build_job" || true)
 [[ "$build_uses" =~ ^\ {4}uses:\ SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/\.github/workflows/deploy\.yml@[0-9a-f]{40}\ \#\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
   || fail 'promote.yml must call deploy.yml by its full reference at a commit SHA with a # vX.Y.Z comment'
 # deploy.yml stracił ssh-deploy i platform-ref w 1.13.0, a ADR-0035 trzymał pin na v1.10.1 do 1.13.1; 2026-11-27 pin
@@ -68,9 +69,9 @@ printf '2.1.0\n%s\n' "$pinned" | sort -C -V \
 if tag_sha=$(git -C "$root" rev-parse -q --verify "refs/tags/v$pinned^{commit}" 2>/dev/null); then
   [[ "$tag_sha" == "$pinned_sha" ]] || fail "promote.yml pins deploy.yml at $pinned_sha, but v$pinned is the commit $tag_sha"
 fi
-grep -qE '^      (ssh-deploy|platform-ref):' <<< "$(sed -n '/^  build:$/,/^  promote:$/p' "$promote")" \
+grep -qE '^      (ssh-deploy|platform-ref):' <<< "$build_job" \
   && fail 'the build job must not pass ssh-deploy or platform-ref: deploy.yml has neither since v1.13.0, and GitHub rejects an unknown input'
-build_with=$(sed -n '/^  build:$/,/^  promote:$/p' "$promote" | awk '/^    with:$/ { p = 1; next } p && /^      / { print; next } p { exit }')
+build_with=$(awk '/^    with:$/ { p = 1; next } p && /^      / { print; next } p { exit }' <<< "$build_job")
 expected_with='      app-name: ${{ inputs.app-name }}
       scan-images: true
       has-migrate: false
@@ -106,7 +107,7 @@ promote_preflight_job=$(sed -n '/^  preflight:$/,/^  build:$/p' "$promote")
 grep -qE '^    timeout-minutes: [0-9]+$' <<< "$promote_preflight_job" || fail 'the promote preflight job needs a time limit'
 grep -qFx '          PROMOTE_APP_ID: ${{ inputs.promote-app-id }}' <<< "$promote_preflight_job" || fail 'the promote preflight must pass inputs.promote-app-id as PROMOTE_APP_ID in its env:'
 grep -qFx '          PROMOTE_APP_KEY: ${{ secrets.PROMOTE_APP_KEY }}' <<< "$promote_preflight_job" || fail 'the promote preflight must pass secrets.PROMOTE_APP_KEY as PROMOTE_APP_KEY in its env:'
-grep -qE '^    needs: preflight$' <(sed -n '/^  build:$/,/^  promote:$/p' "$promote") || fail 'build must wait for the promote preflight'
+grep -qE '^    needs: preflight$' <<< "$build_job" || fail 'build must wait for the promote preflight'
 
 awk 'index($0, "# >>> promote-preflight") { inside = 1; next } index($0, "# <<< promote-preflight") { inside = 0 } inside { sub(/^          /, ""); print }' \
   "$promote" > "$tmp/promote-preflight.sh"
@@ -125,12 +126,12 @@ grep -qF 'secret-key-value' "$tmp/out" && fail 'the promote preflight must not p
 promote_preflight '' secret-key-value || true
 grep -qF 'secret-key-value' "$tmp/out" && fail 'the promote preflight must not print the key on failure'
 
-build_job=$(sed -n '/^  build:$/,/^  promote:$/p' "$promote")
-promote_job=$(sed -n '/^  promote:$/,$p' "$promote")
+promote_job=$(job promote)
 [[ "$(grep -cE '^      (contents: read|packages: write)$' <<< "$build_job")" == 2 ]] \
   || fail 'the build job needs permissions contents: read and packages: write'
-grep -qE '^    needs: build$' <<< "$promote_job" || fail 'promote must wait for build'
-grep -qFx "    if: \${{ needs.build.result == 'success' }}" <<< "$promote_job" || fail 'promote must run only when build succeeded, with no other way in'
+grep -qFx '    needs: [build, build-services]' <<< "$promote_job" || fail 'promote must wait for both build routes'
+grep -qFx "    if: \${{ !cancelled() && !failure() && (needs.build.result == 'success' || needs.build-services.result == 'success') }}" <<< "$promote_job" \
+  || fail 'promote must run only when the selected build and its gates succeeded'
 grep -qE '^      contents: read$' <<< "$promote_job" || fail 'the promote job needs contents: read'
 grep -qE '^      contents: write' <<< "$promote_job" && fail 'the workflow token of promote must not write; the App token does'
 
@@ -138,13 +139,10 @@ token_pin=$(grep -E 'uses: actions/create-github-app-token@' "$promote" || true)
 [[ "$token_pin" =~ @[0-9a-f]{40}\ \#\ v[0-9]+\.[0-9]+\.[0-9]+ ]] || fail 'the token action must be pinned to a commit SHA with a # vX.Y.Z comment'
 grep -qE '^          repositories: ' "$promote" || fail 'the App token must be limited to one repository'
 grep -qE '^          permission-contents: write$' "$promote" || fail 'the App token must carry only contents: write'
-grep -qFx '      BACKEND_TAG: ${{ needs.build.outputs.backend-tag }}' <<< "$promote_job" || fail 'BACKEND_TAG must be the backend-tag output of build'
-grep -qFx '      FRONTEND_TAG: ${{ needs.build.outputs.frontend-tag }}' <<< "$promote_job" || fail 'FRONTEND_TAG must be the frontend-tag output of build'
-# shellcheck disable=SC1003 # a backslash, not an escaped quote
-continued=$(printf ' \\') # a shell line continuation, spelled once to keep the quoting readable
-grep -qFx "            \"\$VALUES_DIR/values-backend.yaml=\$image_prefix-backend:\$BACKEND_TAG\"$continued" "$promote" || fail 'values-backend.yaml must get the signed backend repository and tag'
-grep -qFx '            "$VALUES_DIR/values-frontend.yaml=$image_prefix-frontend:$FRONTEND_TAG"' "$promote" || fail 'values-frontend.yaml must get the signed frontend repository and tag'
-grep -qFx "            \"chore: promote \$APP_NAME to backend \$BACKEND_TAG, frontend \$FRONTEND_TAG\"$continued" "$promote" || fail 'the commit message must name both tags'
+grep -qFx '      BACKEND_TAG: ${{ needs.build.outputs.backend-tag || needs.build-services.outputs.backend-tag }}' <<< "$promote_job" \
+  || fail 'BACKEND_TAG must be the backend-tag output of the selected build'
+grep -qFx '      FRONTEND_TAG: ${{ needs.build.outputs.frontend-tag || needs.build-services.outputs.frontend-tag }}' <<< "$promote_job" \
+  || fail 'FRONTEND_TAG must be the frontend-tag output of the selected build'
 target_checkout=$(sed -n '/^      - name: Check out the GitOps repository$/,/^      - name: Fetch promote-image.sh/p' "$promote")
 grep -qFx '          repository: ${{ inputs.infra-repository }}' <<< "$target_checkout" || fail 'the target checkout must take infra-repository'
 grep -qFx '          token: ${{ steps.app-token.outputs.token }}' <<< "$target_checkout" || fail 'the target checkout must use the App token, which the script pushes with'
@@ -199,18 +197,12 @@ for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/
     || fail "${contract#"$root"/} must list id-token: write for the build job of promote.yml"
 done
 
-echo 'OK: promote.yml pins a deploy.yml that signs, and only its build job grants id-token: write'
+echo 'OK: promote.yml pins a deploy.yml that signs, and only build jobs grant id-token: write'
 )
 
 # --- single-image ---
-# Tryb jednego obrazu w promote.yml (single-image): build idzie przez deploy.yml w tym samym trybie, a promocja zapisuje
-# jeden tag w values.yaml. Bez wejścia promote.yml działa jak dotąd (dwa pliki, promote-workflow.test.sh). Blok commitu
-# jednego obrazu jest wycinany między znacznikami i uruchamiany z atrapą promote-image.sh.
+# Tryb jednego obrazu: oba buildy przekazują to samo wejście; argumenty promocji testuje blok service-images.
 (
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-# step JOB NAME: krok o dokładnie tej nazwie, do następnego kroku.
-step() { awk -v name="      - name: $2" '$0 == name { p = 1; print; next } p && /^      - / { p = 0 } p' <<< "$(job "$1")"; }
 
 # --- wejście ---
 input=$(sed -n '/^      single-image:$/,/^      [a-z-]*:$/p' "$workflow")
@@ -226,27 +218,11 @@ pin=$(grep -E '^    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/\.gith
 printf '1.8.11\n%s\n' "$pin" | sort -C -V \
   || fail "deploy.yml has the single-image input since v1.8.11: promote.yml must not pin an older one, got v$pin"
 
-# --- promote: dwa obrazy jak dotąd, jeden obraz do values.yaml ---
-two=$(step promote 'Commit the new image tags')
-[[ -n "$two" ]] || fail "promote must keep the step 'Commit the new image tags'"
-grep -qFx '        if: ${{ !inputs.single-image }}' <<< "$two" || fail 'the commit of two tags must run only without single-image'
-one=$(step promote 'Commit the new image tag')
-[[ -n "$one" ]] || fail "promote must have the step 'Commit the new image tag'"
-grep -qFx '        if: ${{ inputs.single-image }}' <<< "$one" || fail 'the commit of one tag must run only with single-image'
-grep -qFx '      GHCR_OWNER: ${{ vars.GHCR_OWNER }}' <<< "$(job promote)" || fail 'promote must use the GHCR owner of the signed images'
-grep -qF 'promote-image.sh --require-repository' <<< "$two" || fail 'two-image promotion must require matching repositories'
-
-awk 'index($0, "# >>> promote-single") { inside = 1; next } index($0, "# <<< promote-single") { inside = 0 } inside { sub(/^          /, ""); print }' \
-  <<< "$one" > "$tmp/promote-single.sh"
-[[ -s "$tmp/promote-single.sh" ]] || fail "the step 'Commit the new image tag' has no promote-single block between its markers"
-grep -qF 'FRONTEND_TAG' "$tmp/promote-single.sh" && fail 'the commit of one tag must not read the empty frontend tag'
-mkdir -p "$tmp/work/_platform/scripts"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$ARGS"\n' > "$tmp/work/_platform/scripts/promote-image.sh"
-(cd "$tmp/work" && env ARGS="$tmp/args" GHCR_OWNER=Example-Org APP_NAME=training BACKEND_TAG=0.1.0 FRONTEND_TAG='' \
-  VALUES_DIR=clusters/prod/training bash "$tmp/promote-single.sh") > "$tmp/out" 2>&1 || fail 'the promote-single block must run'
-expected=$'--require-repository\nchore: promote training to 0.1.0\nclusters/prod/training/values.yaml=ghcr.io/example-org/training-backend:0.1.0'
-[[ "$(cat "$tmp/args")" == "$expected" ]] \
-  || fail "one image must commit only values.yaml with its tag, got: $(paste -sd'|' - < "$tmp/args")"
+promote_job=$(job promote)
+grep -qFx '      SINGLE_IMAGE: ${{ inputs.single-image }}' <<< "$promote_job" \
+  || fail 'promotion must receive the selected image mode'
+grep -qFx '      GHCR_OWNER: ${{ vars.GHCR_OWNER }}' <<< "$promote_job" \
+  || fail 'promote must use the GHCR owner of the signed images'
 
 # --- kontrakt dla platform-workflows-check ---
 for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/templates/tests/fixtures/workflow-contract.txt"; do
@@ -254,5 +230,81 @@ for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/
     || fail "${contract#"$root"/} must list the single-image input of promote.yml"
 done
 
-echo 'OK: single-image promotes one tag to values.yaml through deploy.yml in the same mode; two images are unchanged'
+echo 'OK: single-image is optional and its mode reaches build and promotion'
+)
+
+# --- service-images ---
+# Blok promocji biegnie na atrapie, która zapisuje dokładną listę argumentów jednego commita.
+(
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+input=$(sed -n '/^      service-images:$/,/^      [a-z-]*:$/p' "$workflow")
+grep -qFx '        type: string' <<< "$input" || fail 'promote.yml must declare the service-images string input'
+grep -qFx '        default: ""' <<< "$input" || fail 'service-images must be opt-in'
+build_services=$(job build-services)
+grep -qFx "    if: \${{ inputs.service-images == '' }}" <<< "$(job build)" \
+  || fail 'legacy builds must only run without service-images'
+grep -qFx "    if: \${{ inputs.service-images != '' }}" <<< "$build_services" \
+  || fail 'the service build must run only when requested'
+grep -qFx '    needs: preflight' <<< "$build_services" || fail 'service builds must wait for preflight'
+grep -qFx '      service-images: ${{ inputs.service-images }}' <<< "$build_services" \
+  || fail 'build-services must forward service-images to deploy.yml'
+grep -qFx '      single-image: ${{ inputs.single-image }}' <<< "$build_services" \
+  || fail 'build-services must forward single-image to deploy.yml'
+grep -qFx '      scan-images: true' <<< "$build_services" || fail 'services must pass the image gates before signing'
+grep -qFx '      id-token: write' <<< "$build_services" || fail 'the nested sign job needs id-token: write'
+uses=$(grep -E '^    uses: ' <<< "$build_services")
+[[ "$uses" =~ ^\ {4}uses:\ SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/\.github/workflows/deploy\.yml@([0-9a-f]{40})\ \#\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+  || fail 'service builds must pin deploy.yml by commit SHA with a version comment'
+sha=${BASH_REMATCH[1]}
+version=${BASH_REMATCH[2]}
+printf '2.5.0\n%s\n' "$version" | sort -C -V || fail 'service builds require deploy.yml v2.5.0 or later'
+if tagged=$(git -C "$root" rev-parse -q --verify "refs/tags/v$version^{commit}" 2>/dev/null); then
+  [[ "$tagged" == "$sha" ]] || fail "build-services must pin the commit of deploy.yml v$version"
+fi
+grep -qFx '      SERVICE_IMAGES: ${{ inputs.service-images }}' <<< "$(job promote)" \
+  || fail 'promote must know which service images were requested'
+grep -qFx '      SERVICE_TAGS: ${{ needs.build-services.outputs.service-tags }}' <<< "$(job promote)" \
+  || fail 'promote must use the service tags from the build that gated and signed the services'
+for contract in "$root/frontend/packages/versions/workflow-contract.txt" "$root/templates/tests/fixtures/workflow-contract.txt"; do
+  grep -qFx 'promote.yml input service-images type=string default=""' "$contract" \
+    || fail "${contract#"$root"/} must list the optional service-images input"
+done
+
+block promote-images > "$tmp/promote-images.sh"
+[[ -s "$tmp/promote-images.sh" ]] || fail 'promote.yml must have a promote-images block between its markers'
+mkdir -p "$tmp/work/_platform/scripts"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$ARGS"\n' > "$tmp/work/_platform/scripts/promote-image.sh"
+
+run_promotion() {
+  rm -f "$tmp/args"
+  (cd "$tmp/work" && env ARGS="$tmp/args" GHCR_OWNER=Example-Org APP_NAME=example BACKEND_TAG=1.2.3 \
+    FRONTEND_TAG="$4" VALUES_DIR=clusters/prod/example SINGLE_IMAGE="$1" SERVICE_IMAGES="$2" SERVICE_TAGS="$3" \
+    bash "$tmp/promote-images.sh") > "$tmp/out" 2>&1
+}
+
+check_promotion() {
+  local expected=$1
+  shift
+  run_promotion "$@" || fail 'promotion must succeed with these image tags'
+  diff -u <(printf '%s\n' "$expected") "$tmp/args" || fail 'promotion must commit exactly the expected tags together'
+}
+
+two_args=$'--require-repository\nchore: promote example to backend 1.2.3, frontend 1.2.4\nclusters/prod/example/values-backend.yaml=ghcr.io/example-org/example-backend:1.2.3\nclusters/prod/example/values-frontend.yaml=ghcr.io/example-org/example-frontend:1.2.4'
+one_args=$'--require-repository\nchore: promote example to 1.2.3\nclusters/prod/example/values.yaml=ghcr.io/example-org/example-backend:1.2.3'
+renderer_arg='clusters/prod/example/values-media-renderer.yaml=ghcr.io/example-org/example-media-renderer:2.0.1'
+worker_arg='clusters/prod/example/values-queue.yaml=ghcr.io/example-org/example-queue:3.0.0'
+
+check_promotion "$two_args" false '' '' 1.2.4
+check_promotion "$one_args" true '' '' ''
+check_promotion "$two_args"$'\n'"$renderer_arg" false 'media-renderer' 'media-renderer=2.0.1' 1.2.4
+check_promotion "$one_args"$'\n'"$renderer_arg"$'\n'"$worker_arg" true $'media-renderer\nqueue' 'media-renderer=2.0.1 queue=3.0.0' ''
+
+for tags in '' 'queue=2.0.1' 'media-renderer=latest' 'media-renderer=2.0.1 queue=3.0.0' $'media-renderer=2.0.1\nqueue=3.0.0'; do
+  run_promotion false 'media-renderer' "$tags" 1.2.4 && fail 'unexpected service tags must fail promotion'
+  [[ ! -e "$tmp/args" ]] || fail 'invalid service tags must fail before any GitOps update'
+  grep -qF '::error::' "$tmp/out" || fail 'unexpected service tags must be reported as a workflow error'
+done
+echo 'OK: promote.yml commits all configured services and primary images together, and refuses unexpected service tags'
 )

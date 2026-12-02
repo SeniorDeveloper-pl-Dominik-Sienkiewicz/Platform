@@ -593,13 +593,21 @@ repository mismatch, open a manual GitOps pull request. Verify the signed image 
 and set both `image.repository` and the corresponding `image.tag` in each affected values file. After
 review and merge, later releases can update the tags automatically.
 
-- One image: `single-image: true` is for an application whose boot jar serves its own frontend. `build` calls
-  `deploy.yml` with [`single-image`](#deployyml), so only `<app>-backend` is built, pushed, scanned and signed, and
-  `promote` sets `image.tag` in `values.yaml` under `values-dir` alone, with the message
-  `chore: promote <app> to <tag>`. The default `false` keeps the two files above.
+- One primary image: `single-image: true` is for an application whose boot jar serves its own frontend. The
+  selected build calls `deploy.yml` with [`single-image`](#deployyml). Its primary image is `<app>-backend`,
+  and `promote` sets `image.tag` in `values.yaml` under `values-dir`, with the message
+  `chore: promote <app> to <tag>`. The default `false` keeps the two primary files above.
+- Service images (Platform 2.5.1): pass `service-images` as whitespace-separated service directories at the
+  caller repository root, for example `media-renderer`. Each directory needs a `Dockerfile` and `package.json`
+  with an `X.Y.Z` version. After the Grype and Trivy gates and signing succeed, each service tag goes to
+  `values-<directory>.yaml`
+  under `values-dir`. Its `image.repository` must equal
+  `ghcr.io/<lowercase GHCR_OWNER>/<app-name>-<directory>`. The workflow updates all requested values files
+  in one commit in either primary image mode. An absent, invalid or unexpected service tag fails promotion
+  before any values file is updated.
 
-- Permissions: `contents: read`, `packages: write` (the `build` job pushes to GHCR) and `id-token: write`, which
-  `build` passes on to the `sign` job of `deploy.yml`. GitHub checks the permissions of every nested job before the
+- Permissions: `contents: read`, `packages: write` (the selected build pushes to GHCR) and `id-token: write`,
+  which the build passes on to the `sign` job of `deploy.yml`. GitHub checks the permissions of every nested job before the
   run starts, so a caller without it fails at startup. The `promote` job needs only `contents: read`; it writes with
   the App token.
 - Secrets: `GPR_USER`, `GPR_KEY`, `NPM_GH_TOKEN` and optionally `SNYK_TOKEN`, as for `deploy.yml`, and
@@ -627,21 +635,18 @@ review and merge, later releases can update the tags automatically.
   nested call.
 - Preflight: the `preflight` job fails first, before anything is built, when `promote-app-id` or the secret
   `PROMOTE_APP_KEY` is empty; it names the missing setting and never prints the key. `build` needs it.
-- Pinned `deploy.yml`: `build` calls `deploy.yml` by its full reference at a commit, not with `./`, because GitHub
+- Pinned `deploy.yml`: both build jobs call `deploy.yml` by its full reference at a commit because GitHub
   looks a relative reference in a workflow called through an annotated tag up at the tag object and fails at startup
   with "workflow was not found" ([ADR-0035](adr/0035-promotion-by-commit-for-argo-cd.md)). So a change to `deploy.yml`
   reaches `promote.yml` only when that pin moves, in a later release. Version 1.8.9 of `promote.yml` cannot start;
-  use 1.8.10 or later. The pin is the commit of the 2.1.0 tag (moved from 1.10.1 on 2026-11-27): a `deploy.yml`
-  without the SSH deploy, so `build` passes neither `ssh-deploy` nor `platform-ref`. Moving the pin changes the
-  `@<sha>` in the certificate subject of promoted images
-  ([identity](security-scanning.md#signed-images)); an admission policy that matches `deploy.yml@` with the
-  documented regular expression is unaffected, one that pins the old commit must allow the new one first. A
-  change to `deploy.yml` after 2.1.0, such as the warn-phase scan of the migration and `eval-worker` images
-  or the [`service-images`](#deployyml) input of 2.5.0, reaches promotions only after a release and another pin
-  move. Until then `promote.yml` has no `service-images` input: it would pass it to a `deploy.yml` that does not
-  declare it, and GitHub rejects the run at startup. A promotion fails, and commits
-  nothing, when either gate or the signature fails. Accept a finding in both `.grype.yaml`
-  and `.trivyignore.yaml` ([accepting a finding](security-scanning.md#accepting-a-finding)).
+  use 1.8.10 or later. With an empty `service-images` input, `build` uses the commit of the v2.1.0 tag.
+  With service images, `build-services` uses the commit of the v2.5.0 tag
+  (`ed968fa29674b4ea944ff06902fde2e69b0570a7`) and passes the service list to `deploy.yml`. All images in
+  that run use that SHA in their certificate subjects
+  ([identity](security-scanning.md#signed-images)). An admission policy that pins a specific SHA must accept
+  the v2.5.0 SHA before the caller opts in. A gate or signing failure blocks the entire promotion.
+  Accept a finding in both `.grype.yaml` and `.trivyignore.yaml`
+  ([accepting a finding](security-scanning.md#accepting-a-finding)).
 
 ```yaml
 permissions:
@@ -674,7 +679,8 @@ Inputs:
 | `app-name` | string | required | Image name prefix, e.g. myapp for the images myapp-backend and myapp-frontend. |
 | `infra-repository` | string | required | GitOps repository that holds the values files, as owner/name. The App token is limited to it. |
 | `values-dir` | string | required | Directory of the GitOps repository with values-backend.yaml and values-frontend.yaml, or values.yaml with single-image, relative to its root. |
-| `single-image` | boolean | `false` | Promote one image, for an application whose boot jar serves its frontend: deploy.yml builds it with single-image, and its tag goes to values.yaml in values-dir. |
+| `single-image` | boolean | `false` | Promote the primary backend image to values.yaml in values-dir when the application's boot jar serves its own frontend. |
+| `service-images` | string | empty | Whitespace-separated service directories at the caller repository root, e.g. media-renderer. Each signed image is promoted to values-<directory>.yaml under values-dir. |
 | `promote-app-id` | string | required | The GitHub App's Client ID (recommended) or App ID; the App may write contents to infra-repository. |
 | `platform-ref` | string | required | The exact Platform tag the caller pins, e.g. v1.13.0; scripts/promote-image.sh is taken from it. |
 | `build-timeout-minutes` | number | `30` | Minutes before the build-push job of deploy.yml is cancelled; GitHub's default is 360. |
