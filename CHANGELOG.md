@@ -20,6 +20,16 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-02
+
+### Consumer action required
+
+None.
+
+### Fixed
+
+- support service images in GitOps promotion (60a4d95)
+
 ## [2.5.0] - 2026-12-02
 
 ### Consumer action required
