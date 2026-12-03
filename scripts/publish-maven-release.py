@@ -16,7 +16,11 @@ import tempfile
 import tomllib
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-import xml.etree.ElementTree as ET
+from xml.etree.ElementTree import ParseError
+
+# Testy kontraktu ładują moduł bez uruchamiania go jako skryptu.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from platform_xml import read_xml_document
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -97,7 +101,10 @@ def read_publications(repository: Path, version: str, expected: set[str]) -> lis
         pom = files.pop(f"{stem}.pom", None)
         if pom is None:
             raise ValueError(f"{group}.{artifact} is missing its POM")
-        root = ET.parse(pom).getroot()
+        try:
+            root = read_xml_document(pom)
+        except ParseError as error:
+            raise ValueError(f"{pom.name}: {error}") from error
         coordinates = tuple(root.findtext(f"{{*}}{field}") for field in ("groupId", "artifactId", "version"))
         if coordinates != (group, artifact, version):
             raise ValueError(f"{group}.{artifact} has incorrect POM coordinates")
@@ -224,7 +231,7 @@ def main() -> int:
                 print(publication.package)
         else:
             publish_all(publications, repository)
-    except (OSError, ValueError, ET.ParseError, KeyError) as error:
+    except (OSError, ValueError, KeyError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0

@@ -2,12 +2,18 @@
 """Verify that the core Maven BOM omits only the Spring AI import."""
 
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from platform_xml import read_xml_document
 
 
 def read_pom(path):
-    pom = ET.parse(path).getroot()
+    try:
+        pom = read_xml_document(path)
+    except ParseError as error:
+        sys.exit(f"{path.name}: {error}")
     coordinates = tuple(pom.findtext(f"{{*}}{field}") for field in ("groupId", "artifactId", "version"))
     dependencies = [
         tuple(child.findtext(f"{{*}}{field}") for field in ("groupId", "artifactId", "version", "type", "scope"))

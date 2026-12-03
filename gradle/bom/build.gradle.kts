@@ -121,7 +121,7 @@ val verifyBomProfiles = tasks.register<Exec>("verifyBomProfiles") {
 	description = "Checks that the published BOM profiles differ only in Spring AI management."
 	dependsOn(tasks.named("generatePomFileForMavenPublication"), ":platform-core-bom:generatePomFileForMavenPublication")
 	val verifier = layout.projectDirectory.file("verify-bom-profiles.py")
-	inputs.files(verifier, legacyPom, corePom)
+	inputs.files(verifier, layout.projectDirectory.file("../../scripts/platform_xml.py"), legacyPom, corePom)
 	commandLine("python3", verifier.asFile, legacyPom.get().asFile, corePom.get().asFile)
 }
 
