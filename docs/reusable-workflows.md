@@ -546,7 +546,10 @@ with read-only package access, which the signing does not wait for.
   fixable findings only, exactly like the backend, and signed by the `sign` job with the same certificate
   identity; Snyk scans it as advice. The `image-tag` output carries the tag, while `backend-tag` and
   `frontend-tag` are empty. A large image, for example one with PyTorch, needs a longer
-  `build-timeout-minutes`, which limits the `build-push` job that builds and scans it.
+  `build-timeout-minutes`, which limits the `build-push` job that builds and scans it, and room on the runner's
+  disk: since 2.6.2 the first step of `build-push` removes the toolchains of a GitHub-hosted runner that the job
+  does not use, and a `Dockerfile` that copies a large directory from one stage into another stores it once more,
+  in the builder and in the layer cache.
   [`promote.yml`](#promoteyml) passes it on from its own `image-only` and `image-directory` inputs since 2.6.1.
 - No SSH deploy: since 1.13.0 there is no `deploy` job, `production` environment, SSH secret, compose input or
   rollback dispatch, because no consumer deployed over SSH. Roll back a promotion by reverting its commit in the
