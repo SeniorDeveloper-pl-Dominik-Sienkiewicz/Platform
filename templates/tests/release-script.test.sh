@@ -567,6 +567,24 @@ notes=$(git -C "$work" tag -l --format='%(contents)' v1.2.4)
 grep -qx -- '- Something.' <<<"$notes" || fail 'the tag must carry the hand-written section'
 if grep -q 'keep the lockfile' <<<"$notes"; then fail 'a hand-written section must not be composed from the commits'; fi
 
+# Ręcznie napisana sekcja następnego MINOR pod pustym [Unreleased] to sposób wydania 2.7.0: bez argumentów release.sh
+# proponuje 1.3.0 z tej sekcji, a sekcja z "None." mimo akcji konsumenta w historii jest odrzucana.
+work=$(seed fold-accepted yes "$trailer" "$unreleased"$'\n'"$(section 1.3.0 '- Rename platform.x to platform.y.')")
+git -C "$work" push -q origin v1.2.3
+release "$work"
+[[ $rc -eq 0 ]] || { cat "$work.log"; fail 'a hand-written next-MINOR section must release without arguments'; }
+grep -qF 'Plan: 1.2.3 -> 1.3.0' "$work.log" || { cat "$work.log"; fail 'the plan must propose the MINOR named by the hand-written section'; }
+git -C "$work" rev-parse -q --verify refs/tags/v1.3.0 >/dev/null || fail 'the release must tag v1.3.0 locally'
+git -C "$work" ls-remote --exit-code --tags origin v1.3.0 >/dev/null || fail 'the release must push v1.3.0 to origin'
+[[ "$(git -C "$work" diff --name-only HEAD~1 HEAD)" != *CHANGELOG.md* ]] || fail 'a folded release commits only the version files'
+notes=$(git -C "$work" tag -l --format='%(contents)' v1.3.0)
+grep -qx -- '- Rename platform.x to platform.y.' <<<"$notes" || fail 'the tag must carry the consumer action of the hand-written section'
+
+work=$(seed fold-refused yes "$trailer" "$unreleased"$'\n'"$(section 1.3.0 'None.')")
+git -C "$work" push -q origin v1.2.3
+release "$work"
+refused "$work" 'but the 1.3.0 section of CHANGELOG.md says None.'
+
 # Bez taga poprzedniego wydania release.sh składa sekcję z całej historii, a PATCH z akcją konsumenta odsyła wprost
 # do komendy MINOR (nie ma sekcji do przemianowania).
 work=$(seed composed-untagged-patch no "$trailer" "$unreleased")
