@@ -2,8 +2,10 @@
 """Summarize class durations from the Gradle JUnit XML reports."""
 
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
+
+from platform_xml import read_xml_document
 
 
 def main() -> None:
@@ -16,14 +18,14 @@ def main() -> None:
     suites: list[tuple[float, str, int, int]] = []
     for path in reports:
         try:
-            attributes = ET.parse(path).getroot().attrib
+            attributes = read_xml_document(path).attrib
             suites.append((
                 float(attributes["time"]),
                 attributes["name"],
                 int(attributes["tests"]),
                 int(attributes["failures"]) + int(attributes.get("errors", "0")),
             ))
-        except (ET.ParseError, KeyError, ValueError):
+        except (ParseError, KeyError, ValueError):
             print(f"Could not read the Gradle report `{path.name}`.")
 
     print()

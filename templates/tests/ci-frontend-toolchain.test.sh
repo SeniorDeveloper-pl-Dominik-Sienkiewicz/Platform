@@ -10,7 +10,9 @@ frontend=$(job frontend)
 grep -Fxq "        node: [\"22.13.0\", \"$node_major\"]" <<< "$frontend" \
   || fail "frontend CI must test Node $node_major and the declared Node 22.13.0 minimum"
 
-for workflow_file in ci release daily-dependencies; do
+# Renovate wybiera pnpm osobno dla aktualizowanej gałęzi.
+# Ten kontrakt sprawdza renovate-frontend-preparation.test.sh.
+for workflow_file in ci release; do
   awk '
     /^      - / { setup = /uses: pnpm\/action-setup@/; setups += setup }
     setup && /^          package_json_file: frontend\/package\.json$/ { configured++ }
