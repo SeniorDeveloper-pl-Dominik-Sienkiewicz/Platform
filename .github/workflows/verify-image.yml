@@ -15,6 +15,22 @@ on:
         description: "Minutes before the scan job is cancelled."
         type: number
         default: 30
+      gitops-repository:
+        description: "Optional owner/name of the GitOps repository to update after signing."
+        type: string
+        default: ""
+      gitops-values-file:
+        description: "Path to a values file in gitops-repository that already uses image.digest."
+        type: string
+        default: ""
+      gitops-app-id:
+        description: "Client ID or App ID of the GitHub App allowed to update gitops-repository."
+        type: string
+        default: ""
+    secrets:
+      GITOPS_APP_KEY:
+        description: "Private key of the GitHub App named by gitops-app-id. Required for promotion."
+        required: false
     outputs:
       signed-image:
         description: "The exact verified image reference, emitted after signing succeeds."
@@ -32,6 +48,22 @@ jobs:
     outputs:
       image: ${{ steps.reference.outputs.image }}
     steps:
+      - name: Check GitOps settings
+        env:
+          GITOPS_REPOSITORY: ${{ inputs.gitops-repository }}
+          GITOPS_VALUES_FILE: ${{ inputs.gitops-values-file }}
+          GITOPS_APP_ID: ${{ inputs.gitops-app-id }}
+          HAS_APP_KEY: ${{ secrets.GITOPS_APP_KEY != '' }}
+        run: |
+          if [[ -z "$GITOPS_REPOSITORY$GITOPS_VALUES_FILE$GITOPS_APP_ID" && "$HAS_APP_KEY" == false ]]; then
+            exit 0
+          fi
+          if [[ ! "$GITOPS_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
+                ! "$GITOPS_VALUES_FILE" =~ ^([A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.ya?ml$ ||
+                "$GITOPS_VALUES_FILE" == *..* || -z "$GITOPS_APP_ID" || "$HAS_APP_KEY" != true ]]; then
+            echo "::error::Provide gitops-repository, a relative YAML file, gitops-app-id and GITOPS_APP_KEY together."
+            exit 1
+          fi
       - name: Validate image reference
         id: reference
         env:
@@ -105,7 +137,29 @@ jobs:
       packages: write
     outputs:
       image: ${{ steps.signature.outputs.image }}
+      workflow-sha: ${{ steps.workflow.outputs.sha }}
     steps:
+      - name: Resolve the pinned deployment workflow SHA
+        if: inputs.gitops-repository != ''
+        id: workflow
+        run: |
+          # job_workflow_sha wskazuje checkout wywołanego workflow, a GITHUB_SHA należy do callera.
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const request = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          request.searchParams.set('audience', 'platform-gitops-checkout');
+          const response = await fetch(request, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+          });
+          if (!response.ok) throw new Error('GitHub did not issue the workflow identity token');
+          const { value } = await response.json();
+          const claims = JSON.parse(Buffer.from(value.split('.')[1], 'base64url'));
+          const deploymentRef = /^SeniorDeveloper-pl-Dominik-Sienkiewicz\/Platform\/\.github\/workflows\/verify-image\.yml@refs\/tags\/deploy-v\d+\.\d+\.\d+$/;
+          if (!deploymentRef.test(claims.job_workflow_ref) || !/^[0-9a-f]{40}$/.test(claims.job_workflow_sha)) {
+            throw new Error('GitOps promotion requires verify-image.yml pinned to deploy-vX.Y.Z');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, `sha=${claims.job_workflow_sha}\n`);
+          JS
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -120,3 +174,45 @@ jobs:
           : "${IMAGE:?The scan job did not return an image digest.}"
           cosign sign --yes "$IMAGE"
           printf 'image=%s\n' "$IMAGE" >> "$GITHUB_OUTPUT"
+
+  promote:
+    needs: sign
+    if: inputs.gitops-repository != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      IMAGE: ${{ needs.sign.outputs.image }}
+      GITOPS_REPOSITORY: ${{ inputs.gitops-repository }}
+      GITOPS_VALUES_FILE: ${{ inputs.gitops-values-file }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform
+          ref: ${{ needs.sign.outputs.workflow-sha }}
+          path: platform
+          persist-credentials: false
+      - name: Split the GitOps repository
+        id: repo
+        run: |
+          printf 'owner=%s\nname=%s\n' "${GITOPS_REPOSITORY%%/*}" "${GITOPS_REPOSITORY#*/}" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ inputs.gitops-app-id }}
+          private-key: ${{ secrets.GITOPS_APP_KEY }}
+          owner: ${{ steps.repo.outputs.owner }}
+          repositories: ${{ steps.repo.outputs.name }}
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.gitops-repository }}
+          token: ${{ steps.app-token.outputs.token }}
+          path: gitops
+      - name: Commit the signed image digest
+        working-directory: gitops
+        run: |
+          : "${IMAGE:?Signing did not return an image digest.}"
+          bash ../platform/scripts/promote-image.sh --require-digest \
+            "chore: promote ${IMAGE%%@*} to ${IMAGE##*@}" "$GITOPS_VALUES_FILE=$IMAGE"

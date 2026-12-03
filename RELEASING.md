@@ -281,6 +281,35 @@ To publish an existing tag again, run **Actions → Release (version tag) → Ru
 tag. A dispatch from a branch fails, because a release runs only from the tag that equals
 `platformVersion`. Read the idempotency rules below first.
 
+## Independent deployment tags
+
+The `deploy-vX.Y.Z` channel versions [image verification and promotion](docs/reusable-workflows.md#verify-imageyml).
+It takes a commit from `main` to an exact Git tag without publishing Maven or npm artifacts. Apply
+the updated `release-tags` ruleset through the [repository-settings procedure](#repository-settings)
+before creating the first tag. The script checks that the rule prevents moves and deletion.
+
+On a clean checkout of the current GitHub `main`, wait for the **Deployment checks** workflow on
+that commit, then check the candidate and publish when ready:
+
+```bash
+./scripts/release-deployment.sh 1.0.0
+./scripts/release-deployment.sh 1.0.0 --push
+```
+
+In the consumer, select the exact deployment tag and review the new signer identity before promotion.
+`platform-bump` keeps the deployment pin. To check a consumer against the contract at that tag, run
+from the consumer checkout with the current `platform-workflows-check` installed:
+
+```bash
+deploy_tag=deploy-v1.0.0
+deployment_contract=$(mktemp)
+gh api -H 'Accept: application/vnd.github.raw+json' \
+  "repos/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/contents/templates/tests/fixtures/workflow-contract.txt?ref=$deploy_tag" \
+  > "$deployment_contract" &&
+  platform-workflows-check --ref "$deploy_tag" --contract "$deployment_contract"
+rm -f "$deployment_contract"
+```
+
 ## What `release.yml` does
 
 1. **`version`** reads `platformVersion` from `gradle/build-logic/gradle.properties` and fails

@@ -140,8 +140,13 @@ semgrep.yml permissions contents: read
 verify-image.yml input image type=string required=true
 verify-image.yml input scan-severity type=string default=high
 verify-image.yml input timeout-minutes type=number default=30
+verify-image.yml input gitops-repository type=string default=""
+verify-image.yml input gitops-values-file type=string default=""
+verify-image.yml input gitops-app-id type=string default=""
+verify-image.yml secret GITOPS_APP_KEY required=false
 verify-image.yml permissions {}
 verify-image.yml job scan permissions contents: read
 verify-image.yml job scan permissions packages: read
 verify-image.yml job sign permissions id-token: write
 verify-image.yml job sign permissions packages: write
+verify-image.yml job promote permissions contents: read
