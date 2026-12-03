@@ -2,10 +2,11 @@
 
 Kontekst dla agentów AI (narzędziowo-neutralny odpowiednik po angielsku: `AGENTS.md`; jego blok `platform-agents`
 = kanon `templates/agents/platform-block.md`, który `platform-bump` wpisuje do głównego AGENTS.md konsumenta). To repo to **współdzielona platforma** (build/jakość/wersje/frontend)
-konsumowana przez osobne repo produktowe: Azimuth, SkillSprintPlus, Touchstone i Training (wszystkie konsumują convention
-pluginy + katalog; Azimuth, SkillSprintPlus i Training z frontendem także kanon frontendu). Attestate_io i BookOfStyling
-zostały usunięte (2026-10-20) i nie są już konsumentami; SkillSprintPlus, usunięte tego samego dnia, wróciło 2026-12-02. Lista = `scripts/consumers.txt`
-(ta sama co sekcja Consumers w README); adopcję i piny pokazuje lokalny `scripts/consumer-audit.sh` (tylko GET).
+konsumowana przez osobne repo produktowe: Azimuth, SkillSprintPlus i Training (wszystkie konsumują convention
+pluginy, katalog i kanon frontendu). Attestate_io i BookOfStyling zostały usunięte (2026-10-20) i nie są już
+konsumentami; SkillSprintPlus, usunięte tego samego dnia, wróciło 2026-12-02; Touchstone już nie istnieje (usunięty
+z listy 2026-12-03). Lista = `scripts/consumers.txt` (ta sama co sekcja Consumers w README); adopcję i piny
+pokazuje lokalny `scripts/consumer-audit.sh` (tylko GET).
 
 ## Czym to jest
 
