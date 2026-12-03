@@ -10,7 +10,7 @@ checks from the same Git tag.
 ![Gradle 9](https://img.shields.io/badge/Gradle-9-02303A?style=for-the-badge&logo=gradle&logoColor=white)
 ![Kotlin DSL](https://img.shields.io/badge/Kotlin-DSL-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![pnpm 11](https://img.shields.io/badge/pnpm-11-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
+![pnpm 12](https://img.shields.io/badge/pnpm-12-F69220?style=for-the-badge&logo=pnpm&logoColor=white)
 
 [![CI](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/actions/workflows/ci.yml)
 [![Latest version](https://img.shields.io/github/v/tag/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform?filter=v*.*.*&sort=semver&label=version)](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tags)
@@ -445,7 +445,7 @@ reusable CI workflows install it with `setup-java` instead ([`docs/versions.md`]
 runtime image is `sapmachine:27-jre`.
 Platform supports consumers on Gradle 9.8.1 or newer. TestKit builds a consumer on that minimum with JDK 27. Platform's own wrappers run
 the catalog's version, 9.9.3, and `platform-bump` moves an older consumer wrapper up to it, never a newer one down.
-Node.js ≥ 22.13 (built with Node 26) and pnpm 11.29.0 for the frontend packages, which declare the
+Node.js ≥ 22.13 (built with Node 26) and pnpm 12.25.1 for the frontend packages, which declare the
 Node range in `engines`. CI runs the frontend workspace on Node 22.13.0 and 26. Earlier releases
 are in the [compatibility matrix](docs/compatibility.md). Every Monday `upstream-canary.yml` builds a
 starter on the current Gradle release candidate and watches for an `eclipse-temurin` image of the
