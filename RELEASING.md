@@ -138,8 +138,10 @@ also covers transitive dependencies. A fix that requires a new BOM override foll
 ### One-time GitHub setup
 
 Install a dedicated GitHub App on this repository. Give it read access to repository administration,
-metadata and Dependabot alerts, and read/write access to contents, issues, pull requests, workflows,
-checks and commit statuses. Enable the dependency graph and Dependabot alerts for advisory-driven
+metadata, Dependabot alerts and organization members, and read/write access to contents, issues, pull
+requests, workflows, checks and commit statuses. `.github/workflows/daily-dependencies.yml` lists these
+permissions explicitly when it mints Renovate's token, so a change to the App's permissions changes that
+list in the same pull request. Enable the dependency graph and Dependabot alerts for advisory-driven
 pull requests. Use the scheduled runner as the sole Renovate installation managing Platform's
 `renovate/` branches. [Renovate's GitHub App setup](https://docs.renovatebot.com/modules/platform/github/#running-as-a-github-app).
 

@@ -24,6 +24,30 @@ if grep -q 'Check the proposed dependency release' "$root/.github/workflows/ci.y
   fail 'ordinary PR CI must accept an unchanged Platform version'
 fi
 
+# Token Renovate wymienia uprawnienia instalacji App jawnie: uprawnienie dodane później do App nie trafia do niego samo.
+propose_token=$(awk '
+  /^  propose:[[:space:]]*$/ { in_job = 1; next }
+  in_job && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit }
+  in_job && /uses: actions\/create-github-app-token@/ { in_step = 1; next }
+  in_step && /^      - / { exit }
+  in_step && /^          permission-/ { sub(/^          /, ""); print }
+' "$workflow" | sort)
+expected_token=$(sort <<'PERMISSIONS'
+permission-administration: read
+permission-checks: write
+permission-contents: write
+permission-issues: write
+permission-members: read
+permission-metadata: read
+permission-pull-requests: write
+permission-statuses: write
+permission-vulnerability-alerts: read
+permission-workflows: write
+PERMISSIONS
+)
+[[ "$propose_token" == "$expected_token" ]] \
+  || fail "the propose job's App token must list the installation permissions explicitly; it lists: ${propose_token:-none}"
+
 # Pusta lista, kilka stron PR-ów, fork, obca gałąź oraz gałąź już przygotowana lub edytowana przez właściciela.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
