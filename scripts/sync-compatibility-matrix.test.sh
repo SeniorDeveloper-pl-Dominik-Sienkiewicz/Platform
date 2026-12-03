@@ -6,7 +6,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 workflow=.github/workflows/daily-dependencies.yml
 grep -Fq 'run: python3 -I scripts/sync-compatibility-matrix.py' "$workflow" ||
   fail 'dependency preparation must synchronize the compatibility matrix'
-grep -Fq 'frontend/pnpm-lock.yaml docs/compatibility.md > "$RUNNER_TEMP/generated.patch"' "$workflow" ||
+grep -Fq 'docs/compatibility.md > "$RUNNER_TEMP/generated.patch"' "$workflow" ||
   fail 'the generated patch must include the compatibility matrix'
 grep -Fq -- "--include='docs/compatibility.md'" "$workflow" ||
   fail 'the attachment must accept changes to the compatibility matrix'

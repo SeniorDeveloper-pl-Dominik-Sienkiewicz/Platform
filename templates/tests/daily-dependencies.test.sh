@@ -9,7 +9,6 @@ jq -e '.draftPR == false' "$root/renovate.json" >/dev/null || fail 'Renovate mus
 [[ ! -e "$root/.github/workflows/dependency-pr-readiness.yml" ]] || fail 'ordinary PR CI is the review signal'
 grep -Eq 'cron: "[0-9]+ [0-9]+ \* \* \*"' "$workflow"
 grep -q 'bash scripts/refresh-catalog-update.sh' "$workflow"
-grep -q 'pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts' "$workflow"
 grep -q '\.advisories' "$workflow"
 grep -q 'expectedHeadOid' "$workflow"
 [[ -f "$root/.github/renovate-version" ]] || { echo 'FAIL: use one Renovate version for discovery and validation' >&2; exit 1; }
@@ -35,10 +34,11 @@ set -eu
 endpoint="${!#}"
 case "$endpoint" in
   */pulls\?*) cat "$FIXTURE/pulls";;
-  */commits/aa*) echo '{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Tomcat"}}';;
-  */commits/bb*) echo '{"author":{"login":"bot[bot]"},"commit":{"message":"chore(deps): refresh generated dependency files"}}';;
-  */commits/cc*) echo '{"author":{"login":"maintainer"},"commit":{"message":"docs: refine the release notes"}}';;
-  */commits/ee*) echo '{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Tomcat"}}';;
+  */commits/aa*) echo '[{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Tomcat"},"files":[{"filename":"gradle/catalog/libs.versions.toml"}]}]';;
+  */commits/bb*) echo '[{"author":{"login":"bot[bot]"},"commit":{"message":"chore(deps): refresh generated dependency files"}}]';;
+  */commits/cc*) echo '[{"author":{"login":"maintainer"},"commit":{"message":"docs: refine the release notes"}}]';;
+  */commits/dd*) echo '[{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Next.js"},"files":[{"filename":"docs/compatibility.md"},{"filename":"frontend/packages/versions/versions.json"}]}]';;
+  */commits/ee*) echo '[{"author":{"login":"bot[bot]"},"commit":{"message":"fix(deps): update Tomcat"},"files":[{"filename":"README.md"}]},{"files":[{"filename":"gradle/catalog/libs.versions.toml"}]}]';;
   *) exit 88;;
 esac
 GH
@@ -54,14 +54,18 @@ jq -n 'def pr($branch; $who; $repo; $sha):
   {number:1,user:{login:$who},base:{ref:"main",sha:("d"*40)},head:{ref:$branch,sha:($sha*40),repo:{full_name:$repo}}};
   [[(pr("renovate/catalog";"bot[bot]";"org/platform";"a") + {labels:[{name:"security"}],body:"Fixed in CVE-2026-12345 (GHSA-2345-cfgh-jmpq)."}),pr("renovate/fork";"bot[bot]";"other/platform";"x")],
    [pr("renovate/ready";"bot[bot]";"org/platform";"b"),pr("renovate/edited";"bot[bot]";"org/platform";"c"),
-    pr("renovate/spoof";"human";"org/platform";"x"),pr("main";"bot[bot]";"org/platform";"x")]]' > "$tmp/pulls"
-select_pending | jq -e 'length == 1 and .[0].branch == "renovate/catalog" and .[0].head == ("a"*40) and .[0].advisories == "CVE-2026-12345 GHSA-2345-cfgh-jmpq"' >/dev/null
-echo 'OK: only pending same-repository update branches need generated files'
+    pr("renovate/spoof";"human";"org/platform";"x"),pr("main";"bot[bot]";"org/platform";"x"),
+    (pr("renovate/frontend";"bot[bot]";"org/platform";"d") + {labels:[{name:"security"}],body:"Fixed in CVE-2026-67890."})]]' > "$tmp/pulls"
+select_pending | jq -e 'length == 2 and
+  .[0].branch == "renovate/catalog" and .[0].head == ("a"*40) and .[0].catalog and .[0].advisories == "CVE-2026-12345 GHSA-2345-cfgh-jmpq" and
+  .[1].branch == "renovate/frontend" and .[1].catalog == false and .[1].advisories == "CVE-2026-67890"' >/dev/null ||
+  fail 'only catalog proposals need Gradle preparation, and frontend advisories must still be reported'
+echo 'OK: pending update branches distinguish Gradle preparation from frontend advisory reporting'
 
 # Po rebase Renovate ten sam PR znów ma surowy commit bota i nową bazę.
 jq '.[0][0].head.sha = ("e"*40) | .[0][0].base.sha = ("f"*40)' "$tmp/pulls" > "$tmp/rebased"
 mv "$tmp/rebased" "$tmp/pulls"
-select_pending | jq -e 'length == 1 and .[0].branch == "renovate/catalog" and .[0].head == ("e"*40) and .[0].base == ("f"*40)' >/dev/null
+select_pending | jq -e 'length == 2 and .[0].branch == "renovate/catalog" and .[0].head == ("e"*40) and .[0].base == ("f"*40) and .[0].catalog' >/dev/null
 echo 'OK: a rebased update is prepared against its new base and head'
 
 # Writer publikuje tylko bajty wygenerowanych plików, na sprawdzonej wersji gałęzi.
@@ -75,41 +79,42 @@ git config user.name fixture
 git config commit.gpgsign false
 git config core.hooksPath /dev/null
 echo '# Changelog' > CHANGELOG.md
-mkdir -p gradle/build-logic frontend/packages/versions
+mkdir -p docs gradle/build-logic frontend/packages/versions
+echo 'released row' > docs/compatibility.md
 echo 'old' > gradle/build-logic/settings-gradle.lockfile
 echo 'platformVersion=2.3.3' > gradle/build-logic/gradle.properties
 echo 'old' > frontend/pnpm-lock.yaml
 echo '{"version":"2.3.3"}' > frontend/packages/versions/package.json
 echo 'original' > unrelated
-git add CHANGELOG.md gradle frontend unrelated
+git add CHANGELOG.md docs gradle frontend unrelated
 git commit -qm 'chore: base'
 export EXPECTED_HEAD REMOTE_HEAD BRANCH=renovate/catalog RUNNER_TEMP="$tmp"
 EXPECTED_HEAD=$(git rev-parse HEAD)
 REMOTE_HEAD=$EXPECTED_HEAD
 printf '# Changelog\n\nDependency release\n' > CHANGELOG.md
+echo 'pending row' > docs/compatibility.md
 echo 'new' > gradle/build-logic/settings-gradle.lockfile
 echo 'platformVersion=2.3.4' > gradle/build-logic/gradle.properties
 echo 'updated' > frontend/pnpm-lock.yaml
 echo '{"version":"2.3.4"}' > frontend/packages/versions/package.json
 echo 'unexpected' > unrelated
 git diff > "$tmp/result/generated.patch"
-git restore -- CHANGELOG.md gradle frontend unrelated
+git restore -- CHANGELOG.md docs gradle frontend unrelated
 cat > "$tmp/gh" <<'GH'
 #!/usr/bin/env bash
 set -eu
 [[ "$*" == 'api graphql --input - --jq .data.createCommitOnBranch.commit.oid' ]]
 jq -e --arg head "$REMOTE_HEAD" '.variables.input | .expectedHeadOid == $head and
   .branch == {repositoryNameWithOwner:"org/platform",branchName:"renovate/catalog"} and
-  (.fileChanges.additions | length == 2 and .[1].path == "gradle/build-logic/settings-gradle.lockfile" and
-  (.[1].contents | @base64d) == "new\n" and .[0].path == "frontend/pnpm-lock.yaml" and
-  (.[0].contents | @base64d) == "updated\n")' > /dev/null
+  (.fileChanges.additions | map({key:.path, value:(.contents | @base64d)}) | from_entries ==
+  {"docs/compatibility.md":"pending row\n","gradle/build-logic/settings-gradle.lockfile":"new\n"})' > /dev/null
 touch "$FIXTURE/accepted"
 GH
 bash -euo pipefail -c "$writer"
 [[ -f "$tmp/accepted" ]]
 echo 'OK: GitHub receives only the generated dependency files for its expected head'
 
-git restore --source=HEAD --staged --worktree -- gradle frontend
+git restore --source=HEAD --staged --worktree -- docs gradle frontend
 rm "$tmp/accepted"
 REMOTE_HEAD=ffffffffffffffffffffffffffffffffffffffff
 if bash -euo pipefail -c "$writer"; then

@@ -150,13 +150,14 @@ automatically. [GitHub workflow triggers](https://docs.github.com/en/actions/how
 
 ### Reviewing and publishing updates
 
-1. Renovate opens dependency PRs. The daily workflow refreshes affected Gradle locks and checksums,
-   the backend stack snapshot, the pnpm lockfile and the pending compatibility row. It attaches the
-   resulting files to the PR only if the head still matches the revision it prepared. The workflow
-   summary lists advisory IDs for security PRs.
-2. Review the generated files and CI on the latest PR head before merging. After a successful
-   rebase, review the regenerated files and the new CI run. If a branch moves while the workflow
-   prepares it, use the next scheduled run or dispatch the daily workflow again. If a maintainer
+1. Renovate prepares frontend updates before committing them. Its allowlisted task uses the updated
+   workspace's pinned pnpm to refresh the lockfile and synchronizes the compatibility matrix. For
+   catalog PRs, the daily workflow generates Gradle locks, verification metadata and the compatibility
+   row in a read-only job, then attaches the files only if the PR head still matches the prepared
+   revision. The workflow summary lists advisory IDs for security PRs.
+2. Review the generated files, Renovate's artifact status if reported, and CI on the latest PR head
+   before merging. After a successful rebase, review the regenerated files and the new CI run. If a
+   branch moves during preparation, wait for the next run or dispatch the workflow again. If a maintainer
    has edited the branch, regenerate and review the affected files there before merging.
    Review migration impact on upstream major updates and put any required consumer action in a
    `Consumer-Action:` trailer on the merge commit.
