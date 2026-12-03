@@ -203,8 +203,7 @@ template is image-neutral.
 `frontend/.nvmrc`. Slim (Debian, glibc) rather than alpine (musl): `npm ci --ignore-scripts` installs
 the prebuilt glibc binaries of `sharp` and other native packages as optionalDependencies, exactly as on
 the Ubuntu CI runners, so the image runs the dependency tree CI tested. The token reaches only the
-`npm ci` step, as the BuildKit secret `github_token`; `templates/tests/dockerfile-frontend.test.sh`
-pins all of it.
+`npm ci` step, as the BuildKit secret `github_token`.
 
 ## JDK 27 toolchain on CI
 
@@ -214,9 +213,7 @@ The reusable `backend-ci.yml` and `deploy.yml` install the toolchain JDK with
 `java-version` JDK, which is the same Java 27 since 1.8.0: Platform builds and tests `build-logic` with Gradle on
 JDK 27 and supports no other JDK for Gradle ([ADR-0034](adr/0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)).
 Gradle 9.9.3 embeds Kotlin 2.4.21. Platform targets JVM 26 bytecode for its Kotlin and Java build logic
-to preserve compatibility with the minimum consumer Gradle. `templates/tests/jdk-everywhere.test.sh` fails
-when any JDK of the workflows, SDKMAN or the starters' daemon criteria leaves the
-catalog's `java`.
+to preserve compatibility with the minimum consumer Gradle.
 
 Foojay is bypassed on CI on purpose. On 2026-09-25 it indexed Temurin 27 for Linux only as the
 Alpine (musl) build; the resolver prefers Temurin, picked that archive on the glibc runner and

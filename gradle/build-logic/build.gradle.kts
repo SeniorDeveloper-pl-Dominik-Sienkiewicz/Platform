@@ -12,7 +12,7 @@ plugins {
 group = "pl.seniordeveloper.gradle"
 version = providers.gradleProperty("platformVersion").get()
 
-// Toolchain 27 = jeden JDK wszędzie (ADR-0034); literał zamiast katalogu pilnuje templates/tests/jdk-everywhere.test.sh.
+// Toolchain 27 = jeden JDK wszędzie (ADR-0034); literał zamiast katalogu.
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(27)

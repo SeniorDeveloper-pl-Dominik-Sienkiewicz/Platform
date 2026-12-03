@@ -31,15 +31,8 @@ DEPLOYMENT_WORKFLOWS = {
 DEPLOYMENT_INPUTS = {
     "scripts/check-promotion-values.rb",
     "scripts/promote-image.sh",
-    "scripts/promote-image.test.sh",
     "scripts/release-deployment.sh",
     "scripts/smoke-deployment-image.sh",
-    "scripts/smoke-deployment-image.test.sh",
-    "templates/tests/container-scan-skip.test.sh",
-    "templates/tests/deploy-workflow.test.sh",
-    "templates/tests/deployment-channel.test.sh",
-    "templates/tests/promote-workflow.test.sh",
-    "templates/tests/verify-image.test.sh",
 }
 
 FRONTEND_IMAGE_INPUTS = {

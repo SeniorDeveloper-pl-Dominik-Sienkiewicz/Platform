@@ -67,7 +67,7 @@ fi
 PROP="gradle/build-logic/gradle.properties"
 [[ -f "$PROP" ]] || { echo "$PROP not found: run release.sh from the root of the Platform repository."; exit 1; }
 # Każdy plik niosący platformVersion: moduły Gradle, startery JVM i paczki npm (jedna wersja w całym
-# drzewie — pilnuje templates/tests/platform-version-sync.test.sh). Globy, nie lista: nowy moduł
+# drzewie). Globy, nie lista: nowy moduł
 # albo paczka wchodzą do wydania same.
 shopt -s nullglob
 PROPERTY_FILES=(gradle/*/gradle.properties templates/jvm/*/gradle.properties)

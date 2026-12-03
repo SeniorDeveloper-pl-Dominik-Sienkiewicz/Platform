@@ -3,8 +3,7 @@
 Every Platform gate names its failure with a stable code, and the message links the anchor below in the
 docs of the release that produced it (`/blob/v<version>/docs/gates.md#<code>`), so an agent or a reviewer
 reads the rules that release enforces, not those of `main`. A code keeps its meaning forever; a retired code
-is never reused. `templates/tests/gate-codes.test.sh` fails when a code in the sources has no section here,
-or a section names a code nothing emits.
+is never reused.
 
 To escalate any of them, open an issue in SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform with the code, the full message and
 the Platform version from the link.

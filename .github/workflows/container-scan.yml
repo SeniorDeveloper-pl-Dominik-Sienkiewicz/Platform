@@ -77,8 +77,7 @@ jobs:
       # nie istnieje w GHCR i cotygodniowy monitoring nie ma czego skanować — traktujemy to jako czysty
       # SKIP, nie failure. Ale TYLKO realny brak manifestu; auth/rate-limit/inne błędy nadal failują,
       # żeby nie zamaskować zepsutego deployu (obraz miał być, a go nie ma). Idiom `docker manifest
-      # inspect` jak w deploy.yml (chk()); sentinele wyznaczają blok testowany hermetycznie
-      # (templates/tests/container-scan-skip.test.sh) — trzymaj je zsynchronizowane.
+      # inspect` jak w deploy.yml (chk()).
       - name: Check image is published
         id: published
         env:

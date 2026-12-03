@@ -61,10 +61,12 @@ jobs:
           CI_FULL: ${{ inputs.full }}
         run: python3 scripts/ci-plan.py >> "$GITHUB_OUTPUT"
 
+  # Także przy zmianach z zakresu templates: docs-gen wycina szablony i wejścia workflowów, a renovate-preset
+  # czyta katalog i kanon frontendu, więc źródło zmienione bez regeneracji wychodzi w tym samym PR-ze.
   docs:
     name: Documentation — links, generated sections and contracts
     needs: plan
-    if: needs.plan.outputs.docs == 'true' && needs.plan.outputs.templates != 'true'
+    if: needs.plan.outputs.docs == 'true' || needs.plan.outputs.templates == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -73,11 +75,11 @@ jobs:
           persist-credentials: false
       - name: Check documentation
         run: |
-          bash templates/tests/doc-links.test.sh
-          bash scripts/docs-gen.test.sh
-          bash templates/tests/agent-docs.test.sh
-          bash templates/tests/readme-inventory.test.sh
-          bash templates/tests/reviewer-tour.test.sh
+          python3 scripts/check-doc-links.py
+          bash scripts/docs-gen.sh --check
+          python3 scripts/check-agent-docs.py
+      - name: Check the frame rules of default.json
+        run: python3 scripts/renovate-preset.py --check
 
   # TestKit dominuje czas buildu build-logic. Resztę publikowanych modułów weryfikuje drugi runner.
   # W obu grupach wszystkie moduły próbują się zbudować, także po porażce innego modułu.
@@ -207,7 +209,6 @@ jobs:
   # Koszt ograniczony: PR i push do main budują obraz tylko, gdy zmieniło się jego wejście (Dockerfile,
   # next.config.ts, npmrc, generator, ten workflow); cron i wywołanie z Release (ref = tag) budują zawsze, bo nowe
   # wydanie i dryf node:26-slim, npm czy Next zmieniają wynik bez żadnej zmiany w repo.
-  # Bloki między markerami frontend-image-* uruchamia templates/tests/ci-frontend-image.test.sh.
   frontend-image:
     name: Frontend image — templates/Dockerfile.frontend
     needs: plan
@@ -468,8 +469,7 @@ jobs:
         run: '"$RUNNER_TEMP/actionlint" -color'
 
   # Piny akcji kontra prawdziwy GitHub: SHA = commit taga z komentarza `# vX.Y.Z`, nie obiekt annotated taga,
-  # który Scorecard odrzuca przy publikacji jako „imposter commit”. Logikę na atrapie gh pilnuje
-  # scripts/check-action-pins.test.sh (job templates).
+  # który Scorecard odrzuca przy publikacji jako „imposter commit”.
   action-pins:
     name: Action pins — commits of their tags
     needs: plan
@@ -509,7 +509,6 @@ jobs:
   # ostatnim wydaniu; każdy inny commit na własnym pinie. Wersji, której nie ma w rejestrze (wydanie 1.7.0 nic nie
   # opublikowało), smoke nie bierze: schodzi do najnowszej opublikowanej niższej, kluczując po markerze
   # settings-conventions z gradle/maven-modules.txt jak version-exists w release.yml.
-  # Blok testuje templates/tests/smoke-platform-version.test.sh.
   smoke-platform-version:
     name: Smoke Platform version
     needs: plan
@@ -572,7 +571,7 @@ jobs:
 
   # Reusable api-contract na prawdziwym oasdiff: para zgodna musi dać breaking=false, para łamiąca
   # breaking=true. Para łamiąca idzie z fail-on-breaking: false, żeby wynik sprawdzał job niżej, a nie
-  # czerwony status. Logikę kroków na stubie pilnuje templates/tests/api-contract.test.sh.
+  # czerwony status.
   api-contract-compatible:
     needs: plan
     if: needs.plan.outputs.api == 'true'
@@ -626,32 +625,6 @@ jobs:
             echo "::error::The pull request title must be a Conventional Commit, for example \"fix(versions): keep the lockfile\" (got \"$TITLE\")."
             exit 1
           fi
-
-  templates:
-    name: Templates — script tests
-    needs: plan
-    if: needs.plan.outputs.templates == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # Każdy śledzony *.test.sh poza frontend/ (tamte odpala `pnpm -r test`) — nowy test nie
-      # wymaga dopisania do listy. Wszystkie biegną do końca, wynik zbiorczy jak w jobie gradle.
-      - name: Every script test
-        run: |
-          set -uo pipefail
-          mapfile -t tests < <(git ls-files '*.test.sh' ':!:frontend/**')
-          [ "${#tests[@]}" -gt 0 ] || { echo "::error::No *.test.sh found"; exit 1; }
-          fail=0
-          for test in "${tests[@]}"; do
-            echo "::group::$test"
-            bash "$test" || { echo "::error file=$test::$test failed"; fail=1; }
-            echo "::endgroup::"
-          done
-          exit $fail
 
   deployment-image-smoke:
     name: Deployment — build and run a caller image

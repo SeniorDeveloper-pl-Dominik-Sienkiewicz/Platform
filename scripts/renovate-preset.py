@@ -12,7 +12,7 @@ platform-bump moves all of them. The other rules and keys of default.json are ha
 the frame rules take the place of the old ones, or go last when there are none.
 
 Without --check the script rewrites default.json. With --check it writes nothing and exits 1 when default.json
-differs from what it would write. Platform's CI runs the check through templates/tests/renovate.test.sh.
+differs from what it would write. Platform's CI runs the check in the docs job of ci.yml.
 """
 import argparse
 import json

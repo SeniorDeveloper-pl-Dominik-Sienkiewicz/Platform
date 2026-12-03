@@ -91,7 +91,6 @@ jobs:
           cp -R templates/jvm/spring-app "$app"
           cp templates/jvm/java-library/gradlew "$app/gradlew"
           # spring-app ma własne gradle/ (kryteria JVM demona): `cp -R gradle gradle` zagnieździłby wrapper w gradle/gradle.
-          # Kroki do `cd "$app"` testuje templates/tests/release-workflow.test.sh.
           mkdir -p "$app/gradle" && cp -R templates/jvm/java-library/gradle/wrapper "$app/gradle/"
           sed -i "s/^platformVersion=.*/platformVersion=$V/" "$app/gradle.properties"
           cd "$app"
@@ -196,7 +195,6 @@ jobs:
       # komunikaty błędów — registry zwraca różne warianty: "E409", "409 Conflict", "You cannot
       # publish over the previously published versions"), grep szeroki tylko jako fallback.
       # Pakujemy, atestujemy i publikujemy TEN SAM tarball, więc digest w atestacji = digest w registry.
-      # Bloki testuje templates/tests/release-workflow.test.sh.
       - name: Pack the packages to publish
         run: |
           # >>> npm-pack
@@ -243,7 +241,6 @@ jobs:
           # <<< npm-publish
 
   # Registry musi znać każdą paczkę z walidowanego repozytorium Maven i każdą publiczną paczkę npm.
-  # Blok testuje templates/tests/release-workflow.test.sh.
   verify-published:
     needs: [version, gradle, npm, stage-maven]
     runs-on: ubuntu-latest

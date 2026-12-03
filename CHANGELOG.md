@@ -40,6 +40,8 @@ artifact was published. Its tag was removed and releases continued under the per
 - The package release stages and validates Maven artifacts alongside CI, publishes the staged files
   in parallel and reuses the same Maven archive in GitHub Release assets.
 - New Spring starters use the core BOM by default. Application owners can opt in to Spring AI.
+- Platform no longer keeps tests for its shell scripts. CI runs the documentation, generated-region, agent-guidance
+  and Renovate preset checkers directly. Templates, reusable workflows and published packages behave as before.
 
 ## [2.6.2] - 2026-12-03
 

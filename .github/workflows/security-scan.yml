@@ -117,7 +117,7 @@ jobs:
 
       # Wyjątki z .grype.yaml w roocie repo (Grype czyta go z katalogu roboczego akcji, obu skanów):
       # każdy wpis ma komentarz `# expires: YYYY-MM-DD; tracking: <URL>; reason: …` (docs/security-scanning.md).
-      # Przeterminowany = fail, bez daty = ostrzeżenie. Blok testuje templates/tests/grype-exceptions.test.sh.
+      # Przeterminowany = fail, bez daty = ostrzeżenie.
       - name: Check Grype exceptions
         working-directory: .
         run: |

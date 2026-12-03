@@ -10,7 +10,7 @@
 # bezpieczeństwa: wersje przesuwa platform-bump), Private Vulnerability Reporting, wymóg przypinania akcji
 # po SHA i rulesety z .github/rulesets/*.json (main, tagi wydań).
 # Gałęzi nie usuwa nigdy: zdalne gałęzie scalone do domyślnej wypisuje z komendą do ręcznego uruchomienia.
-# Uruchamia je właściciel repo (`gh auth login` z admin), nie CI. Test: scripts/repo-settings.test.sh.
+# Uruchamia je właściciel repo (`gh auth login` z admin), nie CI.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)

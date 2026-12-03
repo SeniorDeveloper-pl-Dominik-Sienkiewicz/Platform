@@ -485,9 +485,6 @@ The template also declares how the container reports health and sizes its heap:
   container's memory limit and ends the process on `OutOfMemoryError`, so the restart policy starts a
   fresh one. A compose `environment:` entry replaces the whole variable, not one flag.
 
-[`templates/tests/dockerfile-backend.test.sh`](../templates/tests/dockerfile-backend.test.sh) runs the
-probe from the Dockerfile against a stub HTTP server for each of these cases.
-
 ## Coverage threshold
 
 `check` runs `jacocoTestCoverageVerification` on the coverage of `test` and `integrationTest`
