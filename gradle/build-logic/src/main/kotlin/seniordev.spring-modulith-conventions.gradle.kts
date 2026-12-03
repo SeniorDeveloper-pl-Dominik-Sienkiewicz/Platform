@@ -6,7 +6,7 @@ import pl.seniordeveloper.gradle.PlatformVersions
  * seniordev.spring-modulith-conventions
  * -------------------------------------
  * Wspólny "kręgosłup" backendu Spring Modulith dla repo konsumentów (scripts/consumers.txt):
- *   - import pl.seniordeveloper:platform-bom (BOM-y Boot / Modulith / Spring AI / JUnit + podłogi CVE) przez dependency-management
+ *   - import BOM-u Platform (Boot / Modulith / JUnit + podłogi CVE, domyślnie też Spring AI) przez dependency-management
  *   - wspólne zależności TESTOWE (modulith-test, Testcontainers, ArchUnit, junit-launcher)
  *   - TAKSONOMIA TESTÓW (z Attestate): szybki `test` ‖ wolny `integrationTest` ‖ świadomy `modelTest` (poza check)
  *
@@ -31,6 +31,8 @@ plugins {
 // z uzasadnieniem. Dawniej stały tu trzy importy i cztery `ext[...]`, osobno od BOM-u, który konsumenci spoza
 // Springa importowali sami. Wersja BOM-u = PlatformVersions.PLATFORM, czyli wydanie tych konwencji.
 val platformVersion = PlatformVersions.PLATFORM
+val springAiEnabled = providers.gradleProperty("platformSpringAi").map(String::toBooleanStrict).orElse(true)
+val platformBom = if (springAiEnabled.get()) "platform-bom" else "platform-core-bom"
 val archunitVersion = PlatformVersions.ARCHUNIT
 val junitVersion = PlatformVersions.JUNIT
 
@@ -80,7 +82,7 @@ tasks.named("check") {
 
 dependencyManagement {
 	imports {
-		mavenBom("pl.seniordeveloper:platform-bom:$platformVersion")
+		mavenBom("pl.seniordeveloper:$platformBom:$platformVersion")
 	}
 	// Nadpisanie KOMPATYBILNOŚCI (nie CVE) dla RUNTIME: spring-modulith-core 2.1.3 deklaruje ArchUnit 1.4.2
 	// jako zależność compile, a żaden BOM (Boot/Modulith) nie zarządza ArchUnit — nie ma propercji do
