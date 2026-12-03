@@ -13,9 +13,9 @@ gh api --paginate --slurp "repos/$repo/pulls?state=open&base=main&per_page=100" 
         else "" end)}' |
   while IFS= read -r proposal; do
     head=$(jq -r .head <<< "$proposal")
-    commit=$(gh api "repos/$repo/commits/$head")
-    if jq -e --arg bot "$bot" '.author.login == $bot and
-      (.commit.message | split("\n")[0] != "chore(deps): refresh generated dependency files")' <<< "$commit" >/dev/null; then
-      echo "$proposal"
-    fi
+    gh api --paginate --slurp "repos/$repo/commits/$head?per_page=100" |
+      jq -c --arg bot "$bot" --argjson proposal "$proposal" '
+        select(.[0].author.login == $bot and
+          (.[0].commit.message | split("\n")[0] != "chore(deps): refresh generated dependency files"))
+        | $proposal + {catalog: any(.[] | .files[]?; .filename == "gradle/catalog/libs.versions.toml")}'
   done | jq -cs '.'

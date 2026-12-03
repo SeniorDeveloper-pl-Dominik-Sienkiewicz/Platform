@@ -217,10 +217,11 @@ Renovate preset is read from `main` on every Renovate run. There is no floating 
 pins the exact tag ([ADR-0002](docs/adr/0002-release-and-versioning-contract.md)).
 
 At 04:23 UTC each day, GitHub Actions checks the JVM catalog, frontend canon and GitHub Actions
-pins for stable updates. Renovate opens PRs, and the daily workflow attaches refreshed lockfiles,
-checksums and the synchronized compatibility row to the corresponding PR head. Reviewers check those
-changes and CI on the latest head before merging. The maintainer cuts a Platform release when the reviewed
-updates are ready to ship. [Setup and release procedure](RELEASING.md#daily-dependency-releases).
+pins for stable updates. Renovate includes the pnpm lockfile and any compatibility row change in the
+first commit of a frontend update. For catalog updates, the daily workflow separately attaches refreshed
+Gradle locks, verification metadata and the compatibility row. Reviewers check CI on the latest head
+before merging, and the maintainer cuts a Platform release when the reviewed updates are ready to ship.
+[Setup and release procedure](RELEASING.md#daily-dependency-releases).
 
 ### From a tag to a consumer pull request
 
@@ -242,7 +243,10 @@ sequenceDiagram
     participant C as Consumer repository
 
     opt Dependency updates
-        D->>M: Open Renovate PRs and attach generated files
+        D->>M: Open Renovate PRs with frontend files prepared
+        opt Catalog update
+            D->>M: Attach generated Gradle files and compatibility row
+        end
         M->>D: Review and merge the PRs after CI passes
     end
     M->>R: ./scripts/release.sh pushes the release commit and vX.Y.Z tag

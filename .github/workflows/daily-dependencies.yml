@@ -39,18 +39,20 @@ jobs:
         env:
           RENOVATE_TOKEN: ${{ steps.app.outputs.token }}
           RENOVATE_ONBOARDING: "false"
+          RENOVATE_ALLOWED_COMMANDS: '["^bash scripts/prepare-renovate-frontend\\.sh$"]'
           RENOVATE_FORCE: '{"automerge":false,"skipArtifactsUpdate":true,"rebaseWhen":"behind-base-branch"}'
         run: npx --yes --package "renovate@$(< .github/renovate-version)" -- renovate "$GITHUB_REPOSITORY"
-      - name: Find open update branches
+      - name: Find catalog updates and record advisories
         id: branches
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
-          branches=$(bash scripts/pending-dependency-updates.sh)
+          proposals=$(bash scripts/pending-dependency-updates.sh)
+          branches=$(jq -c '[.[] | select(.catalog) | del(.catalog)]' <<< "$proposals")
           echo "result=$branches" >> "$GITHUB_OUTPUT"
-          echo "Dependency pull requests awaiting preparation: $(jq length <<< "$branches")" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '.[] | select(.advisories != "") | "- PR #\(.number): \(.advisories)"' <<< "$branches" >> "$GITHUB_STEP_SUMMARY"
+          echo "Dependency pull requests awaiting Gradle preparation: $(jq length <<< "$branches")" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[] | select(.advisories != "") | "- PR #\(.number): \(.advisories)"' <<< "$proposals" >> "$GITHUB_STEP_SUMMARY"
 
   prepare:
     needs: propose
@@ -67,45 +69,23 @@ jobs:
           ref: ${{ matrix.update.head }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Identify the changed sources
-        id: changes
-        env:
-          BASE: ${{ matrix.update.base }}
-        run: |
-          ancestor=$(git merge-base "$BASE" HEAD)
-          echo "ancestor=$ancestor" >> "$GITHUB_OUTPUT"
-          git diff --quiet "$ancestor" HEAD -- gradle/catalog/libs.versions.toml || echo "catalog=true" >> "$GITHUB_OUTPUT"
-          git diff --quiet "$ancestor" HEAD -- frontend/package.json ':(glob)frontend/packages/*/package.json' frontend/packages/versions/versions.json ||
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: steps.changes.outputs.catalog == 'true'
         with:
           distribution: temurin
           java-version: "27"
       - name: Resolve the catalog and regenerate verification metadata
-        if: steps.changes.outputs.catalog == 'true'
         env:
-          BASE: ${{ steps.changes.outputs.ancestor }}
-        run: bash scripts/refresh-catalog-update.sh "$BASE"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.changes.outputs.frontend == 'true'
-        with:
-          node-version: "26"
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.changes.outputs.frontend == 'true'
-        with:
-          package_json_file: frontend/package.json
-      - name: Resolve the updated workspace
-        if: steps.changes.outputs.frontend == 'true'
-        working-directory: frontend
-        run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+          BASE: ${{ matrix.update.base }}
+        run: |
+          ancestor=$(git merge-base "$BASE" HEAD)
+          bash scripts/refresh-catalog-update.sh "$ancestor"
       - name: Synchronize the compatibility matrix
         run: python3 -I scripts/sync-compatibility-matrix.py
       - name: Export generated files
         run: |
           git diff --binary -- gradle/catalog/libs.versions.toml ':(glob)gradle/*/*gradle.lockfile' \
             ':(glob)gradle/*/gradle/verification-metadata.xml' \
-            frontend/pnpm-lock.yaml docs/compatibility.md > "$RUNNER_TEMP/generated.patch"
+            docs/compatibility.md > "$RUNNER_TEMP/generated.patch"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generated-${{ matrix.update.number }}-${{ matrix.update.head }}
@@ -152,7 +132,7 @@ jobs:
           [[ "$BRANCH" == renovate/* ]]
           git apply --index --include='gradle/catalog/libs.versions.toml' --include='gradle/*/*gradle.lockfile' \
             --include='gradle/*/gradle/verification-metadata.xml' \
-            --include='frontend/pnpm-lock.yaml' --include='docs/compatibility.md' "$RUNNER_TEMP/result/generated.patch"
+            --include='docs/compatibility.md' "$RUNNER_TEMP/result/generated.patch"
           git diff --cached --name-only -z | while IFS= read -r -d '' file; do
             git show ":$file" | jq -Rs --arg path "$file" '{path: $path, contents: @base64}'
           done | jq -s --arg repo "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg head "$EXPECTED_HEAD" '{

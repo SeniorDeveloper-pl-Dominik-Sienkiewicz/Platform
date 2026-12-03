@@ -36,7 +36,12 @@
         "frontend/packages/versions/versions.json"
       ],
       "enabled": true,
-      "addLabels": ["frontend"]
+      "addLabels": ["frontend"],
+      "postUpgradeTasks": {
+        "commands": ["bash scripts/prepare-renovate-frontend.sh"],
+        "executionMode": "branch",
+        "fileFilters": ["frontend/pnpm-lock.yaml", "docs/compatibility.md"]
+      }
     },
     {
       "description": "Keep all routine frontend updates together across the canon, manifests and pnpm lockfile.",
