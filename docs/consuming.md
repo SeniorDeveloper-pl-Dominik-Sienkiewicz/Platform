@@ -682,7 +682,7 @@ its own as `./gradlew platformDoctor`; resolving the toolchain may provision a J
 | PD010 | the `java` on PATH is 27 or newer, which Gradle needs to load Platform's plugins |
 | PD011 | the Gradle wrapper exists and is executable |
 | PD020 | every Platform pin (settings plugin, catalog, `platformVersion=`, `@seniordeveloper-pl-dominik-sienkiewicz/*`) is the same release |
-| PD021 | the reusable workflow references are that exact release (`@v1` warns) |
+| PD021 | the reusable workflow references are that exact release (`@v1` warns); `verify-image.yml` may instead sit on a `deploy-vX.Y.Z` deployment tag, which the PASS line names, and a deployment tag on any other workflow warns |
 | PD030 | where the GitHub Packages credentials come from (never their value); an empty or whitespace-only `GPR_TOKEN`, `GITHUB_TOKEN` or `gpr.key` counts as missing and falls through to the next source |
 | PD031 | the pinned catalog resolves with them: 401, 403 and 404 each name their cause |
 | PD032 | (Gradle builds) a GitHub login for Gradle exists, `gpr.user` in `~/.gradle/gradle.properties` or `GITHUB_ACTOR`; an empty or whitespace-only value counts as missing, so a token alone warns |

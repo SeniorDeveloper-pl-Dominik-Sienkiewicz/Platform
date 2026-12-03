@@ -61,6 +61,9 @@ section below.
   runner it only logs. Until now the disk was freed only before Trivy, after the builds and the Grype gates, and the
   first `image-only` release of Guardrails, an image with PyTorch and its models, failed on "no space left on device"
   while exporting its layers.
+- `platform-doctor` PD021 passes a `verify-image.yml` caller on a `deploy-vX.Y.Z` tag and names the tag, instead of
+  warning and advising `platform-bump`, which never moves a deployment tag. A deployment tag on any other reusable
+  workflow still warns.
 
 ### Security
 

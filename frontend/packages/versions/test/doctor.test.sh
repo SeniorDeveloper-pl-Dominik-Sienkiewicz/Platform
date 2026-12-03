@@ -47,7 +47,23 @@ doctor "$good" || fail 'a coherent repository must pass'
 grep -qF 'PASS PD020 every Platform pin is 1.6.0 (4 pins)' "$tmp/out" || fail 'the pins must be counted'
 grep -qF 'PASS PD030 credentials come from GPR_TOKEN' "$tmp/out" || fail 'the credential source must be named'
 grep -qF 'PASS PD031 the catalog 1.6.0 resolves from GitHub Packages' "$tmp/out" || fail 'the catalog must be checked'
+grep -qF 'PASS PD021 every reusable workflow reference is v1.6.0' "$tmp/out" || fail 'release-pinned workflow references must pass'
 if grep -qF 's3cr3t-value' "$tmp/out"; then fail 'the token value must never be printed'; fi
+
+# verify-image.yml ma własny kanał wydań (deploy-vX.Y.Z), więc jego tag nie jest dryfem pinu wydania.
+deploy=$(repo deploy)
+printf 'jobs:\n  image:\n    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/verify-image.yml@deploy-v1.0.0\n' \
+  > "$deploy/.github/workflows/deploy.yml"
+doctor "$deploy" || fail 'a repository with a deployment-tagged verify-image.yml must pass'
+grep -qxF 'PASS PD021 every reusable workflow reference is v1.6.0; verify-image.yml is on deployment tag deploy-v1.0.0' "$tmp/out" \
+  || fail 'verify-image.yml on a deploy-vX.Y.Z tag must pass PD021 and be named'
+
+# Tag deploy-v na innym reusable workflow to dalej dryf: tylko verify-image.yml należy do tego kanału.
+printf 'jobs:\n  image:\n    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/container-scan.yml@deploy-v1.0.0\n' \
+  > "$deploy/.github/workflows/deploy.yml"
+doctor "$deploy" || fail 'a WARN must not fail the run'
+grep -qE '^WARN PD021 reusable workflow references: .*deploy-v1\.0\.0 \(1\)' "$tmp/out" \
+  || fail 'a deploy-vX.Y.Z tag on a workflow other than verify-image.yml must warn'
 
 bad=$(repo bad)
 printf '{ "devDependencies": { "@dominiksienkiewicz/versions": "1.5.30", "@dominiksienkiewicz/eslint-config": "1.6.0" } }\n' > "$bad/frontend/package.json"
