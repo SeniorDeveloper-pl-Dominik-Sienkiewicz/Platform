@@ -26,8 +26,10 @@ for (const pkg of fs.readdirSync("frontend/packages")) {
   assert.equal(manifest.publishConfig.registry, "https://npm.pkg.github.com");
 }
 NODE
-# shellcheck disable=SC2016 # dosłowne flagi Gradle z workflowu
-grep -qF -- '-Pgpr.owner="$GPR_OWNER"' .github/workflows/release.yml || fail 'release must override the checked-in owner'
+grep -qF 'repository_name = os.environ["GITHUB_REPOSITORY"]' scripts/publish-maven-release.py \
+  || fail 'release must take the registry owner from the running repository'
+grep -qF 'repository_url = "https://maven.pkg.github.com/" + repository_name.lower()' scripts/publish-maven-release.py \
+  || fail 'release must address the same Maven registry'
 if grep -qF '/users/$GPR_OWNER/packages/maven/' .github/workflows/{release,ci}.yml; then fail 'Maven releases use organization Packages endpoints'; fi
 echo 'OK: Maven and npm resolve and publish under the Platform organization'
 

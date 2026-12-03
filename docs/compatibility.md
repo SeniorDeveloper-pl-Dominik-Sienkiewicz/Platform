@@ -33,8 +33,9 @@ a Dockerfile (`platformRuntimeImageCheck`).
   ([ADR-0034](adr/0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)).
 - **Gradle minimum**: the oldest Gradle the settings plugin accepts and TestKit builds a consumer on.
   **Gradle tested**: Platform's own wrappers and the version `platform-bump` gives a consumer.
-- **Spring Boot, Spring Modulith, Spring AI**: the BOMs `seniordev.spring-modulith-conventions`
-  imports.
+- **Spring Boot, Spring Modulith, Spring AI**: the BOM versions supported by
+  `seniordev.spring-modulith-conventions`. With the core BOM profile, Spring AI version management is
+  optional ([BOM profiles](versions.md#catalog-for-aliases-bom-for-constraints)).
 - **Node**: the `engines.node` of the published npm packages. **Next.js**: the canon in
   `@dominiksienkiewicz/versions` in 1.x and `@seniordeveloper-pl-dominik-sienkiewicz/versions` in 2.x. **pnpm**: what Platform builds its own packages with; consumers
   use npm ([ADR-0006](adr/0006-pnpm-in-platform-npm-in-consumers.md)).

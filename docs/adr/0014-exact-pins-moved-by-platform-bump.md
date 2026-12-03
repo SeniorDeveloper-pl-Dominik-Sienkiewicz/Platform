@@ -13,7 +13,7 @@ change without a commit in the consumer, and `@v1` had already shipped a permiss
 
 ## Decision
 
-- Every reference is an exact release: `platformVersion` for the Gradle side, exact `@dominiksienkiewicz/*`
+- Every package-channel reference is an exact release: `platformVersion` for the Gradle side, exact `@dominiksienkiewicz/*`
   versions, and `uses: …@vX.Y.Z` for the reusable workflows (Decision 3). The moving `v1` tag was retired once
   every consumer pinned an exact tag (Update, 2026-11-20).
 - One channel moves them: `platform-bump`, run through `scripts/platform-bump.sh` or the reusable
@@ -31,6 +31,11 @@ change without a commit in the consumer, and `@v1` had already shipped a permiss
   lockfile that moves.
 - A workflow change that needs new permissions reaches a caller only with its bump, where the contract snapshot
   and the report name it.
+
+An application that builds its own GHCR image can pin `verify-image.yml` at an exact
+`deploy-vX.Y.Z`, independently of its Maven and npm versions. Package bumps leave that ref alone.
+Review changes to the deployment ref in the application and validate against the contract shipped at
+that ref. See [Independent deployment tags](../../RELEASING.md#independent-deployment-tags).
 
 ## Revisit when
 

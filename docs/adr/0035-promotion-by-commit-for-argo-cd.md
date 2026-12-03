@@ -81,6 +81,14 @@ It commits the requested service tags to `values-<directory>.yaml` alongside the
 A caller opting in must have values files for the services and allow the v2.5.0 signer if its admission
 policy pins a specific SHA.
 
+## Update — application-owned builds
+
+A caller can own its runner and Docker build, then pass the digest of a runnable GHCR manifest
+to [verify-image.yml](../reusable-workflows.md#verify-imageyml) at an exact `deploy-vX.Y.Z`.
+The shared workflow scans and signs the manifest and optionally commits its digest to a values file.
+The deployment tag changes independently of the Gradle and npm release. Existing promotions that
+still use `promote.yml` continue on the tag-based GitOps path.
+
 ## Update (Platform 2.6.1)
 
 Callers that set `image-only` build through a third job, `build-image`, which calls the `deploy.yml` commit of v2.6.0

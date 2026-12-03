@@ -10,7 +10,7 @@ rootProject.name = "platform-observability-starter"
 
 
 // platform-bom z tego samego repo zamiast osobnych BOM-ów (N-CAP-12); publikowane metadane wskazują
-// pl.seniordeveloper:platform-bom w wersji platformVersion, jak u konsumenta.
+// pl.seniordeveloper:platform-core-bom w wersji platformVersion, jak u konsumenta.
 includeBuild("../bom")
 
 dependencyResolutionManagement {

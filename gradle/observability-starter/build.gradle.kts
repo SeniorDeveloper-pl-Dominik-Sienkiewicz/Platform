@@ -34,21 +34,21 @@ dependencyLocking {
 }
 
 dependencies {
-	// BOM-y i podłogi CVE: platform-bom (gradle/bom).
-	api(platform(libs.platform.bom))
+	// Wspólne podłogi CVE bez dołączania profilu Spring AI do startera.
+	api(platform(libs.platform.core.bom))
 	// Starter wnosi actuator (api); rejestr Prometheusa tylko w runtime — endpoint wystawia się opt-in.
 	api("org.springframework.boot:spring-boot-starter-actuator")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
-	"tracingApi"(platform(libs.platform.bom))
+	"tracingApi"(platform(libs.platform.core.bom))
 	"tracingApi"("org.springframework.boot:spring-boot-starter-opentelemetry")
 	// Most Micrometer → OpenTelemetry tylko do kompilacji PlatformTracingAutoConfiguration: działa, gdy most
 	// jest na classpath aplikacji (wariant `tracing`), a bez niego auto-konfiguracja się wycofuje.
 	compileOnly("io.micrometer:micrometer-tracing-bridge-otel")
 	// Konfiguracja annotationProcessor nie dziedziczy BOM-a z api — platforma osobno.
-	annotationProcessor(platform(libs.platform.bom))
+	annotationProcessor(platform(libs.platform.core.bom))
 	annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
-	testImplementation(platform(libs.platform.bom))
+	testImplementation(platform(libs.platform.core.bom))
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc")
 	// Tracer Boota na SDK OpenTelemetry i most Micrometera, jak w wariancie `tracing`, bez eksportu OTLP:

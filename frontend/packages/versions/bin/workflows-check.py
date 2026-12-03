@@ -10,9 +10,10 @@ the caller contract snapshot of a Platform release (workflow-contract.txt, shipp
   which this check cannot see, so it warns;
 - every `with:` key is an input of the callee, and every required input is passed;
 - every explicitly passed secret is a secret of the callee (`secrets: inherit` hides that, so it warns);
-- the ref is the exact release tag the contract describes (Decision 3).
+- the ref is the exact release tag the contract describes (Decision 3); an independent deployment
+  contract is checked only when selected explicitly.
 
-Usage: platform-workflows-check [--ref vX.Y.Z] [--contract <file>] [--root <dir>]
+Usage: platform-workflows-check [--ref <tag>] [--contract <file>] [--root <dir>]
 Exit 0 without errors (warnings allowed), 1 with errors. The YAML is read line by line in the shape
 GitHub workflows use; a shape it does not recognise is reported as a warning, never guessed.
 """
@@ -25,6 +26,7 @@ import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 USES = re.compile(r"^    uses:\s*(?:DominikSienkiewicz|SeniorDeveloper-pl-Dominik-Sienkiewicz)/Platform/\.github/workflows/([A-Za-z0-9_.-]+\.ya?ml)@(\S+)")
+DEPLOYMENT_TAG = re.compile(r"deploy-v[0-9]+\.[0-9]+\.[0-9]+")
 LEVEL = {"none": 0, "read": 1, "write": 2}
 
 
@@ -117,6 +119,14 @@ def check_file(source, path, contract, ref, report):
         workflow, used_ref = match.group(1), match.group(2)
         job = lines[start].strip().rstrip(":")
         where = f"{path}:{line + 1} job {job} calls {workflow}@{used_ref}"
+        if DEPLOYMENT_TAG.fullmatch(used_ref):
+            if workflow != "verify-image.yml":
+                report("ERROR", f"{where}: deployment tags support verify-image.yml")
+                continue
+            if not DEPLOYMENT_TAG.fullmatch(ref):
+                continue
+        if DEPLOYMENT_TAG.fullmatch(ref) and used_ref != ref:
+            continue
         callee = contract.get(workflow)
         if callee is None:
             report("ERROR", f"{where}: {ref} has no reusable workflow {workflow}")
@@ -155,12 +165,14 @@ def check_file(source, path, contract, ref, report):
 
 def main():
     parser = argparse.ArgumentParser(prog="platform-workflows-check")
-    parser.add_argument("--ref", help="the Platform release tag the contract describes (default: this package's version)")
-    parser.add_argument("--contract", default=os.path.join(HERE, "..", "workflow-contract.txt"))
+    parser.add_argument("--ref", help="the exact package or deployment tag the contract describes (default: this package's version)")
+    parser.add_argument("--contract", help="workflow contract file, required for a deployment tag")
     parser.add_argument("--root", default=".")
     args = parser.parse_args()
     ref = args.ref or "v" + json.load(open(os.path.join(HERE, "..", "package.json")))["version"]
-    contract = read_contract(args.contract)
+    if DEPLOYMENT_TAG.fullmatch(ref) and not args.contract:
+        parser.error("--contract from the exact deployment tag is required with --ref deploy-vX.Y.Z")
+    contract = read_contract(args.contract or os.path.join(HERE, "..", "workflow-contract.txt"))
     errors = []
 
     def report(severity, message):

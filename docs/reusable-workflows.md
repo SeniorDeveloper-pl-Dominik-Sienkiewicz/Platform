@@ -783,7 +783,7 @@ scans pass, the signing job signs the same digest with cosign and returns it in 
 
 The calling job needs `contents: read`, `packages: write` and `id-token: write`. Grant its repository
 access to the GHCR package. The scan job uses `packages: read`, and the signing job receives the OIDC
-identity in a job without a checkout. The caller can give the signed reference to its GitOps flow.
+identity in a job without a checkout. It can also promote the signed manifest through GitOps.
 Before rollout, verify the signer identity against the cluster's admission policy.
 [Signing and verification](security-scanning.md#standalone-image-verification)
 
@@ -795,7 +795,7 @@ jobs:
       contents: read
       packages: write
       id-token: write
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/verify-image.yml@vX.Y.Z
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/verify-image.yml@deploy-vX.Y.Z
     with:
       image: ${{ needs.build.outputs.image }}
 ```
@@ -806,4 +806,85 @@ jobs:
 | `image` | string | required | Full GHCR reference of one image manifest, ending in @sha256:<digest>. |
 | `scan-severity` | string | `high` | Fail threshold for both scanners: negligible, low, medium, high or critical. |
 | `timeout-minutes` | number | `30` | Minutes before the scan job is cancelled. |
+| `gitops-repository` | string | empty | Optional owner/name of the GitOps repository to update after signing. |
+| `gitops-values-file` | string | empty | Path to a values file in gitops-repository that already uses image.digest. |
+| `gitops-app-id` | string | empty | Client ID or App ID of the GitHub App allowed to update gitops-repository. |
 <!-- /docs-gen -->
+
+### Build in the application and promote by digest
+
+The application owns the Dockerfile, build context, runner sizing and release trigger. The example
+uses a single-platform build and disables Buildx attestations so its output is a runnable image
+manifest. Platform signs the manifest after both vulnerability scanners pass. An application that
+publishes an OCI index can select the digest of the target platform manifest instead.
+
+Grant the GitHub App access to the one GitOps repository and give its installation Contents write.
+On the first migration, open a GitOps pull request that sets `image.repository` to the exact GHCR
+image name and replaces `image.tag` with `image.digest` set to a verified SHA-256 digest. Check that
+the chart renders `repository@digest` and that the cluster allows the new signer for the caller.
+
+```yaml
+name: Release an image
+on:
+  push:
+    branches: [release]
+
+permissions: {}
+concurrency:
+  group: release-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.reference.outputs.image }}
+    env:
+      IMAGE_REPO: ghcr.io/example/service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ env.IMAGE_REPO }}:${{ github.sha }}
+      - name: Record the manifest reference
+        id: reference
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: printf 'image=%s@%s\n' "$IMAGE_REPO" "$DIGEST" >> "$GITHUB_OUTPUT"
+
+  promote:
+    needs: build
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/verify-image.yml@deploy-vX.Y.Z
+    with:
+      image: ${{ needs.build.outputs.image }}
+      gitops-repository: example/gitops
+      gitops-values-file: apps/service/values.yaml
+      gitops-app-id: ${{ vars.PROMOTE_APP_ID }}
+    secrets:
+      GITOPS_APP_KEY: ${{ secrets.PROMOTE_APP_KEY }}
+```
+
+Pin a published `deploy-vX.Y.Z` from the [independent deployment channel](../RELEASING.md#independent-deployment-tags).
+Omit the GitOps inputs and secret for signing only. Signing without promotion also supports the
+package release tags. For GitOps promotion, the reusable workflow takes its update script from the
+same commit as the signer and writes only the signed digest. Argo CD deploys the GitOps commit.

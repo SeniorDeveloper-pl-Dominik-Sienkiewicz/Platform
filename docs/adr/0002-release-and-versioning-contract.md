@@ -123,3 +123,10 @@ Reviewers check the files and CI on the PR head. The maintainer uses `release.sh
 next release from reviewed changes on `main`. This replaces the draft readiness and post-merge
 tagging workflows described in the updates of 2026-11-26 and 2026-11-27. The tag still starts
 publication after full CI passes on the tagged commit.
+
+## Update — independent deployment tags
+
+The shared `verify-image.yml` workflow can also be pinned to an immutable `deploy-vX.Y.Z`. This
+tag names a commit that passed the deployment checks on `main`. It publishes no Maven or npm
+artifacts and does not change `platformVersion`. The package release contract above continues to
+apply to the `vX.Y.Z` namespace. See [Independent deployment tags](../../RELEASING.md#independent-deployment-tags).

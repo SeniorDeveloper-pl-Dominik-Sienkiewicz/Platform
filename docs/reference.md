@@ -175,10 +175,12 @@ generated members.
 
 Source: [`seniordev.spring-modulith-conventions.gradle.kts`](../gradle/build-logic/src/main/kotlin/seniordev.spring-modulith-conventions.gradle.kts).
 
-Imports `pl.seniordeveloper:platform-bom` of the same release, which carries the Spring Boot, Spring Modulith,
-Spring AI and JUnit BOMs with the Platform floors and overrides ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)), and adds
-the shared test dependencies (Modulith test, Testcontainers, ArchUnit, the JUnit launcher). It does not apply the Spring Boot
-plugin: the consumer adds `alias(libs.plugins.spring.boot)`.
+Imports a Platform BOM from the same release and adds the shared test dependencies (Modulith test,
+Testcontainers, ArchUnit and the JUnit launcher). Both BOM profiles carry Spring Boot, Spring Modulith,
+JUnit and the Platform floors and overrides ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)).
+Set `platformSpringAi=false` in `gradle.properties` to select `platform-core-bom`, as the Spring starter does.
+The default value `true` selects `platform-bom` and enables Spring AI management.
+The consumer applies Spring Boot through `alias(libs.plugins.spring.boot)`.
 
 | Task | On `check` | Knob | Default |
 |---|---|---|---|
