@@ -5,7 +5,7 @@ name: Platform bump (reusable)
 # cronem; wywołanie i uprawnienia: docs/reusable-workflows.md.
 #
 # Bin idzie z assetu NAJNOWSZEGO wydania w GitHub Releases (SHA256SUMS + atestacja), nie z node_modules repo ani
-# z niesprawdzonego tagu npm: działa też w repo bez frontendu (Touchstone) i zawsze z aktualną logiką bumpu.
+# z niesprawdzonego tagu npm: działa też w repo bez frontendu i zawsze z aktualną logiką bumpu.
 # Dwa joby: `bump` uruchamia kod zależności (npm, Gradle) z tokenem tylko do odczytu i oddaje diff jako patch;
 # `pull-request` z prawem zapisu nakłada patch, pushuje gałąź i otwiera PR, nie uruchamiając nic z repo.
 on:
