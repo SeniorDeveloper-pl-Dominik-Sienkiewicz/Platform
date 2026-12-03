@@ -34,8 +34,9 @@ a Dockerfile (`platformRuntimeImageCheck`).
   ([ADR-0034](adr/0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)).
 - **Gradle minimum**: the oldest Gradle the settings plugin accepts and TestKit builds a consumer on.
   **Gradle tested**: Platform's own wrappers and the version `platform-bump` gives a consumer.
-- **Spring Boot, Spring Modulith, Spring AI**: the BOMs `seniordev.spring-modulith-conventions`
-  imports.
+- **Spring Boot, Spring Modulith, Spring AI**: the BOM versions supported by
+  `seniordev.spring-modulith-conventions`. With the core BOM profile, Spring AI version management is
+  optional ([BOM profiles](versions.md#catalog-for-aliases-bom-for-constraints)).
 - **Node**: the `engines.node` of the published npm packages. **Next.js**: the canon in
   `@dominiksienkiewicz/versions` in 1.x and `@seniordeveloper-pl-dominik-sienkiewicz/versions` in 2.x. **pnpm**: what Platform builds its own packages with; consumers
   use npm ([ADR-0006](adr/0006-pnpm-in-platform-npm-in-consumers.md)).
@@ -45,8 +46,11 @@ the workflows of a row are the ones of that release.
 
 ## Maintaining the table
 
-The top row describes `main`. When a tracked value changes, add an `Unreleased | Pending` row or update
-the existing pending row. `scripts/release.sh` stamps that row with the release version and date.
+The top row describes `main`. Renovate synchronizes it before committing frontend updates. For
+Gradle catalog updates, the daily dependency workflow synchronizes it after resolving the catalog.
+For a manual change, run `python3 -I scripts/sync-compatibility-matrix.py` from the repository root.
+The script adds an `Unreleased | Pending` row or refreshes the existing pending row.
+`scripts/release.sh` stamps that row with the release version and date.
 `CompatibilityMatrixTest` in `gradle/build-logic` fails when the top row disagrees with the catalog,
 the Dockerfile template, the Gradle minimum, the frontend canon or the workspace manifest. Older rows
 are history and nothing checks them; releases between the listed ones were not backfilled.

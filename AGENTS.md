@@ -74,7 +74,8 @@ Read the shared stack in the release's [JVM catalog](https://github.com/SeniorDe
 - Write the test before the code: run only that test (`--tests <Class>`) to see it red in its assertion, then
   green; run whole suites only when asked. A bug fix starts with a test that reproduces it, in one `fix:` commit.
 - Test an unreleased Platform change only with `-PplatformRepository` (Decision 6), never with a copied config.
-- Reusable workflows are pinned to an exact `@vX.Y.Z`; never `@v1`, never `secrets: inherit`.
+- Pin reusable workflows to exact tags. `verify-image.yml` supports the independent `@deploy-vX.Y.Z` channel;
+  other workflows use `@vX.Y.Z`. Never use `@v1` or `secrets: inherit`.
 - Hand a branch off with `scripts/merge.sh <branch> '<conventional commit message>'`; never merge into `main`.
 - Keep concepts, plans and analyses in the ignored `docs/concepts/`. Add no AI attribution to commits or pull requests.
 

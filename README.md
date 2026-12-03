@@ -55,7 +55,7 @@ After 2.0.0 is published, existing consumers can [move from 1.x](docs/consuming.
 |---|---|---|
 | `gradle/build-logic/` | six convention plugins (`seniordev.*-conventions`, including settings, the multi-module Sonar root and the opt-in nullness check) | GitHub Packages (Maven) |
 | `gradle/catalog/` | version catalog (`pl.seniordeveloper:platform-catalog`) with the libraries and plugins of the frame | GitHub Packages (Maven) |
-| `gradle/bom/` | `pl.seniordeveloper:platform-bom` — imports of the Spring BOMs, CVE floors and compatibility overrides with their reasons, from the catalog's versions | GitHub Packages (Maven) |
+| `gradle/bom/` | `pl.seniordeveloper:platform-bom` with Spring AI and `pl.seniordeveloper:platform-core-bom` for applications without it. Both carry the shared CVE floors and compatibility overrides. | GitHub Packages (Maven) |
 | `gradle/observability-starter/` | `pl.seniordeveloper:platform-observability-starter` — actuator, probes and metrics defaults, opt-in Prometheus and a `tracing` feature, with which a server span answered 5xx has the status `ERROR` | GitHub Packages (Maven) |
 | `gradle/test-fixtures/` | `pl.seniordeveloper:platform-test-fixtures` (Testcontainers, test databases, migration and OpenAPI contract guards) | GitHub Packages (Maven) |
 | `frontend/packages/tsconfig/` | `@seniordeveloper-pl-dominik-sienkiewicz/tsconfig` | GitHub Packages (npm) |
@@ -65,7 +65,7 @@ After 2.0.0 is published, existing consumers can [move from 1.x](docs/consuming.
 | `frontend/packages/prettier-config/` | `@seniordeveloper-pl-dominik-sienkiewicz/prettier-config` — Prettier with the Tailwind class sorter | GitHub Packages (npm) |
 | `frontend/packages/versions/` | `@seniordeveloper-pl-dominik-sienkiewicz/versions` — the frontend version canon, the `platform-versions-check` guard that `frontend-ci` runs in strict mode, the `platform-bump` bin, the `platform-templates-check` drift report, `platform-workflows-check`, which holds callers to the reusable workflow contract, and `platform-doctor`, which diagnoses a repository against Platform's preconditions | GitHub Packages (npm) |
 | `frontend/packages/openapi/` | `@seniordeveloper-pl-dominik-sienkiewicz/openapi` — `platform-openapi-gen` and `platform-openapi-check`: TypeScript types generated from the committed OpenAPI spec | GitHub Packages (npm) |
-| `.github/workflows/` | thirteen reusable workflows, listed [below](#reusable-workflows) | called as `uses: …@vX.Y.Z` |
+| `.github/workflows/` | thirteen reusable workflows, listed [below](#reusable-workflows) | exact `@vX.Y.Z` pins and an independent `@deploy-vX.Y.Z` pin for `verify-image.yml` |
 | `default.json` | shared Renovate preset: it updates what the application owns (its Gradle and npm dependencies, pinned exactly, GitHub Actions and Docker images) and leaves the frame and every Platform pin to `platform-bump`; `scripts/renovate-preset.py` generates those rules from the catalog and the frontend canon | `extends: github>SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform` |
 | `templates/` | canonical files every repository keeps a copy of: the JVM starters, `.editorconfig`, `.sdkmanrc`, the `.gitignore` set, `Dockerfile.backend`, `npmrc`, `grype.yaml`, the scripts `merge.sh`, `platform-bump.sh` (stub), `bump-version.sh` and `agent-gradle.sh`, and the GitHub files; each one is listed in [templates/README.md](templates/README.md) | copied; `platform-templates-check` reports drift |
 | `releases/yanked.txt` | releases `platform-bump` no longer offers, with the reason and the replacement ([runbook](docs/runbooks/rollback.md)) | read from `main` by `platform-bump` |
@@ -149,9 +149,9 @@ only. Its output describes private repositories, so it runs on the maintainer's 
 ### Reusable workflows
 
 Consumers call them as `uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/<name>.yml@vX.Y.Z`, with
-the tag of their Platform pin. Triggers are declared by the calling workflow; the platform keeps only
-the logic. What each caller must grant and pass, with a snippet per workflow, is in
-[docs/reusable-workflows.md](docs/reusable-workflows.md).
+the tag of their Platform pin. The independent `deploy-vX.Y.Z` channel supports applications that build
+their own images and use [verify-image.yml](docs/reusable-workflows.md#verify-imageyml) to scan, sign
+and optionally promote a digest. The caller owns its triggers, build settings and GitOps target.
 
 | Workflow | What it does |
 |---|---|
@@ -166,7 +166,7 @@ the logic. What each caller must grant and pass, with a snippet per workflow, is
 | `container-scan.yml` | scans published images: Grype is the gate, Snyk a non-blocking second opinion |
 | `deploy.yml` | builds and pushes images to GHCR (an application's backend and frontend, or with `image-only` one image from a `Dockerfile`); with `scan-images`, gates them by digest with Grype and Trivy and signs them with cosign keyless only after both pass; it deploys nothing, `promote.yml` calls it |
 | `promote.yml` | builds and pushes the images through `deploy.yml` without SSH, gates them with Grype and Trivy and signs them keyless (one primary image with `single-image`, additional images with `service-images`, or with `image-only` one image from a `Dockerfile`), then commits the new image tags to a GitOps repository with a GitHub App token, for a cluster that Argo CD syncs |
-| `verify-image.yml` | scans a single GHCR image manifest by digest with Grype and Trivy, then signs the verified digest with cosign |
+| `verify-image.yml` | scans a single GHCR manifest by digest with Grype and Trivy, signs it with cosign and optionally writes the signed digest to GitOps |
 | `platform-bump.yml` | bumps the repository to a Platform release and opens a pull request with the diff, release notes and consumer actions |
 
 ### Convention plugins
@@ -178,7 +178,7 @@ the logic. What each caller must grant and pass, with a snippet per workflow, is
 | `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), SonarQube Cloud from the root of a single-module build |
 | `seniordev.sonar-conventions` | the root of a multi-module build: one SonarQube Cloud analysis that collects the JaCoCo report of every module |
 | `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
-| `seniordev.spring-modulith-conventions` | `platform-bom` (Boot / Modulith / Spring AI / JUnit BOMs with the CVE floors and the JDK 27 overrides), shared test dependencies (Modulith-test, Testcontainers, ArchUnit), and a unit ‖ integration ‖ model test taxonomy |
+| `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platformSpringAi=false`, which is the setting in newly generated Spring starters. |
 
 Every task, property and default they add is listed in [docs/reference.md](docs/reference.md).
 
@@ -187,40 +187,43 @@ Every task, property and default they add is listed in [docs/reference.md](docs/
 ```mermaid
 flowchart LR
   release["./scripts/release.sh"] -->|annotated tag| tag(("vX.Y.Z"))
-  tag --> workflow["release.yml<br/>after green ci.yml"]
+  tag --> gates["CI checks and Maven staging"]
+  gates --> workflow["release.yml<br/>publish verified bytes"]
   workflow --> maven[("GitHub Packages Maven<br/>plugins, catalog, BOM,<br/>test-fixtures, observability-starter")]
   workflow --> npm[("GitHub Packages npm<br/>@seniordeveloper-pl-dominik-sienkiewicz/*")]
   workflow --> notes["GitHub Release<br/>CHANGELOG section"]
 
   preset["default.json<br/>on main"]
+  deployTag(("deploy-vX.Y.Z"))
 
   subgraph consumer["Consumer repository"]
     gradlePins["gradle.properties<br/>platformVersion"]
     npmPins["frontend/package.json<br/>exact pins from versions.json"]
     callers[".github/workflows<br/>uses: …@vX.Y.Z"]
+    deployCaller["Application build<br/>verify-image.yml@deploy-vX.Y.Z"]
     renovate["renovate.json<br/>extends"]
   end
 
   maven -->|pinned| gradlePins
   npm -->|pinned| npmPins
   tag -->|pinned| callers
+  deployTag -->|pinned| deployCaller
   preset -.->|floating| renovate
   bump["scripts/platform-bump.sh"] -->|bumps| gradlePins
   bump -->|bumps| npmPins
   bump -->|bumps| callers
 ```
 
-Three channels are pinned to one release: the Gradle plugins and catalog, the npm packages and the
-reusable workflows. `platform-bump` moves all three and prints the notes of every release it
-crosses. One reference floats: the
-Renovate preset is read from `main` on every Renovate run. There is no floating workflow tag: a caller
-pins the exact tag ([ADR-0002](docs/adr/0002-release-and-versioning-contract.md)).
+`platform-bump` moves the coordinated release pins and prints the notes for the versions it
+crosses. Teams advance the independent deployment tag in the caller's repository. Renovate reads
+the shared preset from `main`. See [the release contract](docs/adr/0002-release-and-versioning-contract.md).
 
 At 04:23 UTC each day, GitHub Actions checks the JVM catalog, frontend canon and GitHub Actions
-pins for stable updates. Renovate opens PRs, and the daily workflow attaches refreshed lockfiles,
-checksums and other derived files to the corresponding PR head. Reviewers check those changes and
-CI on the latest head before merging. The maintainer cuts a Platform release when the reviewed
-updates are ready to ship. [Setup and release procedure](RELEASING.md#daily-dependency-releases).
+pins for stable updates. Renovate includes the pnpm lockfile and any compatibility row change in the
+first commit of a frontend update. For catalog updates, the daily workflow separately attaches refreshed
+Gradle locks, verification metadata and the compatibility row. Reviewers check CI on the latest head
+before merging, and the maintainer cuts a Platform release when the reviewed updates are ready to ship.
+[Setup and release procedure](RELEASING.md#daily-dependency-releases).
 
 ### From a tag to a consumer pull request
 
@@ -242,7 +245,10 @@ sequenceDiagram
     participant C as Consumer repository
 
     opt Dependency updates
-        D->>M: Open Renovate PRs and attach generated files
+        D->>M: Open Renovate PRs with frontend files prepared
+        opt Catalog update
+            D->>M: Attach generated Gradle files and compatibility row
+        end
         M->>D: Review and merge the PRs after CI passes
     end
     M->>R: ./scripts/release.sh pushes the release commit and vX.Y.Z tag
@@ -386,8 +392,9 @@ cp -R templates/jvm/java-library /tmp/try-platform && sed -i.bak 's/^platformVer
 (cd /tmp/try-platform && ./gradlew build -PplatformRepository="file://$PWD/platform-maven-repo")
 ```
 
-`release.yml` proves this on every release: its `verify-bundle` job builds the `spring-app` starter from the
-zip alone, with an empty Gradle home and no `GITHUB_TOKEN`.
+The release builds the `spring-app` starter from the staged zip with an empty Gradle home and no
+`GITHUB_TOKEN`. After publication, `verify-bundle` downloads the release zip and checks its checksum
+and attestation.
 
 ## Documentation
 

@@ -20,6 +20,46 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+### Consumer action required
+
+- Applications that rely on a versionless Spring AI dependency through the optional Platform
+  test-fixtures or observability starter alone must import the Spring AI BOM explicitly.
+  Existing consumers of the default Spring Modulith convention still receive the Spring AI BOM.
+### Added
+
+- Independent `deploy-vX.Y.Z` refs for `verify-image.yml` and optional GitOps promotion of the
+  signed image digest from an application-owned build. Opt-in setup is in
+  [the deployment workflow](docs/reusable-workflows.md#verify-imageyml).
+- `platform-core-bom` for Spring consumers that do not need shared Spring AI dependency management.
+
+### Changed
+
+- Platform CI selects checks from the diff for PRs and main pushes. Full CI still gates package
+  releases and runs on schedule. The build-logic job runs alongside the other Gradle modules and
+  reports the slowest test classes.
+- The package release stages and validates Maven artifacts alongside CI, publishes the staged files
+  in parallel and reuses the same Maven archive in GitHub Release assets.
+- New Spring starters use the core BOM by default. Application owners can opt in to Spring AI.
+
+## [2.6.2] - 2026-12-03
+
+### Consumer action required
+
+None.
+
+### Fixed
+
+- `deploy.yml`: the first step of `build-push`, in every mode, removes the toolchains a GitHub-hosted runner carries
+  and the job does not use (Android, .NET, GHC, CodeQL) and logs the free space before and after; on a self-hosted
+  runner it only logs. Until now the disk was freed only before Trivy, after the builds and the Grype gates, and the
+  first `image-only` release of Guardrails, an image with PyTorch and its models, failed on "no space left on device"
+  while exporting its layers.
+
+### Changed
+
+- `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,
+  without this step. A promotion gets it when the next release pins the commit of the v2.6.2 tag.
+
 ## [2.6.1] - 2026-12-02
 
 ### Consumer action required

@@ -2,6 +2,9 @@
 // Wersje z tego samego libs.versions.toml; `platform` = platformVersion jak w publikowanym katalogu.
 rootProject.name = "platform-bom"
 
+include("platform-core-bom")
+project(":platform-core-bom").projectDir = file("core")
+
 dependencyResolutionManagement {
 	versionCatalogs {
 		create("libs") {

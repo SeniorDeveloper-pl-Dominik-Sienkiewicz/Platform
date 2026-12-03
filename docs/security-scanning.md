@@ -21,7 +21,8 @@ cannot fix yet. The caller side of each workflow is in [reusable-workflows.md](r
 Before Trivy runs, `deploy.yml` frees the runner's disk for Trivy's Java DB, which is close to 1 GB compressed. It
 prunes the buildx cache and removes the Grype database. On a GitHub-hosted runner it also removes toolchains the
 job does not use. The step logs the free space before and after, so check that log when Trivy reports "no space
-left on device".
+left on device". Since 2.6.2 the first step of `build-push` removes those toolchains before any image is built,
+because a large image can fill the disk during its own build; it logs the free space the same way.
 
 `only-fixed` differs on purpose. `container-scan.yml` defaults to `true`, because base images carry
 HIGH OS findings without a fix that would keep it red forever. `security-scan.yml` defaults to
@@ -146,6 +147,13 @@ digest from the application build. Grype and Trivy must both succeed before the 
 digest. The signature comes from `verify-image.yml`. During adoption, confirm the certificate's
 workflow ref, caller repository and issuer against the intended Kyverno policy. Keep a verified
 rollback reference and its signer available until the GitOps pilot proves rollback.
+
+The independent deployment channel uses the certificate subject
+`https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/verify-image.yml@refs/tags/deploy-vX.Y.Z`.
+Allow the new exact ref for the intended caller repository before its first promotion. Keep the
+existing identity during rollback testing. For promotion, the workflow uses its GitHub OIDC identity
+to resolve its own workflow SHA before signing, then checks out the GitOps update script at that
+SHA. Its separate promotion job receives the image only after signing succeeds.
 
 ## Platform's own frontend workspace
 

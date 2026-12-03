@@ -66,3 +66,20 @@ takes a separate justification.
 
 Review ownership when an upstream constraint covers the recorded reason, a shared combination changes, or
 independent version updates cause a concrete compatibility, security or recurring maintenance problem.
+
+## Optional integration profiles
+
+Applications that do not use Spring AI can select the core JVM BOM, which keeps the shared Spring Boot,
+Spring Modulith and JUnit imports, compatibility overrides and security floors. Set `platformSpringAi=false`
+with `seniordev.spring-modulith-conventions`, or import `libs.platform.core.bom` directly in a Gradle build that
+uses native platform dependencies. Existing convention consumers keep the Spring AI profile by default.
+New Spring starters select the core profile. Test fixtures and the observability starter use the core BOM
+when they are explicitly added. An application that needs the Spring AI BOM alongside a direct core import
+can declare `platform(libs.spring.ai.bom)`.
+
+The frontend test preset is an explicit package dependency. Its Vite, Vitest, React plugin, jsdom and
+Testing Library peer ranges describe the combinations it supports, and Platform tests the version canon
+against those ranges. The coverage provider is an optional Vitest peer with an exact engine version, so
+Platform keeps its pin aligned with Vitest for applications that enable coverage. Platform's shared OpenAPI
+generator and Tailwind preset are also explicit package dependencies. Application test and styling
+dependencies outside the canon remain application-owned.

@@ -44,7 +44,8 @@ Run whole suites only when asked; `lint` and `format` are the default gate. A fa
   reproduces it and stays in the suite. One commit per behaviour keeps the branch green, and its body names the
   test that was red and why ([build a feature test-first](runbooks/tdd-feature.md),
   [fix a bug test-first](runbooks/tdd-bugfix.md)).
-- Reusable workflows are called at an exact `@vX.Y.Z`, which `scripts/platform-bump.sh` moves; never `@v1` and
+- Reusable workflows are called at an exact `@vX.Y.Z`, which `scripts/platform-bump.sh` moves.
+  `verify-image.yml` also supports the independently pinned `@deploy-vX.Y.Z` channel. Never use `@v1` and
   never `secrets: inherit`. Grant each workflow the permissions [reusable-workflows.md](reusable-workflows.md) lists.
 - An unreleased Platform change is tested only through `-PplatformRepository`
   ([test an unreleased change](runbooks/test-unreleased-change.md)).

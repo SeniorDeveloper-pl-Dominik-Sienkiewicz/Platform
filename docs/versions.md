@@ -21,14 +21,18 @@ Platform publishes its versions twice, from one source ([ADR-0013](adr/0013-cata
 - `pl.seniordeveloper:platform-catalog`, the version catalog, holds the published library and plugin aliases
   and their explicit versions. Consumers use those aliases or declare BOM-managed modules without a version.
   `platformDependencyCheck` checks explicit versions against the catalog and the active BOM management.
-- `pl.seniordeveloper:platform-bom`, a `java-platform` built from the same TOML, holds what a catalog
-  cannot express: the imports of the Spring Boot, Spring Modulith, Spring AI and JUnit BOMs, the CVE
-  floors and compatibility overrides with their `because(...)` reasons (the table in
-  [Overrides above the Spring Boot BOM](#overrides-above-the-spring-boot-bom)), and the Platform artifacts.
+- `pl.seniordeveloper:platform-core-bom`, a `java-platform` built from the same TOML, imports the Spring
+  Boot, Spring Modulith and JUnit BOMs. It holds the CVE floors and compatibility overrides with their
+  `because(...)` reasons (the table in [Overrides above the Spring Boot BOM](#overrides-above-the-spring-boot-bom)),
+  and constraints on the Platform artifacts.
+- `pl.seniordeveloper:platform-bom` preserves the previous BOM contract, including Spring AI management.
+  Both artifacts are generated and checked together from the same configuration.
 
-`platform-test-fixtures`, `platform-observability-starter` and `seniordev.spring-modulith-conventions` import
-`platform-bom` of their own release, so the floors live in one place and reach every classpath those
-builds resolve. `PlatformBomImportFunctionalTest` holds the conventions to it with `dependencyInsight`:
+`platform-test-fixtures` and `platform-observability-starter` import `platform-core-bom`.
+`seniordev.spring-modulith-conventions` uses `platform-bom` by default and selects `platform-core-bom`
+when the consumer sets `platformSpringAi=false` in `gradle.properties`, as the Spring starter does.
+Set `platformSpringAi=true` to enable the Spring AI version management in a Spring starter.
+`PlatformBomImportFunctionalTest` holds the conventions to the shared floors with `dependencyInsight`:
 Lombok follows Boot and the Platform Jackson and Tomcat floors win. The Jackson BOM imports precede Boot's,
 so a consumer's `jackson-bom.version` cannot lower those floors ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)).
 Consumers delete their own override blocks when they adopt that release. A build without the Spring
@@ -36,9 +40,12 @@ conventions takes the same floors with:
 
 ```kotlin
 dependencies {
-    implementation(platform(libs.platform.bom))
+    implementation(platform(libs.platform.core.bom))
 }
 ```
+
+For Spring AI management in a build that uses native Gradle platforms, add
+`implementation(platform(libs.spring.ai.bom))` or import `libs.platform.bom` for the combined profile.
 
 `platformDependencyCheck` still fails on drift instead of letting a BOM override a declared version
 silently: the BOM aligns transitive versions, the gate governs declared ones.
@@ -63,7 +70,7 @@ sources contain no version literal.
 | `GOOGLE_JAVA_FORMAT`, `CHECKSTYLE`, `JACOCO` | `seniordev.java-conventions` | `googleJavaFormat`, `checkstyle`, `jacoco` |
 | `SPOTBUGS`, `PITEST_TOOL`, `PITEST_JUNIT5` | `seniordev.quality-conventions` | `spotbugs`, `pitestTool`, `pitestJunit5` |
 | `GUAVA` | The Checkstyle and Error Prone tool classpaths | `guava` |
-| `PLATFORM` | the `platform-bom` import of `seniordev.spring-modulith-conventions` and the pin check | `platform` (the release) |
+| `PLATFORM` | the BOM profile imported by `seniordev.spring-modulith-conventions` and the pin check | `platform` (the release) |
 | `JUNIT`, `ARCHUNIT` | the JUnit baseline of `seniordev.java-conventions`, the JUnit BOM and ArchUnit of `seniordev.spring-modulith-conventions` | `junit`, `archunit` |
 | `ERROR_PRONE`, `NULLAWAY` | the `errorprone` dependencies of `seniordev.nullness-conventions` | `errorprone`, `nullaway` |
 | `SPRING_BOOT`, `SPRING_MODULITH`, `SPRING_AI`, `LOMBOK`, `TOMCAT`, `JACKSON_BOM`, `JACKSON_2_BOM` | no convention since the conventions import `platform-bom`; `PlatformVersionsTest` still compares them with the catalog | `springBoot`, `springModulith`, `springAi`, `lombok`, `tomcat`, `jacksonBom`, `jackson2Bom` |

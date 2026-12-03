@@ -39,3 +39,11 @@ if compgen -G "$tmp/out/seniordeveloper-pl-dominik-sienkiewicz-query-*" >/dev/nu
 if grep -qF SHA256SUMS "$tmp/out/SHA256SUMS"; then fail 'SHA256SUMS must not list itself'; fi
 
 echo 'OK: release-assets bundles the Maven repository and the npm tarballs with their checksums'
+
+: > "$FAKE_LOG"
+bash "$root/scripts/release-assets.sh" 9.9.9 "$tmp/reused" "$tmp/out/platform-maven-repo-9.9.9.zip" > "$tmp/output" 2>&1 \
+  || { cat "$tmp/output"; fail 'release assets must accept the prepared Maven repository'; }
+[[ ! -s "$FAKE_LOG" ]] || fail 'the staged archive must bypass Gradle'
+cmp "$tmp/out/platform-maven-repo-9.9.9.zip" "$tmp/reused/platform-maven-repo-9.9.9.zip" \
+  || fail 'the reused release archive must be byte-identical to the staged archive'
+echo 'OK: release-assets attaches the staged Maven archive without rebuilding'

@@ -145,7 +145,6 @@ org.slf4j:slf4j-api:2.0.17=spotbugsSlf4j
 org.slf4j:slf4j-api:2.0.20=compileClasspath,runtimeClasspath,spotbugs,testCompileClasspath,testRuntimeClasspath,tracingCompileClasspath,tracingRuntimeClasspath
 org.slf4j:slf4j-simple:2.0.17=spotbugsSlf4j
 org.slf4j:slf4j-simple:2.0.20=checkstyle
-org.springframework.ai:spring-ai-bom:2.0.3=annotationProcessor,compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath,tracingCompileClasspath,tracingRuntimeClasspath
 org.springframework.boot:spring-boot-actuator-autoconfigure:4.1.3=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework.boot:spring-boot-actuator:4.1.3=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework.boot:spring-boot-autoconfigure:4.1.3=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath,tracingCompileClasspath,tracingRuntimeClasspath

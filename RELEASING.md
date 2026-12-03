@@ -42,7 +42,7 @@ Every artifact below is published at the same `platformVersion`.
 |---|---|---|
 | `gradle/build-logic/` | `pl.seniordeveloper.gradle:build-logic` plus plugin markers for `seniordev.java-conventions`, `seniordev.quality-conventions`, `seniordev.spring-modulith-conventions`, `seniordev.sonar-conventions`, `seniordev.nullness-conventions` and `seniordev.settings-conventions` | GitHub Packages (Maven) |
 | `gradle/catalog/` | `pl.seniordeveloper:platform-catalog` | GitHub Packages (Maven) |
-| `gradle/bom/` | `pl.seniordeveloper:platform-bom` | GitHub Packages (Maven) |
+| `gradle/bom/` | `pl.seniordeveloper:platform-bom` and `pl.seniordeveloper:platform-core-bom` | GitHub Packages (Maven) |
 | `gradle/test-fixtures/` | `pl.seniordeveloper:platform-test-fixtures` | GitHub Packages (Maven) |
 | `gradle/observability-starter/` | `pl.seniordeveloper:platform-observability-starter` | GitHub Packages (Maven) |
 | `frontend/packages/tsconfig/` | `@seniordeveloper-pl-dominik-sienkiewicz/tsconfig` | GitHub Packages (npm) |
@@ -150,13 +150,14 @@ automatically. [GitHub workflow triggers](https://docs.github.com/en/actions/how
 
 ### Reviewing and publishing updates
 
-1. Renovate opens dependency PRs. The daily workflow refreshes affected Gradle locks and checksums,
-   the backend stack snapshot and the pnpm lockfile. It attaches the resulting files to the PR only
-   if the head still matches the revision it prepared. The workflow summary lists advisory IDs for
-   security PRs.
-2. Review the generated files and CI on the latest PR head before merging. After a successful
-   rebase, review the regenerated files and the new CI run. If a branch moves while the workflow
-   prepares it, use the next scheduled run or dispatch the daily workflow again. If a maintainer
+1. Renovate prepares frontend updates before committing them. Its allowlisted task uses the updated
+   workspace's pinned pnpm to refresh the lockfile and synchronizes the compatibility matrix. For
+   catalog PRs, the daily workflow generates Gradle locks, verification metadata and the compatibility
+   row in a read-only job, then attaches the files only if the PR head still matches the prepared
+   revision. The workflow summary lists advisory IDs for security PRs.
+2. Review the generated files, Renovate's artifact status if reported, and CI on the latest PR head
+   before merging. After a successful rebase, review the regenerated files and the new CI run. If a
+   branch moves during preparation, wait for the next run or dispatch the workflow again. If a maintainer
    has edited the branch, regenerate and review the affected files there before merging.
    Review migration impact on upstream major updates and put any required consumer action in a
    `Consumer-Action:` trailer on the merge commit.
@@ -280,43 +281,64 @@ To publish an existing tag again, run **Actions → Release (version tag) → Ru
 tag. A dispatch from a branch fails, because a release runs only from the tag that equals
 `platformVersion`. Read the idempotency rules below first.
 
+## Independent deployment tags
+
+The `deploy-vX.Y.Z` channel versions [image verification and promotion](docs/reusable-workflows.md#verify-imageyml).
+It takes a commit from `main` to an exact Git tag without publishing Maven or npm artifacts. Apply
+the updated `release-tags` ruleset through the [repository-settings procedure](#repository-settings)
+before creating the first tag. The script checks that the rule prevents moves and deletion.
+
+On a clean checkout of the current GitHub `main`, wait for the **Deployment checks** workflow on
+that commit, then check the candidate and publish when ready:
+
+```bash
+./scripts/release-deployment.sh 1.0.0
+./scripts/release-deployment.sh 1.0.0 --push
+```
+
+In the consumer, select the exact deployment tag and review the new signer identity before promotion.
+`platform-bump` keeps the deployment pin. To check a consumer against the contract at that tag, run
+from the consumer checkout with the current `platform-workflows-check` installed:
+
+```bash
+deploy_tag=deploy-v1.0.0
+deployment_contract=$(mktemp)
+gh api -H 'Accept: application/vnd.github.raw+json' \
+  "repos/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/contents/templates/tests/fixtures/workflow-contract.txt?ref=$deploy_tag" \
+  > "$deployment_contract" &&
+  platform-workflows-check --ref "$deploy_tag" --contract "$deployment_contract"
+rm -f "$deployment_contract"
+```
+
 ## What `release.yml` does
 
 1. **`version`** reads `platformVersion` from `gradle/build-logic/gradle.properties` and fails
    unless the run started from the tag `v<platformVersion>`, so every published version has its
    tag and every tag has its version.
-2. **`verify`** runs the full CI (`ci.yml`) on the tagged commit. It must be green before anything
-   is published.
-3. **`gradle`** and **`npm`** then run in parallel. One can fail while the other succeeds, so a
-   release can be complete in one registry and missing in the other. Check both jobs before you
-   announce a release. Each attests the files it publishes with `actions/attest`: SLSA build
-   provenance for every jar and the catalog TOML the `gradle` job uploaded, and for every npm
-   tarball, which the `npm` job packs, attests and then publishes, so the attested digest is the one
-   in the registry. Consumers verify them as [docs/consuming.md](docs/consuming.md#verifying-provenance)
-   shows.
+2. **`verify`** runs full CI on the tagged commit. **`stage-maven`** runs alongside it with no
+   package-write token. It stages the Maven files, validates the POMs and Gradle metadata, and
+   builds the Spring starter from the zip with an empty Gradle home and no `GITHUB_TOKEN`.
+3. **`gradle`** downloads the immutable staged archive and publishes the files without rebuilding.
+   Up to three Maven coordinates publish in parallel, with the plugin markers following the main
+   plugin artifact. **`npm`** packs and publishes npm tarballs in parallel with Maven. Both jobs
+   wait for full CI and the Maven stage, then attest the exact files they publish.
+   See [verifying provenance](docs/consuming.md#verifying-provenance).
 4. **`github-release`**, also after both publish jobs, creates the GitHub Release `vX.Y.Z` titled
    "Platform X.Y.Z". Its notes are the version's CHANGELOG.md section, extracted by
    `scripts/changelog-section.sh`, plus a link to the diff from the previous version. A re-run
    leaves an existing Release alone.
-6. **`verify-published`**, after both publish jobs, fails unless every artifact carries the
-   version: the main build-logic artifact, the marker of every convention plugin, the package of every
-   module in `gradle/maven-modules.txt` and every npm package not marked `private`. The publish jobs
-   skip versions that already exist, so this is the one place that proves the release is complete.
-7. **`verify-consumable`**, after `verify-published`, resolves the release the way a consumer does,
+5. **`verify-published`** checks every Maven coordinate listed by staging and every public npm package
+   for the released version.
+6. **`verify-consumable`**, after `verify-published`, resolves the release the way a consumer does,
    from GitHub Packages with an empty Gradle home and no `-PplatformRepository`
    (`scripts/verify-consumable.sh`). Copies of the `java-library` and `spring-app` starters pinned to
    the version resolve the settings plugin, every convention plugin marker, the catalog's variant and
    test-fixtures; every public npm package installs at the version and ships the
    files its `main`, `bin` and `exports` name. Each resolution gets one retry, and the job summary
    lists every npm integrity. A failure points at [the rollback runbook](docs/runbooks/rollback.md).
-8. **`release-assets`**, after `github-release`, attaches the release as files to the GitHub Release
-   (`scripts/release-assets.sh`): `platform-maven-repo-X.Y.Z.zip`, a Maven repository of every module
-   in `gradle/maven-modules.txt` published to a local directory, the npm tarballs packed from the registry, and
-   `SHA256SUMS`, all attested, with the attestation's Sigstore bundle as
-   `platform-X.Y.Z-assets.sigstore.json`, the signature file OpenSSF Scorecard's Signed-Releases check looks
-   for. **`verify-bundle`** then builds the `spring-app` starter from the zip
-   alone, with an empty Gradle home and no `GITHUB_TOKEN`
-   ([README](README.md#try-it-without-credentials)).
+7. **`release-assets`** attaches the staged Maven zip, npm tarballs from the registry, `SHA256SUMS`
+   and the Sigstore attestation bundle to the GitHub Release. **`verify-bundle`** downloads the
+   published zip and verifies its checksum and attestation against the release workflow, tag and SHA.
 
 A red job stops every job after it. A tag on a commit with red CI publishes nothing and
 creates no GitHub Release.
@@ -326,22 +348,14 @@ creates no GitHub Release.
 Versions are immutable on GitHub Packages: a published version cannot be overwritten. A broken
 release is fixed by releasing a new version, or by deleting the broken version and re-running.
 
-**Maven (`gradle` job).** Before each module, the job asks the GitHub Packages API whether the
-version already exists.
+**Maven (`gradle` job).** The publisher checks every staged file at the coordinate in GitHub Packages.
+A complete byte-for-byte match is skipped. An absent coordinate is published. A partial coordinate,
+a byte mismatch or a publish error fails the job. See the [rollback runbook](docs/runbooks/rollback.md)
+for recovery. Prefer re-running the failed jobs so they can reuse the existing staged archive.
 
-- If it exists, the whole module is skipped. `build-logic` is checked by its
-  `seniordev.settings-conventions` plugin marker, not by its main artifact: the main artifact is
-  uploaded first and can exist while the markers are missing, and the settings marker is the
-  artifact a consumer resolves first.
-- If it does not exist, the module is published and **any failure is fatal, including HTTP 409**.
-  A 409 on the `.pom` makes Gradle stop the module before it uploads the Gradle Module Metadata
-  (`.module`), which leaves an artifact without its catalog or plugin variant. Consumers then fail
-  with "No matching variant". Swallowing the 409 is what broke `platform-catalog:1.3.4`.
-
-Re-running after a successful Maven publish is safe: every module is skipped. **Re-running after a
-failed Maven publish is not.** If any file of the failed module was uploaded, the pre-check sees the
-version, skips the module and leaves the incomplete artifact in place. Before re-running, delete
-that version of the affected package on GitHub Packages, or release a higher version instead.
+The Maven publishing job shares a concurrency group across release tags because different versions
+update the same registry metadata. Wait for the previous publication before cutting another tag.
+GitHub Actions allows one pending job in this group by default.
 
 **npm (`npm` job).** Each package is handled on its own:
 

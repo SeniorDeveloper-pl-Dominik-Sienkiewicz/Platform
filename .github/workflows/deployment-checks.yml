@@ -1,0 +1,28 @@
+name: Deployment checks
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check image verification and GitOps promotion
+        run: |
+          bash templates/tests/verify-image.test.sh
+          bash templates/tests/deployment-channel.test.sh
+          bash scripts/promote-image.test.sh
+      - name: Check reusable workflow contracts and action pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash templates/tests/workflow-contract.test.sh
+          bash scripts/check-action-pins.sh
