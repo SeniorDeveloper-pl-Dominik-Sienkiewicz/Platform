@@ -118,7 +118,6 @@ jobs:
       # Proweniencja (N-REL-16): jary i TOML katalogu Platform z cache Gradle'a muszą mieć atestację release.yml Platform,
       # czyli pochodzić z jego wydania, nie z podmienionego rejestru; od wydania po 2.1.0 także POM i .module (platform-bom
       # niesie ograniczenia i podłogi CVE). Starsze wydania metadanych nie atestowały, więc ich metadane przechodzą.
-      # Blok testuje templates/tests/backend-ci-provenance.test.sh.
       - name: Verify the provenance of the Platform artifacts
         if: ${{ inputs.verify-provenance }}
         env:
@@ -176,7 +175,7 @@ jobs:
 
       # Zdrowie testów (N-REL-13), także na zielonym buildzie: testy, które przeszły dopiero po powtórzeniu
       # (PLATFORM_TEST_RETRY=detect), wynik quarantineTest, gdy wołający go uruchomił, i terminy kwarantanny
-      # z platformQuarantineCheck. Tylko python3 z runnera; blok testuje templates/tests/ci-test-health.test.sh.
+      # z platformQuarantineCheck. Tylko python3 z runnera.
       - name: Summarise flaky and quarantined tests
         if: ${{ !cancelled() }}
         run: |
@@ -234,7 +233,7 @@ jobs:
 
       # Zwięzły obraz porażki bez pobierania artefaktu (widać go w `gh run view`): nieudane testy i naruszenia
       # Checkstyle ze wszystkich modułów jako adnotacje (z limitem poniżej progu GitHuba) i tabela w podsumowaniu
-      # joba, plus sekcja „What went wrong” Gradle. Tylko python3 z runnera; blok testuje templates/tests/ci-digest.test.sh.
+      # joba, plus sekcja „What went wrong” Gradle. Tylko python3 z runnera.
       - name: Summarise the failures
         if: ${{ failure() }}
         env:
@@ -322,8 +321,7 @@ jobs:
           PY
 
   # Dowód czerwieni (TDD): commit `fix:` musi nieść test, który pada na kodzie produkcyjnym rodzica. Testy z commita,
-  # `src/main` i `.github/workflows` z rodzica; gałąź jest zielona w każdym commicie, więc czerwień widać tylko tak. Blok testuje
-  # templates/tests/backend-ci-red-proof.test.sh.
+  # `src/main` i `.github/workflows` z rodzica; gałąź jest zielona w każdym commicie, więc czerwień widać tylko tak.
   red-proof:
     name: Red-proof of fix commits
     if: ${{ inputs.red-proof && github.event_name == 'pull_request' }}

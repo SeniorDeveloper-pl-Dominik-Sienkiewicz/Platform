@@ -6,7 +6,7 @@
 #   npm:    każda publiczna paczka z frontend/packages instaluje się w <version> i zawiera pliki, które deklaruje
 #           (main, bin, exports); integralność trafia do podsumowania joba.
 # Pierwsza próba każdego rozwiązania dostaje jedną powtórkę: GitHub Packages bywa chwilę za świeżą publikacją.
-# Woła go job verify-consumable w release.yml; test: templates/tests/verify-consumable.test.sh.
+# Woła go job verify-consumable w release.yml.
 set -uo pipefail
 version=${1:?Usage: verify-consumable.sh <version>}
 root=$(cd "$(dirname "$0")/.." && pwd)

@@ -109,7 +109,7 @@
     },
     {
       "customType": "regex",
-      "description": "The digest-pinned Snyk image; deploy.yml and container-scan.yml move in one pull request (templates/tests/snyk-image-pin.test.sh).",
+      "description": "The digest-pinned Snyk image; deploy.yml and container-scan.yml move in one pull request.",
       "managerFilePatterns": ["/^\\.github/workflows/(deploy|container-scan)\\.yml$/"],
       "matchStrings": ["SNYK_IMAGE: (?<depName>[a-z0-9./-]+):(?<currentValue>[a-z0-9.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "datasourceTemplate": "docker"

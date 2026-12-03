@@ -92,7 +92,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Blok testuje templates/tests/upstream-canary.test.sh.
       - name: Name the next toolchain
         id: next
         run: |
@@ -119,7 +118,7 @@ jobs:
           java-version: "27"
       # Checkstyle biegnie na toolchainie kanonu (init script), bo worker procesowy Gradle nie odtwarza parametrów na
       # JDK 28-ea+24 (gradle/gradle#39837). Checkstyle czyta źródła, więc kompilacja, testy, JaCoCo i SpotBugs zostają
-      # na następnym JDK. Blok testuje templates/tests/upstream-canary.test.sh.
+      # na następnym JDK.
       - name: Build the java-library starter on the next toolchain
         id: build
         if: ${{ steps.next-jdk.outcome == 'success' }}
@@ -147,7 +146,7 @@ jobs:
           # <<< next-jdk-starter-build
       # SpotBugs jest report-only (ADR-0005), więc bajtkod, którego nie czyta, kończy się "exit code 4" przy zielonym
       # buildzie. Ten sam warunek co PlatformConsumerFunctionalTest.assertAnalyzersReadTheBytecode dla toolchainu kanonu;
-      # nieznany pakiet w ramkach stosu też failuje. Blok testuje templates/tests/upstream-canary.test.sh.
+      # nieznany pakiet w ramkach stosu też failuje.
       - name: Check that every tool reads the next toolchain's bytecode
         id: bytecode
         if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}

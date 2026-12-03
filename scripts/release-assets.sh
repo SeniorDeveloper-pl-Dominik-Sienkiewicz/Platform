@@ -6,7 +6,6 @@
 #   tarballe npm każdej publicznej paczki — `npm pack` z rejestru, czyli bajty, które atestował job npm;
 #   SHA256SUMS wszystkich plików.
 # Release przekazuje gotowy zip; bez niego powstaje repozytorium modułów z gradle/maven-modules.txt.
-# Test: templates/tests/release-assets.test.sh.
 set -euo pipefail
 version=${1:?Usage: release-assets.sh <version> <out-dir>}
 out=${2:?Usage: release-assets.sh <version> <out-dir>}

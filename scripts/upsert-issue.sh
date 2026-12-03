@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # upsert-issue.sh <title> <body-file> — jedno otwarte issue na tytuł: tworzy je, a kolejny raz dopisuje komentarz,
-# zamiast mnożyć duplikaty. Woła go upstream-canary.yml (gh z GH_TOKEN i GH_REPO); test: templates/tests/upsert-issue.test.sh.
+# zamiast mnożyć duplikaty. Woła go upstream-canary.yml (gh z GH_TOKEN i GH_REPO).
 set -euo pipefail
 title=${1:?Usage: upsert-issue.sh <title> <body-file>}
 body=${2:?Usage: upsert-issue.sh <title> <body-file>}

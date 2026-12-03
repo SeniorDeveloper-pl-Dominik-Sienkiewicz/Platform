@@ -21,9 +21,9 @@ types and defaults are described in the workflow files themselves (every input h
   slower; GitHub's own default is 360 minutes.
 - **Contract changes are announced.** A new permission, input, secret or changed default is a
   consumer action: it ships in a MINOR release with a **Consumer action required** entry in
-  [CHANGELOG.md](../CHANGELOG.md). `templates/tests/workflow-contract.test.sh` fails Platform's CI
-  when the contract changes without updating its snapshot; copy the snapshot to
-  `frontend/packages/versions/workflow-contract.txt` too, which `platform-workflows-check` reads.
+  [CHANGELOG.md](../CHANGELOG.md). Update the contract snapshot `templates/tests/fixtures/workflow-contract.txt`
+  with it and copy the snapshot to `frontend/packages/versions/workflow-contract.txt`, which
+  `platform-workflows-check` reads.
 - **Check your callers.** `npx platform-workflows-check` (from `frontend/`, with
   `@seniordeveloper-pl-dominik-sienkiewicz/versions` installed) holds every caller in `.github/workflows/` to this
   contract: permissions, inputs, required inputs and secrets. `platform-bump` runs it against the
@@ -438,8 +438,7 @@ crossed releases affects this repository, what it does not use, and what needs a
   `.github/workflows/platform-bump.yml`. It runs every Monday at 06:00 UTC and on `workflow_dispatch`, optionally with
   a `version`. Set its tag to your Platform pin once; from then on every bump moves it with the other workflow
   references, so the caller needs no placeholder. Create the repository secrets `PLATFORM_BUMP_TOKEN` (see
-  `bump_token`) and `GPR_TOKEN` (see `gpr_token`). `templates/tests/platform-bump-caller.test.sh` holds the template
-  to the contract below.
+  `bump_token`) and `GPR_TOKEN` (see `gpr_token`).
 
 <!-- include: templates/github/workflows/platform-bump.yml#L5-L31 -->
 ```yaml

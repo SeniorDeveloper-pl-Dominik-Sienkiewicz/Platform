@@ -16,8 +16,8 @@ checks from the same Git tag.
 [![Latest version](https://img.shields.io/github/v/tag/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform?filter=v*.*.*&sort=semver&label=version)](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tags)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Reviewing this repository?** Start with [the tour](docs/tour.md): nine stops, each a problem, the code that
-solves it and the guard that keeps it solved, with [incident notes](docs/notes/) behind several of them.
+**Reviewing this repository?** Start with [the tour](docs/tour.md): nine stops, each a problem and the code that
+solves it, most with the guard that keeps it solved, with [incident notes](docs/notes/) behind several of them.
 
 > Registry: **GitHub Packages** (Maven + npm). Frontend workspaces: **pnpm** in this repository;
 > consumers use **npm** with a committed `package-lock.json`, because `frontend-ci` runs `npm ci`
@@ -431,8 +431,7 @@ Everything a consumer or an outside reader sees is in English: this README, `doc
 the `templates/**` READMEs, the pull request templates, package descriptions, workflow
 input descriptions, the messages of every gate, and the output, step names and task descriptions of the
 scripts, workflows and plugins. Polish appears only in CLAUDE.md and in code and workflow comments, which are
-written for the maintainer; `templates/tests/english-output.test.sh` fails on Polish anywhere else in the
-scripts, workflows and sources.
+written for the maintainer.
 
 ## Requirements
 

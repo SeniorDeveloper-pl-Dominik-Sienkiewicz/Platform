@@ -17,7 +17,7 @@ consumer's `AGENTS.md`.
 | `frontend/packages/` | the npm packages; `versions/versions.json` is the single source of the frame's frontend versions |
 | `ios/`, `android/` | the XcodeGen defaults, SwiftLint and Swift format rules, Android Lint policy and consumer check scripts |
 | `.github/workflows/` | the reusable workflows consumers call, and Platform's own CI and release |
-| `templates/` | files consumers copy byte for byte, with their tests in `templates/tests/` |
+| `templates/` | files consumers copy byte for byte |
 | `docs/` | maintained documentation; `docs/adr/` holds the decisions, `docs/runbooks/` the procedures |
 
 ## Hard rules
@@ -53,7 +53,7 @@ consumer's `AGENTS.md`.
 
 `platform-bump` writes the block below into the `AGENTS.md` of every consumer, with `{{VERSION}}` filled in as the
 release it bumps to (`frontend/packages/versions/bin/sync-agents-block.py`). Its source is
-`templates/agents/platform-block.md`; this copy must stay identical, which `templates/tests/agent-docs.test.sh` checks.
+`templates/agents/platform-block.md`; this copy must stay identical.
 
 <!-- BEGIN platform-agents v{{VERSION}} (managed by platform-bump; edits inside these markers are replaced) -->
 

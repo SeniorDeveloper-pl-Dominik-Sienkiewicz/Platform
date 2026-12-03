@@ -2,7 +2,7 @@
 # check-action-pins.sh [katalog-repo] — każda akcja przypięta po SHA w śledzonych plikach YAML wskazuje commit,
 # na który rozwija się tag z jej komentarza `# vX.Y.Z`. SHA obiektu annotated taga runner Actions rozwija sam,
 # ale weryfikacja OpenSSF Scorecard (publish_results) odrzuca go jako „imposter commit”, a inny SHA niż tag
-# kłamie w komentarzu. Pyta GitHub przez `gh api` (w CI z GH_TOKEN); test: scripts/check-action-pins.test.sh.
+# kłamie w komentarzu. Pyta GitHub przez `gh api` (w CI z GH_TOKEN).
 set -euo pipefail
 root=$(cd "${1:-$(dirname "$0")/..}" && pwd)
 cd "$root"

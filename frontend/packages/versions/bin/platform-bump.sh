@@ -360,7 +360,7 @@ if [[ -z "$TARGET" ]]; then
   done
   # Bez argumentu: najnowsze wydanie BIEŻĄCEGO majora; nowy MAJOR tylko jawnie (ADR-0002).
   python3 - "$VERSIONS_JSON" "$CURRENT" "$YANKED_FILE" ${extra_pages[@]+"${extra_pages[@]}"} > "$SNAPSHOT/choice" <<'PY'
-# platform-bump:target — marker wycinania dla frontend/packages/versions/test/release-notes.test.sh
+# platform-bump:target
 import json, re, sys
 
 versions_path, current = sys.argv[1], sys.argv[2]
@@ -464,7 +464,7 @@ fi
 if [[ "$RELEASE_NOTES_READ" == true ]]; then
   echo "==> Release notes from $CURRENT to $TARGET:"
   python3 - "${RELEASE_PAGES[0]}" "$CURRENT" "$TARGET" "$ACTIONS_FILE" "${RELEASE_PAGES[@]:1}" <<'PY'
-# platform-bump:notes — marker wycinania dla frontend/packages/versions/test/release-notes.test.sh
+# platform-bump:notes
 import json, re, sys
 
 # Pierwsza strona listy wydań, potem kolejne strony (argv[5:]).
@@ -559,7 +559,7 @@ fi
 
 # --- Backend: pin platformy żyje TYLKO w settings.gradle.kts (settings plugin + catalog)
 #     i settings-gradle.lockfile; conventions w build.gradle.kts są BEZ wersji (classpath settings). ---
-# platform-bump:backend-pins — test: frontend/packages/versions/test/backend-literal-pins.test.sh
+# platform-bump:backend-pins
 if [[ -f backend/settings.gradle.kts ]]; then
   sed -i.bak -E \
     -e "s#(pl\.seniordeveloper:platform-catalog:)[0-9]+\.[0-9]+\.[0-9]+#\1$TARGET#" \
@@ -589,7 +589,7 @@ fi
 # --- Frontend: piny pakietów Platform i kanon z wydania docelowego ---
 if [[ -f frontend/package.json ]]; then
   python3 - "$TARGET" "$PLATFORM_NPM_PACKAGES" <<'PY'
-# platform-bump:pins — marker wycinania dla frontend/packages/versions/test/apply-canon.test.sh
+# platform-bump:pins
 import json,sys
 
 # npm `overrides`: wartość to wersja (string) albo zagnieżdżony obiekt zawężający kontekst.
@@ -619,12 +619,12 @@ PY
   TMPD="$(mktemp -d)"
   TARGET_PACKAGE="$TMPD"
   # Tylko brak wydania (E404/ETARGET) jest ostrzeżeniem; 401, sieć i reszta zatrzymują bump z komunikatem npm,
-  # bo cicho pominięty kanon wychodzi dopiero jako dryf w CI (test: frontend/packages/versions/test/npm-pack-errors.test.sh).
+  # bo cicho pominięty kanon wychodzi dopiero jako dryf w CI.
   if ( cd frontend && GITHUB_TOKEN="$TOKEN" npm pack "@$TARGET_SCOPE/versions@$TARGET" --pack-destination "$TMPD" >/dev/null 2>"$TMPD/pack.err" ); then
     verify_provenance "$TMPD/$TARGET_SCOPE-versions-$TARGET.tgz"
     tar -xzf "$TMPD/$TARGET_SCOPE-versions-$TARGET.tgz" -C "$TMPD"
     python3 - "$TMPD/package/versions.json" <<'PY'
-# platform-bump:canon — marker wycinania dla frontend/packages/versions/test/apply-canon.test.sh
+# platform-bump:canon
 import json,sys
 
 # npm `overrides`: wartość to wersja (string) albo zagnieżdżony obiekt zawężający kontekst

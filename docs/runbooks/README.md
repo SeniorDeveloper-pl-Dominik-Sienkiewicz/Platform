@@ -1,7 +1,7 @@
 # Runbooks
 
 Step-by-step procedures that span Platform and its consumers. Each lists its preconditions, numbered commands and
-a check that proves it is done. `templates/tests/agent-docs.test.sh` fails when a command, task, bin or path
+a check that proves it is done. `scripts/check-agent-docs.py` fails when a command, task, bin or path
 named here no longer exists.
 
 | Runbook | Where it runs |

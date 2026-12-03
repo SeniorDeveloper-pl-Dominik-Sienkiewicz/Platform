@@ -68,12 +68,12 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `build` | MUST | **Met** | Gradle wrappers and pnpm build everything from source ([local development](local-development.md)); [`ci.yml`](../.github/workflows/ci.yml) rebuilds on every push and pull request. |
 | `build_common_tools` | SUGGESTED | **Met** | Gradle and pnpm. |
 | `build_floss_tools` | SHOULD | **Met** | JDK, Gradle, Node and pnpm are all FLOSS. |
-| `test` | MUST | **Met** | JUnit suites in the Java modules, Vitest in `frontend/`, and shell tests in [`templates/tests/`](../templates/tests/); how to run them is in [CONTRIBUTING](../CONTRIBUTING.md#the-gate). |
-| `test_invocation` | SHOULD | **Met** | `./gradlew test`, `pnpm test` and `bash templates/tests/<name>.test.sh`. |
-| `test_most` | SUGGESTED | **Owner action** | The four published Java modules gate JaCoCo coverage at 0.88 to 0.95 (`coverageMinimum` in each `gradle.properties`) and every script has a test, but frontend and workflow coverage is not measured. Answer Met only if that counts as most. |
+| `test` | MUST | **Met** | JUnit suites in the Java modules and Vitest in `frontend/`; how to run them is in [CONTRIBUTING](../CONTRIBUTING.md#the-gate). |
+| `test_invocation` | SHOULD | **Met** | `./gradlew test` and `pnpm test`. |
+| `test_most` | SUGGESTED | **Owner action** | The four published Java modules gate JaCoCo coverage at 0.88 to 0.95 (`coverageMinimum` in each `gradle.properties`), but frontend and workflow coverage is not measured and shell scripts have no tests. Answer Met only if that counts as most. |
 | `test_continuous_integration` | SUGGESTED | **Met** | [`ci.yml`](../.github/workflows/ci.yml) runs the test suites on each push to `main`, each pull request and every Monday. |
 | `test_policy` | MUST | **Met** | [CONTRIBUTING](../CONTRIBUTING.md) "Rules a change must follow": new functionality comes with tests that cover it, and a bug fix starts with a regression test. The coverage thresholds (`coverageMinimum` 0.88 to 0.95) enforce it in the four published Java modules. |
-| `tests_are_added` | MUST | **Met** | Recent features carry their guard, for example [`ci-frontend-image.test.sh`](../templates/tests/ci-frontend-image.test.sh) with the frontend image build. |
+| `tests_are_added` | MUST | **Met** | Recent features carry their guard, for example [`PlatformBomProfileFunctionalTest`](../gradle/build-logic/src/test/kotlin/pl/seniordeveloper/gradle/PlatformBomProfileFunctionalTest.kt) with the optional Spring AI management of new Spring consumers. |
 | `tests_documented_added` | SUGGESTED | **Met** | The rule is in the change instructions: [CONTRIBUTING](../CONTRIBUTING.md) and the checklist of Platform's [pull request template](../.github/pull_request_template.md). |
 | `warnings` | MUST | **Met** | Checkstyle and Spotless in the Java modules, ESLint and Prettier in the frontend, ShellCheck over every tracked script (the `shellcheck` job of [`ci.yml`](../.github/workflows/ci.yml)). |
 | `warnings_fixed` | MUST | **Met** | Checkstyle runs with `maxWarnings=0`, so a warning fails `check`; a ShellCheck finding fails its CI job. |

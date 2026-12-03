@@ -40,7 +40,7 @@ publish_gradle() {
   )
 }
 
-# Lista i kolejność z gradle/maven-modules.txt (pilnuje templates/tests/maven-modules.test.sh), jak w ci.yml i release.yml.
+# Lista i kolejność z gradle/maven-modules.txt, jak w ci.yml i release.yml.
 # stdin z /dev/null: Gradle nie zje reszty listy, którą czyta pętla.
 while read -r module; do
   publish_gradle "$module" < /dev/null

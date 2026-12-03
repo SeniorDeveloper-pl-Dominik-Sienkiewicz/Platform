@@ -45,7 +45,7 @@ git ls-files -z '*.sh' | xargs -0 shellcheck -x --severity=warning
 actionlint
 ```
 
-The test suites (`./gradlew test` in a Gradle module, `pnpm test` in `frontend/`, `templates/tests/*.test.sh`)
+The test suites (`./gradlew test` in a Gradle module, `pnpm test` in `frontend/`)
 run in CI; run the ones your change affects when you can. A gate failure names its code, explained in
 [docs/gates.md](docs/gates.md).
 

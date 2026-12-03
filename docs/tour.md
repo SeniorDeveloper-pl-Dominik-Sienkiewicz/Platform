@@ -1,7 +1,7 @@
 # A reviewer's tour of Platform
 
-Nine stops, each a problem a shared platform has to solve, the code that solves it here and the guard
-that keeps it solved. Read it at a release tag (`https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/vX.Y.Z/docs/tour.md`):
+Nine stops, each a problem a shared platform has to solve and the code that solves it here; most also
+name the guard that keeps it solved. Read it at a release tag (`https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/vX.Y.Z/docs/tour.md`):
 every link below is relative, so it then points at that release's code. The incidents behind several
 stops are written up in [`notes/`](notes/); how the repository is built with coding agents is in
 [engineering-with-agents.md](engineering-with-agents.md).
@@ -52,7 +52,7 @@ Conventional Commit and a CHANGELOG section whose consumer actions decide betwee
 [`release.yml`](../.github/workflows/release.yml) publishes only after CI passes on the tag, skips modules
 whose version already exists instead of swallowing a conflict, attests every file, proves that every
 artifact carries the version and that the release resolves as a consumer resolves it, and attaches a
-credential-free bundle. Guard: the `templates/tests/release-*.test.sh` suite. The story behind it:
+credential-free bundle. The story behind it:
 [notes/release-409.md](notes/release-409.md). ADR: [0002](adr/0002-release-and-versioning-contract.md).
 
 ## 6. Coverage counts every test that ran
@@ -76,9 +76,7 @@ overrides it in one place, with the condition for removing it. Guard: `canon-cve
 only what a rebuild recreates: it refuses on uncommitted or irreplaceable ignored files, on a stale
 `origin/main`, on a protected branch and on a second run in parallel, and deletes the branch only if its tip
 did not move. [`worktree-new.sh`](../templates/worktree-new.sh) and
-[`worktree-status.sh`](../templates/worktree-status.sh) cover the start of the same lifecycle. Guard:
-[`merge.test.sh`](../templates/tests/merge.test.sh) and
-[`worktree-lifecycle.test.sh`](../templates/tests/worktree-lifecycle.test.sh).
+[`worktree-status.sh`](../templates/worktree-status.sh) cover the start of the same lifecycle.
 
 ## 9. A machine shared by agents
 
