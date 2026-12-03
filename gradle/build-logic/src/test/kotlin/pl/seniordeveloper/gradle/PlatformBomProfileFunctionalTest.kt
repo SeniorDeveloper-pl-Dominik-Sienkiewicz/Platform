@@ -1,6 +1,5 @@
 package pl.seniordeveloper.gradle
 
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -17,17 +16,36 @@ class PlatformBomProfileFunctionalTest {
 		properties.writeText(
 			properties.readLines().filterNot { it.startsWith("platformSpringAi=") }.joinToString("\n", postfix = "\n"),
 		)
-		val managed = consumer.runner("dependencyManagement").build().output
+		val dependencies = runtimeDependencies(consumer)
 
-		assertTrue(managed.contains("org.springframework.ai:spring-ai-model"), managed)
+		assertResolved(dependencies, springAiModel, "springAi")
 	}
 
 	@Test
 	fun `the core profile leaves Spring AI unmanaged while keeping Spring Boot and security floors`() {
-		val managed = ConsumerFixture(directory, "spring-app").runner("dependencyManagement").build().output
+		val dependencies = runtimeDependencies(ConsumerFixture(directory, "spring-app"))
 
-		assertFalse(managed.contains("org.springframework.ai:spring-ai-model"), managed)
-		assertTrue(managed.contains("org.springframework.boot:spring-boot-starter"), managed)
-		assertTrue(managed.contains("org.apache.tomcat.embed:tomcat-embed-core"), managed)
+		assertTrue(dependencies.lineSequence().any { springAiModel in it && it.endsWith(" FAILED") }, dependencies)
+		assertResolved(dependencies, "org.springframework.boot:spring-boot-starter", "springBoot")
+		assertResolved(dependencies, "org.apache.tomcat.embed:tomcat-embed-core", "tomcat")
+	}
+
+	private fun runtimeDependencies(consumer: ConsumerFixture): String {
+		consumer.appendToBuildScript("dependencies { implementation(\"$springAiModel\") }")
+		return consumer.runner("dependencies", "--configuration", "runtimeClasspath").build().output
+	}
+
+	private fun assertResolved(
+		dependencies: String,
+		coordinate: String,
+		versionKey: String,
+	) {
+		val version = System.getProperty("platform.canon.$versionKey")
+		val resolved = Regex("""${Regex.escape(coordinate)}(?: -> |:)${Regex.escape(version)}(?:\s|$)""")
+		assertTrue(dependencies.lineSequence().any { resolved.containsMatchIn(it) && !it.endsWith(" FAILED") }, dependencies)
+	}
+
+	private companion object {
+		val springAiModel = "org.springframework.ai:spring-ai-model"
 	}
 }
