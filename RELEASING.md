@@ -151,9 +151,9 @@ automatically. [GitHub workflow triggers](https://docs.github.com/en/actions/how
 ### Reviewing and publishing updates
 
 1. Renovate opens dependency PRs. The daily workflow refreshes affected Gradle locks and checksums,
-   the backend stack snapshot and the pnpm lockfile. It attaches the resulting files to the PR only
-   if the head still matches the revision it prepared. The workflow summary lists advisory IDs for
-   security PRs.
+   the backend stack snapshot, the pnpm lockfile and the pending compatibility row. It attaches the
+   resulting files to the PR only if the head still matches the revision it prepared. The workflow
+   summary lists advisory IDs for security PRs.
 2. Review the generated files and CI on the latest PR head before merging. After a successful
    rebase, review the regenerated files and the new CI run. If a branch moves while the workflow
    prepares it, use the next scheduled run or dispatch the daily workflow again. If a maintainer

@@ -218,8 +218,8 @@ pins the exact tag ([ADR-0002](docs/adr/0002-release-and-versioning-contract.md)
 
 At 04:23 UTC each day, GitHub Actions checks the JVM catalog, frontend canon and GitHub Actions
 pins for stable updates. Renovate opens PRs, and the daily workflow attaches refreshed lockfiles,
-checksums and other derived files to the corresponding PR head. Reviewers check those changes and
-CI on the latest head before merging. The maintainer cuts a Platform release when the reviewed
+checksums and the synchronized compatibility row to the corresponding PR head. Reviewers check those
+changes and CI on the latest head before merging. The maintainer cuts a Platform release when the reviewed
 updates are ready to ship. [Setup and release procedure](RELEASING.md#daily-dependency-releases).
 
 ### From a tag to a consumer pull request
