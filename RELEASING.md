@@ -77,8 +77,8 @@ The GitHub settings this repository depends on are code: `.github/rulesets/*.jso
 and `scripts/repo-settings.sh --apply` to fix it, with `gh` logged in as an admin of the repository.
 It keeps:
 
-- the rulesets: `main` cannot be deleted or force-pushed; release tags `v*.*.*` cannot be deleted or
-  moved, so a published version keeps its source;
+- the rulesets: `main` cannot be deleted or force-pushed; release tags `v*.*.*` and deployment tags
+  `deploy-v*.*.*` cannot be deleted or moved, so a published version keeps its source;
 - secret scanning with push protection, Dependabot alerts without its security-update pull requests
   (`platform-bump` moves versions), private vulnerability reporting, the requirement to pin every
   action by commit SHA, and automatic deletion of merged head branches.
@@ -295,6 +295,15 @@ that commit, then check the candidate and publish when ready:
 ./scripts/release-deployment.sh 1.0.0
 ./scripts/release-deployment.sh 1.0.0 --push
 ```
+
+Deployment tags follow their own numbering ([ADR-0002](docs/adr/0002-release-and-versioning-contract.md), Update of
+2026-12-04): MINOR when a caller must act, PATCH otherwise. Each tag gets a dated row below with its contract change
+and the consumer action. No GitHub Release is created for a deployment tag, because the bump stubs choose their
+target from `releases/latest`. `git rev-parse deploy-vX.Y.Z^{commit}` names the commit of a tag.
+
+| Tag | Date | Contract change | Consumer action |
+|---|---|---|---|
+| `deploy-v1.0.0` | 2026-12-04 | First deployment tag: the `verify-image.yml` contract that Platform 2.7.0 ships, with digest signing and the optional GitOps promotion inputs. | None for existing callers. A caller that opts in selects `@deploy-v1.0.0` and allows its signer identity, `verify-image.yml@refs/tags/deploy-v1.0.0`, in the cluster's admission policy before promotion. |
 
 In the consumer, select the exact deployment tag and review the new signer identity before promotion.
 `platform-bump` keeps the deployment pin. To check a consumer against the contract at that tag, run

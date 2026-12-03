@@ -35,7 +35,9 @@ section below.
 
 - Independent `deploy-vX.Y.Z` refs for `verify-image.yml` and optional GitOps promotion of the
   signed image digest from an application-owned build. Opt-in setup is in
-  [the deployment workflow](docs/reusable-workflows.md#verify-imageyml).
+  [the deployment workflow](docs/reusable-workflows.md#verify-imageyml). Deployment tags have their own
+  numbering and dated notes, starting at `deploy-v1.0.0`, and no GitHub Release
+  ([Independent deployment tags](RELEASING.md#independent-deployment-tags)).
 - `platform-core-bom`, with the catalog alias `libs.platform.core.bom`, for Spring consumers that do not need
   shared Spring AI dependency management. `seniordev.spring-modulith-conventions` selects it with
   `platform.bom.springAi=false` in `gradle.properties`; the default `true` keeps `platform-bom`, and any other
