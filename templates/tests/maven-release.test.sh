@@ -8,6 +8,7 @@ job() { awk -v name="$1" '$0 == "  " name ":" { output=1; next } output && /^  [
 
 grep -qF 'stage-maven-release.sh' <<<"$(job stage-maven)" || fail 'release must stage the Maven repository once'
 grep -qF 'needs: [version, verify, stage-maven]' <<<"$(job gradle)" || fail 'Maven writes must wait for full CI and staged output'
+grep -qF 'needs: [version, verify, stage-maven]' <<<"$(job npm)" || fail 'npm writes must wait for full CI and a usable Maven bundle'
 grep -qF 'steps.stage-artifacts.outputs.artifact-id' <<<"$(job stage-maven)" || fail 'the stage must expose an immutable artifact ID'
 [[ $(grep -cF 'artifact-ids: ${{ needs.stage-maven.outputs.artifact-id }}' "$workflow") -eq 2 ]] \
   || fail 'Maven publication and the public bundle must use the same staged artifact'

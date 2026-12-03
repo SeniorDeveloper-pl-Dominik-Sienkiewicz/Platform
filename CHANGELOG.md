@@ -20,6 +20,27 @@ artifact was published. Its tag was removed and releases continued under the per
 
 ## [Unreleased]
 
+### Consumer action required
+
+- Applications that rely on a versionless Spring AI dependency through the optional Platform
+  test-fixtures or observability starter alone must import the Spring AI BOM explicitly.
+  Existing consumers of the default Spring Modulith convention still receive the Spring AI BOM.
+### Added
+
+- Independent `deploy-vX.Y.Z` refs for `verify-image.yml` and optional GitOps promotion of the
+  signed image digest from an application-owned build. Opt-in setup is in
+  [the deployment workflow](docs/reusable-workflows.md#verify-imageyml).
+- `platform-core-bom` for Spring consumers that do not need shared Spring AI dependency management.
+
+### Changed
+
+- Platform CI selects checks from the diff for PRs and main pushes. Full CI still gates package
+  releases and runs on schedule. The build-logic job runs alongside the other Gradle modules and
+  reports the slowest test classes.
+- The package release stages and validates Maven artifacts alongside CI, publishes the staged files
+  in parallel and reuses the same Maven archive in GitHub Release assets.
+- New Spring starters use the core BOM by default. Application owners can opt in to Spring AI.
+
 ## [2.6.2] - 2026-12-03
 
 ### Consumer action required
