@@ -478,6 +478,60 @@ grep -qF '::warning::' "$tmp/out" || fail 'a failed buildx prune must leave a wa
 echo 'OK: deploy.yml frees the buildx cache, the Grype database and, on GitHub runners, unused toolchains before Trivy'
 )
 
+# --- build-disk ---
+# Miejsce na budowanie obrazów w deploy.yml: obraz image-only z torch i modelami (Guardrails 0.1.0, 2026-12-03)
+# zapełnił dysk runnera GitHuba już przy eksporcie warstw, a krok trivy-disk zwalnia miejsce dopiero po buildach
+# i bramkach Grype. Dlatego pierwszy krok build-push, w każdym trybie, usuwa na runnerze GitHuba narzędzia obrazu,
+# których job nie używa, zanim checkout, JDK, cache i buildy zajmą dysk. Blok jest wycinany między znacznikami
+# i uruchamiany z atrapami sudo i df; na runnerze self-hosted tylko zapisuje wolne miejsce.
+(
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+toolchains=(/usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL)
+
+# --- krok: pierwszy w build-push, bez warunku ---
+disk_step=$(step build-push 'Free the disk for the image builds')
+[[ -n "$disk_step" ]] || fail "build-push must have the step 'Free the disk for the image builds'"
+grep -qE '^        if:' <<< "$disk_step" && fail 'the disk is freed before the builds of every mode, so the step has no condition'
+grep -qF 'continue-on-error' <<< "$disk_step" && fail 'a failure to free the disk must show, not be hidden by continue-on-error'
+disk_line=$(line_of build-push '- name: Free the disk for the image builds')
+first_step=$(grep -nE '^      - ' <<< "$(job build-push)" | head -1 | cut -d: -f1)
+[[ "$disk_line" == "$first_step" ]] \
+  || fail 'the disk is freed in the first step, before the checkout, the toolchains, the caches and the builds take space'
+
+block build-disk > "$tmp/disk.sh"
+[[ -s "$tmp/disk.sh" ]] || fail 'deploy.yml has no build-disk block between its markers'
+
+mkdir -p "$tmp/bin"
+for tool in sudo df; do
+  printf '#!/usr/bin/env bash\nprintf "%%s %%s\\n" %s "$*" >> "$CALLS"\nexit 0\n' "$tool" > "$tmp/bin/$tool"
+  chmod +x "$tmp/bin/$tool"
+done
+free_disk() {
+  : > "$tmp/calls"
+  # Runner GitHuba, na którym biegnie ten test, sam ustawia RUNNER_ENVIRONMENT; ustawiają je tu tylko argumenty.
+  (env -u RUNNER_ENVIRONMENT PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" "$@" bash "$tmp/disk.sh") > "$tmp/out" 2>&1
+}
+calls_of() { grep "^$1 " "$tmp/calls" | cut -d' ' -f2- || true; }
+
+# --- runner GitHuba: nieużywane narzędzia obrazu, wolne miejsce przed i po ---
+free_disk RUNNER_ENVIRONMENT=github-hosted || fail 'the build-disk block must pass on a GitHub-hosted runner'
+[[ "$(calls_of sudo)" == "rm -rf ${toolchains[*]}" ]] \
+  || fail "the unused toolchains of the runner image must be removed in one sudo rm -rf, got: $(calls_of sudo | paste -sd'|' -)"
+[[ "$(calls_of df | paste -sd'|' -)" == '-h /|-h /' ]] || fail 'the free space must be logged before and after'
+[[ "$(head -1 "$tmp/calls")" == 'df -h /' && "$(tail -1 "$tmp/calls")" == 'df -h /' ]] \
+  || fail "the free space must be logged first and last, got: $(paste -sd'|' - < "$tmp/calls")"
+
+# --- runner self-hosted albo nieznany: nic z systemu ---
+free_disk RUNNER_ENVIRONMENT=self-hosted || fail 'the build-disk block must pass on a self-hosted runner'
+[[ -z "$(calls_of sudo)" ]] || fail 'a self-hosted runner is not ours to strip: sudo must never run there'
+free_disk || fail 'the build-disk block must pass without RUNNER_ENVIRONMENT'
+[[ -z "$(calls_of sudo)" ]] || fail 'without RUNNER_ENVIRONMENT the runner is not known to be GitHub-hosted, so sudo must not run'
+
+echo 'OK: deploy.yml frees the unused toolchains of a GitHub runner before it builds any image'
+)
+
 # --- service-images ---
 # Obrazy usług (service-images): katalogi w korzeniu repo konsumenta z Dockerfile i package.json, każdy jako obraz
 # <app>-<katalog> z tagiem = wersja z jego package.json. To obrazy produkcyjne: te same bramki Grype i Trivy co backend

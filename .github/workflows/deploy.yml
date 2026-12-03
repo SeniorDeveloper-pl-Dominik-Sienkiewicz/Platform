@@ -288,6 +288,19 @@ jobs:
       MIGRATE_VER: ${{ needs.versions.outputs.migrate }}
       IMAGE_VER: ${{ needs.versions.outputs.image }}
     steps:
+      # Buildy zapełniają dysk, zanim krok przed Trivy cokolwiek zwolni: obraz image-only Guardrails 0.1.0 (torch
+      # i modele) padł na "no space left on device" przy eksporcie warstw. Dlatego pierwszy krok, w każdym trybie,
+      # usuwa Androida, .NET, GHC i CodeQL z obrazu runnera; job ich nie używa. Tylko na runnerze GitHuba.
+      - name: Free the disk for the image builds
+        run: |
+          # >>> build-disk
+          set -euo pipefail
+          df -h /
+          if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          fi
+          df -h /
+          # <<< build-disk
       # Bez zapisanego tokenu: ten job trzyma packages: write, a dalej buduje kod repo.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
