@@ -362,6 +362,11 @@ val publishFunctionalTestBom =
 	}
 
 tasks.named<Test>("test") {
+	// Dwa forki na runnerze CI, każdy TestKit już ogranicza zagnieżdżone buildy do dwóch workerów.
+	val forks = providers.gradleProperty("platformBuildLogicTestForks").getOrElse("1")
+	require(forks == "1" || forks == "2") { "platformBuildLogicTestForks must be 1 or 2" }
+	maxParallelForks = forks.toInt()
+
 	dependsOn("publishAllPublicationsToFunctionalTestRepository", publishFunctionalTestCatalog, publishFunctionalTestBom)
 	inputs.file(layout.projectDirectory.file("../bom/build.gradle.kts"))
 	val templates = layout.projectDirectory.dir("../../templates/jvm")

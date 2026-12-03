@@ -1,8 +1,7 @@
 name: CI
 
-# Walidacja pushy do main i PR-ów: czy moduły z gradle/maven-modules.txt budują się na JDK 27,
-# czy paczki frontendu instalują się, przechodzą ESLint, tsc (checkJs, deklaracje .d.ts, testy typów)
-# i własne testy oraz czy przechodzą wszystkie śledzone testy skryptów (*.test.sh poza frontend/).
+# PR-y i pushe do main wykonują joby dotknięte zmianą. Pełny zakres pozostaje dla crona,
+# wywołania z wydania, zmiany orkiestracji CI i każdego diffu, którego plan nie umie rozpoznać.
 # Filtr branches jest celowy: bez niego CI odpala się też na tagach (np. v1.3.2).
 # Wydanie nie polega na wyniku pushu do main: release.yml woła ten workflow przez workflow_call
 # (job `verify`) na otagowanym commicie i publikuje dopiero po jego zielonym wyniku.
@@ -15,6 +14,11 @@ on:
   schedule:
     - cron: "0 4 * * 1"
   workflow_call:
+    inputs:
+      full:
+        description: "Run full CI when called by a release or another workflow."
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -25,15 +29,68 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Moduły publikowane do Maven są sprawdzane sekwencyjnie w jednym jobie.
-  # Każdy jest krótki (~40 s), a matrix powielał stały narzut (checkout + setup-java + setup-gradle)
-  # ×3 i naliczał 3 pełne minuty za ~2 min realnej pracy (najgorszy stosunek podatku od zaokrąglania
-  # w całym koncie). Sekwencyjnie w jednym runnerze = jeden narzut zamiast trzech. `fail-fast: false`
-  # zachowane przez `|| fail=1` + `exit $fail` — wszystkie moduły próbują się zbudować, raport zbiorczy.
+  plan:
+    name: Plan checks for the changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      docs: ${{ steps.plan.outputs.docs }}
+      templates: ${{ steps.plan.outputs.templates }}
+      workflows: ${{ steps.plan.outputs.workflows }}
+      renovate: ${{ steps.plan.outputs.renovate }}
+      gradle: ${{ steps.plan.outputs.gradle }}
+      backend_image: ${{ steps.plan.outputs.backend_image }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+      frontend_image: ${{ steps.plan.outputs.frontend_image }}
+      backend_smoke: ${{ steps.plan.outputs.backend_smoke }}
+      api: ${{ steps.plan.outputs.api }}
+      deployment: ${{ steps.plan.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select CI jobs
+        id: plan
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_REF_TYPE: ${{ github.ref_type }}
+          CI_BEFORE: ${{ github.event.before }}
+          CI_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          CI_FULL: ${{ inputs.full }}
+        run: python3 scripts/ci-plan.py >> "$GITHUB_OUTPUT"
+
+  docs:
+    name: Documentation — links, generated sections and contracts
+    needs: plan
+    if: needs.plan.outputs.docs == 'true' && needs.plan.outputs.templates != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check documentation
+        run: |
+          bash templates/tests/doc-links.test.sh
+          bash scripts/docs-gen.test.sh
+          bash templates/tests/agent-docs.test.sh
+          bash templates/tests/readme-inventory.test.sh
+          bash templates/tests/reviewer-tour.test.sh
+
+  # TestKit dominuje czas buildu build-logic. Resztę publikowanych modułów weryfikuje drugi runner.
+  # W obu grupach wszystkie moduły próbują się zbudować, także po porażce innego modułu.
   gradle:
-    name: Gradle — every module of gradle/maven-modules.txt
+    name: Gradle — ${{ matrix.group }}
+    needs: plan
+    if: needs.plan.outputs.gradle == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [build-logic, libraries]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,24 +108,41 @@ jobs:
           echo "org.gradle.java.installations.paths=$TOOLCHAIN_JAVA_HOME" >> "$HOME/.gradle/gradle.properties"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Verify the legacy smoke repository offline
+        if: matrix.group == 'libraries'
         run: bash scripts/test-legacy-smoke-repository.sh
-      - name: Build every module
+      - name: Build the selected modules
+        env:
+          MODULE_GROUP: ${{ matrix.group }}
         run: |
           set -uo pipefail
           fail=0
+          build_options=(--no-daemon)
+          if [[ "$MODULE_GROUP" == build-logic ]]; then
+            build_options+=(-PplatformBuildLogicTestForks=2)
+          fi
+          modules=$(awk -v group="$MODULE_GROUP" '
+            !/^#/ && NF && (($1 == "build-logic") == (group == "build-logic")) { print $1 }
+          ' gradle/maven-modules.txt) || exit 1
+          if [[ -z "$modules" ]]; then
+            echo "::error::No Gradle modules in group $MODULE_GROUP."
+            exit 1
+          fi
           while read -r m; do
             echo "::group::gradle/$m — build"
-            ( cd "gradle/$m" && chmod +x ./gradlew && ./gradlew --no-daemon build ) < /dev/null || fail=1
+            ( cd "gradle/$m" && chmod +x ./gradlew && ./gradlew "${build_options[@]}" build ) < /dev/null || fail=1
             echo "::endgroup::"
-          done < <(awk '!/^#/ && NF { print $1 }' gradle/maven-modules.txt)
+          done <<< "$modules"
           exit $fail
+      - name: Report build-logic test class durations
+        if: always() && matrix.group == 'build-logic'
+        run: python3 scripts/ci-gradle-timings.py gradle/build-logic/build/test-results/test >> "$GITHUB_STEP_SUMMARY"
       # Tylko przy porażce: raport HTML i XML z wyjściem builda TestKit, którego log joba nie mieści.
       # run_attempt w nazwie: artefakty są niezmienne, a ponowiony job biegnie w tym samym run_id.
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: platform-gradle-test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          name: platform-gradle-test-reports-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             gradle/*/build/reports/tests/
             gradle/*/build/test-results/
@@ -79,6 +153,8 @@ jobs:
   # z Platform tego commita (lokalne repo Maven), z actuatorem dołożonym do kopii, bo sam starter go nie ma.
   runtime-image:
     name: Runtime image — templates/Dockerfile.backend
+    needs: plan
+    if: needs.plan.outputs.backend_image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -134,6 +210,8 @@ jobs:
   # Bloki między markerami frontend-image-* uruchamia templates/tests/ci-frontend-image.test.sh.
   frontend-image:
     name: Frontend image — templates/Dockerfile.frontend
+    needs: plan
+    if: needs.plan.outputs.frontend_image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -148,7 +226,7 @@ jobs:
       - name: Did an input of the image change
         id: changes
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ needs.plan.outputs.full == 'true' && 'full' || github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
@@ -339,6 +417,8 @@ jobs:
   # Release woła ci.yml jako `verify`, więc walidacja bramkuje też wydania.
   wrapper-validation:
     name: Gradle wrapper validation
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -351,6 +431,8 @@ jobs:
   # shellcheck jest preinstalowany na ubuntu-latest; --severity=warning: uwagi informacyjne nie bramkują.
   shellcheck:
     name: Shellcheck — every tracked script
+    needs: plan
+    if: needs.plan.outputs.templates == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -365,6 +447,8 @@ jobs:
   # shellcheck jest preinstalowany na ubuntu-latest, więc actionlint sprawdza też bloki `run:`.
   actionlint:
     name: Actionlint — every workflow
+    needs: plan
+    if: needs.plan.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -388,6 +472,8 @@ jobs:
   # scripts/check-action-pins.test.sh (job templates).
   action-pins:
     name: Action pins — commits of their tags
+    needs: plan
+    if: needs.plan.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -403,6 +489,8 @@ jobs:
   # trafiłby do każdego konsumenta przez `extends`. Wersja >= 2 tygodnie od wydania.
   renovate-config:
     name: Renovate — validate the preset and Platform's config
+    needs: plan
+    if: needs.plan.outputs.renovate == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -424,6 +512,8 @@ jobs:
   # Blok testuje templates/tests/smoke-platform-version.test.sh.
   smoke-platform-version:
     name: Smoke Platform version
+    needs: plan
+    if: needs.plan.outputs.backend_smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -484,12 +574,16 @@ jobs:
   # breaking=true. Para łamiąca idzie z fail-on-breaking: false, żeby wynik sprawdzał job niżej, a nie
   # czerwony status. Logikę kroków na stubie pilnuje templates/tests/api-contract.test.sh.
   api-contract-compatible:
+    needs: plan
+    if: needs.plan.outputs.api == 'true'
     uses: ./.github/workflows/api-contract.yml
     with:
       spec-path: templates/tests/fixtures/openapi/compatible.yaml
       base-spec-path: templates/tests/fixtures/openapi/base.yaml
 
   api-contract-breaking:
+    needs: plan
+    if: needs.plan.outputs.api == 'true'
     uses: ./.github/workflows/api-contract.yml
     with:
       spec-path: templates/tests/fixtures/openapi/breaking.yaml
@@ -535,6 +629,8 @@ jobs:
 
   templates:
     name: Templates — script tests
+    needs: plan
+    if: needs.plan.outputs.templates == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -557,10 +653,25 @@ jobs:
           done
           exit $fail
 
+  deployment-image-smoke:
+    name: Deployment — build and run a caller image
+    needs: plan
+    if: needs.plan.outputs.deployment == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and run the caller Dockerfile
+        run: bash scripts/smoke-deployment-image.sh
+
   # Dwie nogi: Node 26 (wersja Platform) i 22.13.0 — dolna granica engines.node paczek, którą konsumenci mogą
   # uruchamiać; bez tej nogi deklarowana granica nigdy nie była wykonywana (N-REL-4).
   frontend:
     name: Frontend (Node ${{ matrix.node }}) — install + lint + typecheck + test
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
