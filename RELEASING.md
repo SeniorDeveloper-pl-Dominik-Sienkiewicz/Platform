@@ -323,7 +323,8 @@ rm -f "$deployment_contract"
 
 1. **`version`** reads `platformVersion` from `gradle/build-logic/gradle.properties` and fails
    unless the run started from the tag `v<platformVersion>`, so every published version has its
-   tag and every tag has its version.
+   tag and every tag has its version. It also fetches `main` and fails unless the tagged commit is
+   on it, so a tag pushed on another branch publishes nothing.
 2. **`verify`** runs full CI on the tagged commit. **`stage-maven`** runs alongside it with no
    package-write token. It stages the Maven files, validates the POMs and Gradle metadata, and
    builds the Spring starter from the zip with an empty Gradle home and no `GITHUB_TOKEN`.

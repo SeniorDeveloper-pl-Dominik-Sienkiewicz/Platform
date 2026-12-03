@@ -116,4 +116,35 @@ if V=1.2.3 GITHUB_REF=refs/tags/v1.2.4 bash "$guard" >/dev/null 2>&1; then
   fail 'guard must reject a tag that differs from platformVersion'
 fi
 
+# --- Tag on main guard -----------------------------------------------------------------------
+# Strażnik biegnie w płytkim klonie taga, jak po actions/checkout, z originem w lokalnym repo bare.
+# v1.2.3 leży na main, który poszedł dalej; v1.2.4 leży tylko na gałęzi bocznej.
+ancestry="$tmp/ancestry.sh"
+extract_block main-ancestry "$ancestry"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+origin="$tmp/origin.git"
+seed="$tmp/seed"
+git init -q --bare "$origin"
+git init -q -b main "$seed"
+commit() { git -C "$seed" -c user.name=fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m "$1"; }
+commit 'chore: base'
+git -C "$seed" -c user.name=fixture -c user.email=fixture@example.invalid tag -a v1.2.3 -m v1.2.3
+commit 'feat: later work on main'
+git -C "$seed" switch -q -c side v1.2.3
+commit 'chore: release from a side branch'
+git -C "$seed" -c user.name=fixture -c user.email=fixture@example.invalid tag -a v1.2.4 -m v1.2.4
+git -C "$seed" push -q "$origin" main v1.2.3 v1.2.4
+
+run_ancestry() {
+  local tag="$1"
+  local clone="$tmp/clone-$tag"
+  git clone -q --depth=1 --branch "$tag" "file://$origin" "$clone" 2>/dev/null
+  (cd "$clone" && V="${tag#v}" GITHUB_REF="refs/tags/$tag" GITHUB_SHA=$(git rev-parse HEAD) bash -e "$ancestry") > "$tmp/out" 2>&1
+}
+run_ancestry v1.2.3 || fail 'guard must accept a tag whose commit is on main, even after main moved on'
+if run_ancestry v1.2.4; then
+  fail 'guard must reject a tag whose commit is not on main'
+fi
+grep -q '::error::' "$tmp/out" || fail 'a tag off main must be reported as a workflow error'
+
 echo 'OK: Release publishes only after green CI on the tagged commit'

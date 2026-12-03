@@ -45,6 +45,20 @@ jobs:
             exit 1
           fi
           # <<< tag-version-bijection
+          # Tag tylko z main: tag wypchnięty z gałęzi bocznej przechodzi bijekcję, a wydanie opublikowałoby
+          # niesprawdzony kod. Checkout to płytki (depth 1) klon taga z publicznego repozytorium, więc fetch
+          # pogłębia historię (--unshallow), żeby merge-base widział przodków, i nie potrzebuje poświadczeń.
+          # >>> main-ancestry
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          else
+            git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            echo "::error::Release must run from a commit on main; $GITHUB_REF points at $GITHUB_SHA, which origin/main does not contain. Tag a commit of main with ./scripts/release.sh."
+            exit 1
+          fi
+          # <<< main-ancestry
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Release version: $V (from gradle.properties, the one source: local == GitHub == pin)"
 

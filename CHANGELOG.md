@@ -50,6 +50,7 @@ section below.
   reports the slowest test classes.
 - The package release stages and validates Maven artifacts alongside CI, publishes the staged files
   in parallel and reuses the same Maven archive in GitHub Release assets.
+- The package release refuses a tag whose commit is not on `main`.
 - New Spring starters use the core BOM by default (`platform.bom.springAi=false`). Application owners can opt in
   to Spring AI with `platform.bom.springAi=true`.
 - `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,
