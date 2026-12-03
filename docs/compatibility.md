@@ -44,8 +44,10 @@ the workflows of a row are the ones of that release.
 
 ## Maintaining the table
 
-The top row describes `main`. When a tracked value changes, add an `Unreleased | Pending` row or update
-the existing pending row. `scripts/release.sh` stamps that row with the release version and date.
+The top row describes `main`. The daily dependency workflow synchronizes it when a tracked value
+changes. For a manual change, run `python3 -I scripts/sync-compatibility-matrix.py` from the repository
+root. The script adds an `Unreleased | Pending` row or refreshes the existing pending row.
+`scripts/release.sh` stamps that row with the release version and date.
 `CompatibilityMatrixTest` in `gradle/build-logic` fails when the top row disagrees with the catalog,
 the Dockerfile template, the Gradle minimum, the frontend canon or the workspace manifest. Older rows
 are history and nothing checks them; releases between the listed ones were not backfilled.
