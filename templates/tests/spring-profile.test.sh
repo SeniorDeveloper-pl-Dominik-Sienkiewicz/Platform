@@ -7,14 +7,18 @@ trap 'rm -rf "$work"' EXIT
 
 bash "$root/scripts/new-consumer.sh" --name spring-core --package pl.example.core \
   --kind spring-app --out "$work/spring" >/dev/null
-if ! grep -Fxq 'platformSpringAi=false' "$work/spring/backend/gradle.properties"; then
-  echo 'The generated Spring starter must select the core BOM profile' >&2
+if ! grep -Fxq 'platform.bom.springAi=false' "$work/spring/backend/gradle.properties"; then
+  echo 'The generated Spring starter must select the core BOM profile with platform.bom.springAi=false' >&2
+  exit 1
+fi
+if grep -q '^platformSpringAi=' "$work/spring/backend/gradle.properties"; then
+  echo 'The generated Spring starter must not keep the pre-2.7.0 platformSpringAi property' >&2
   exit 1
 fi
 
 bash "$root/scripts/new-consumer.sh" --name plain-library --package pl.example.library \
   --kind java-library --out "$work/library" >/dev/null
-if grep -q '^platformSpringAi=' "$work/library/backend/gradle.properties"; then
+if grep -Eq '^(platform\.bom\.springAi|platformSpringAi)=' "$work/library/backend/gradle.properties"; then
   echo 'The Java library starter must have no Spring profile setting' >&2
   exit 1
 fi

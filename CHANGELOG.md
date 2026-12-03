@@ -36,7 +36,10 @@ section below.
 - Independent `deploy-vX.Y.Z` refs for `verify-image.yml` and optional GitOps promotion of the
   signed image digest from an application-owned build. Opt-in setup is in
   [the deployment workflow](docs/reusable-workflows.md#verify-imageyml).
-- `platform-core-bom` for Spring consumers that do not need shared Spring AI dependency management.
+- `platform-core-bom`, with the catalog alias `libs.platform.core.bom`, for Spring consumers that do not need
+  shared Spring AI dependency management. `seniordev.spring-modulith-conventions` selects it with
+  `platform.bom.springAi=false` in `gradle.properties`; the default `true` keeps `platform-bom`, and any other
+  value fails with [PLAT-BOM-001](docs/gates.md#plat-bom-001).
 
 ### Changed
 
@@ -45,7 +48,8 @@ section below.
   reports the slowest test classes.
 - The package release stages and validates Maven artifacts alongside CI, publishes the staged files
   in parallel and reuses the same Maven archive in GitHub Release assets.
-- New Spring starters use the core BOM by default. Application owners can opt in to Spring AI.
+- New Spring starters use the core BOM by default (`platform.bom.springAi=false`). Application owners can opt in
+  to Spring AI with `platform.bom.springAi=true`.
 - `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,
   without the disk step listed under Fixed. A promotion gets it when a later release pins the commit of the
   v2.7.0 tag.

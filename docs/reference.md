@@ -13,7 +13,7 @@ are in [reusable-workflows.md](reusable-workflows.md).
 | `gpr.user`, `gpr.key` | `~/.gradle/gradle.properties` | unset | GitHub Packages credentials (classic PAT with `read:packages`); an empty or whitespace-only value counts as unset | [seniordev.settings-conventions](../gradle/build-logic/src/main/kotlin/seniordev.settings-conventions.settings.gradle.kts) |
 | `GITHUB_ACTOR`, `GITHUB_TOKEN` | environment | unset | fallback credentials for GitHub Packages, used on CI; an empty or whitespace-only value counts as unset | [seniordev.settings-conventions](../gradle/build-logic/src/main/kotlin/seniordev.settings-conventions.settings.gradle.kts) |
 | `coverageMinimum` | `gradle.properties` or `-P` | `0.00` | JaCoCo coverage threshold on `check`, a decimal between 0 and 1 | [seniordev.java-conventions](../gradle/build-logic/src/main/kotlin/seniordev.java-conventions.gradle.kts) |
-| `platformSpringAi` | `gradle.properties` or `-P` | `true` | `false` selects `platform-core-bom`, which omits Spring AI dependency management. New Spring starters set `false`. | [seniordev.spring-modulith-conventions](../gradle/build-logic/src/main/kotlin/seniordev.spring-modulith-conventions.gradle.kts) |
+| `platform.bom.springAi` | `gradle.properties` or `-P` | `true` | `false` selects `platform-core-bom`, which omits Spring AI dependency management; any value other than `true` or `false` (surrounding spaces ignored) fails with [PLAT-BOM-001](gates.md#plat-bom-001). New Spring starters set `false`. | [seniordev.spring-modulith-conventions](../gradle/build-logic/src/main/kotlin/seniordev.spring-modulith-conventions.gradle.kts) |
 | `platform.mutation.threshold` | `gradle.properties` or `-P` | unset, no threshold | minimum PIT mutation score of `pitest`, a decimal between 0 and 1 rounded up to a whole percent ([PLAT-MUT-001](gates.md#plat-mut-001) otherwise) | [seniordev.quality-conventions](../gradle/build-logic/src/main/kotlin/seniordev.quality-conventions.gradle.kts) |
 | `sonarProjectKey` | `gradle.properties` | `DominikSienkiewicz_<rootProject.name>` | SonarQube Cloud project key | [seniordev.quality-conventions](../gradle/build-logic/src/main/kotlin/seniordev.quality-conventions.gradle.kts) |
 | `platform.javac.werror` | `-P` or `gradle.properties` | `false` | `true` adds `-Werror`: every javac warning fails the compilation, Error Prone's included; a ratchet for a repository that has cleared its warnings | [seniordev.java-conventions](../gradle/build-logic/src/main/kotlin/seniordev.java-conventions.gradle.kts) |
@@ -179,7 +179,7 @@ Source: [`seniordev.spring-modulith-conventions.gradle.kts`](../gradle/build-log
 Imports a Platform BOM from the same release and adds the shared test dependencies (Modulith test,
 Testcontainers, ArchUnit and the JUnit launcher). Both BOM profiles carry Spring Boot, Spring Modulith,
 JUnit and the Platform floors and overrides ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)).
-Set `platformSpringAi=false` in `gradle.properties` to select `platform-core-bom`, as the Spring starter does.
+Set `platform.bom.springAi=false` in `gradle.properties` to select `platform-core-bom`, as the Spring starter does.
 The default value `true` selects `platform-bom` and enables Spring AI management.
 The consumer applies Spring Boot through `alias(libs.plugins.spring.boot)`.
 
