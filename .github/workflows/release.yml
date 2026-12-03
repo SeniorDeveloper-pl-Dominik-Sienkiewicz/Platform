@@ -19,9 +19,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# Bramka wydania: version (tag == platformVersion) → verify (pełne CI na otagowanym commicie)
-# → gradle + npm (packages: write) → github-release (contents: write).
-# Czerwony job zatrzymuje wszystko za nim: nic nie trafia do GitHub Packages i nie powstaje GitHub Release.
+# Bramka wydania: version → verify (pełne CI) oraz stage-maven (lokalne artefakty) na tym samym tagu.
+# Publikacja Maven czeka na oba wyniki, a npm na verify. GitHub Release czeka na oba rejestry.
+# Czerwony verify zatrzymuje oba rejestry. Błąd jednego rejestru zatrzymuje GitHub Release.
 jobs:
   version:
     runs-on: ubuntu-latest
@@ -56,17 +56,17 @@ jobs:
       packages: read
     uses: ./.github/workflows/ci.yml
 
-  gradle:
-    needs: [version, verify]
+  stage-maven:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # id-token + attestations: atestacja provenance (SLSA) zbudowanych plików, weryfikowalna przez
-    # `gh attestation verify` u konsumenta (docs/consuming.md, „Verifying provenance”).
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+    outputs:
+      artifact-id: ${{ steps.stage-artifacts.outputs.artifact-id }}
+      packages: ${{ steps.stage.outputs.packages }}
+    env:
+      V: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,74 +76,73 @@ jobs:
           distribution: temurin
           java-version: "27"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Publish Maven (gradle/maven-modules.txt)
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GPR_OWNER: ${{ github.repository_owner }}
-          GPR_REPO: ${{ github.event.repository.name }}
-          V: ${{ needs.version.outputs.version }}
+      - id: stage
+        name: Stage and validate Maven publications
         run: |
-          set -uo pipefail
-          # Idempotencja BEZ partial-release: pre-check przez GitHub API "czy wersja JUŻ jest".
-          # - wersja istnieje  -> skip CAŁY moduł (re-run po sukcesie nic nie psuje)
-          # - wersja nie istnieje -> publikuj; KAŻDY błąd = fatal (NIE połykamy 409!)
-          # Dlaczego nie połykać 409: przy 409 na .pom Gradle przerywa moduł PRZED wgraniem .module
-          # (Gradle Module Metadata). Efekt = artefakt bez wariantu version-catalog/plugin-marker,
-          # czyli "No matching variant" u konsumenta (to zabiło platform-catalog:1.3.4).
-          # Mapowanie modeł -> nazwa pakietu Maven używana przez version_exists = sygnał "publish DOKOŃCZONY".
-          # build-logic publikuje 7 artefaktów: główny (pl.seniordeveloper.gradle.build-logic) PIERWSZY + 6 markerów
-          # pluginów. Sprawdzanie GŁÓWNEGO dawało fałszywe "done", gdy markery padły (partial → skip → markery nigdy
-          # nie dojeżdżały; główny był na 1.5.1/1.5.2/1.5.3, marker nie). Kluczujemy build-logic po MARKERZE
-          # settings-conventions (load-bearing dla konsumenta) — brak = republikuj / fail głośno, nie cichy skip.
-          # Mapowanie i kolejność: gradle/maven-modules.txt (druga kolumna).
-          declare -A PKG=()
-          modules=()
-          while read -r module package; do
-            PKG[$module]=$package
-            modules+=("$module")
-          done < <(awk '!/^#/ && NF' gradle/maven-modules.txt)
-          # Kod wyjścia zamiast parsowania wyjścia: 0 = wersja opublikowana. Brak pakietu (404) i każdy
-          # błąd API = 1, czyli publikuj — jak wcześniej. Lista nazw najpierw do zmiennej: przy
-          # `gh … | grep -q` z pipefail grep kończy po pierwszym trafieniu, gh dostaje SIGPIPE i
-          # istniejąca wersja wyglądałaby na brak. Blok testuje templates/tests/release-workflow.test.sh.
-          # >>> version-exists
-          version_exists() {
-            local names
-            names=$(GH_TOKEN="$GITHUB_TOKEN" gh api --paginate "/orgs/$GPR_OWNER/packages/maven/$1/versions" --jq '.[].name' 2>/dev/null) \
-              || return 1
-            grep -qxF "$V" <<<"$names"
-          }
-          # <<< version-exists
-          # Data commita taga, nie czas buildu (N-REL-6): build-logic wpisuje ją do platform-release.properties, a jar
-          # zostaje odtwarzalny. Pozostałe moduły tej właściwości nie czytają.
-          release_date=$(git log -1 --format=%cs)
-          for m in "${modules[@]}"; do
-            if version_exists "${PKG[$m]}"; then
-              echo "::notice::${PKG[$m]} $V is already in the registry, so module $m is skipped (idempotent)"
-              continue
-            fi
-            echo "== publish gradle/$m ($V) =="
-            ( cd "gradle/$m" && chmod +x ./gradlew && ./gradlew --no-daemon -Pgpr.owner="$GPR_OWNER" -Pgpr.repo="$GPR_REPO" -PplatformVersion="$V" -PplatformReleaseDate="$release_date" publish )
-            rc=$?
-            if [ "$rc" -ne 0 ]; then
-              echo "::error::publish $m ($V) failed (code $rc). On a 409 the version is partly published: delete $V from GitHub Packages or release a higher version (never republish after a partial publish)."
-              exit 1
-            fi
-          done
-      # Te same pliki, które Gradle właśnie wgrał (jary z build/libs, wygenerowany TOML katalogu, POM-y i metadane
-      # Gradle'a każdej publikacji — platform-bom ma tylko je). Gradle wgrywa pom-default.xml i module.json bajt
-      # w bajt jako .pom i .module, więc digest atestacji = digest w rejestrze; backend-ci weryfikuje je od 2.1.1.
-      # Moduł pominięty jako już opublikowany nie zostawia plików, więc re-run po sukcesie niczego nie atestuje drugi raz.
+          set -euo pipefail
+          staged="$RUNNER_TEMP/staged"
+          bash scripts/stage-maven-release.sh "$V" "$staged/platform-maven-repo"
+          packages=$(python3 scripts/publish-maven-release.py "$V" "$staged/platform-maven-repo" --check)
+          printf 'packages<<EOF\n%s\nEOF\n' "$packages" >> "$GITHUB_OUTPUT"
+          (cd "$staged" && zip -qr "platform-maven-repo-$V.zip" platform-maven-repo)
+      - name: Build the spring-app starter from the bundle alone
+        run: |
+          app="$RUNNER_TEMP/spring-app"
+          cp -R templates/jvm/spring-app "$app"
+          cp templates/jvm/java-library/gradlew "$app/gradlew"
+          # spring-app ma własne gradle/ (kryteria JVM demona): `cp -R gradle gradle` zagnieździłby wrapper w gradle/gradle.
+          # Kroki do `cd "$app"` testuje templates/tests/release-workflow.test.sh.
+          mkdir -p "$app/gradle" && cp -R templates/jvm/java-library/gradle/wrapper "$app/gradle/"
+          sed -i "s/^platformVersion=.*/platformVersion=$V/" "$app/gradle.properties"
+          cd "$app"
+          unzip -q "$RUNNER_TEMP/staged/platform-maven-repo-$V.zip" -d "$RUNNER_TEMP/bundle"
+          env -u GITHUB_TOKEN -u GITHUB_ACTOR GRADLE_USER_HOME="$RUNNER_TEMP/clean-gradle-home" \
+            ./gradlew --no-daemon assemble -PplatformRepository="file://$RUNNER_TEMP/bundle/platform-maven-repo"
+      - id: stage-artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: platform-maven-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/staged/platform-maven-repo-*.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  gradle:
+    needs: [version, verify, stage-maven]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Metadane Maven pakietu są współdzielone przez wersje. Różne tagi mogą budować równolegle.
+    concurrency:
+      group: release-maven-publication
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.stage-maven.outputs.artifact-id }}
+          path: ${{ runner.temp }}/staged
+      - name: Unpack validated Maven publications
+        run: unzip -q "$RUNNER_TEMP/staged/platform-maven-repo-$V.zip" -d "$RUNNER_TEMP/staged"
+      - name: Publish Maven artifacts from staging
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/publish-maven-release.py "$V" "$RUNNER_TEMP/staged/platform-maven-repo"
       - name: Attest the provenance of the published files
-        if: hashFiles('gradle/*/build/libs/*.jar', 'gradle/catalog/build/version-catalog/*.toml', 'gradle/*/build/publications/*/pom-default.xml') != ''
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
-            gradle/*/build/libs/*.jar
-            gradle/catalog/build/version-catalog/*.toml
-            gradle/*/build/publications/*/pom-default.xml
-            gradle/*/build/publications/*/module.json
+            ${{ runner.temp }}/staged/platform-maven-repo/**/*.jar
+            ${{ runner.temp }}/staged/platform-maven-repo/**/*.toml
+            ${{ runner.temp }}/staged/platform-maven-repo/**/*.pom
+            ${{ runner.temp }}/staged/platform-maven-repo/**/*.module
 
   # Job z packages: write nie uruchamia żadnego builda.
   npm:
@@ -243,13 +242,10 @@ jobs:
           exit $FAIL
           # <<< npm-publish
 
-  # Bijekcja w drugą stronę: wydanie jest zielone dopiero, gdy KAŻDY publikowany artefakt ma $V w registry.
-  # Joby publikujące pomijają wersje, które już istnieją (idempotencja), więc tylko tu widać, że komplet jest.
-  # Pakiety Maven: główny artefakt build-logic i marker każdego pluginu (z nazw plików źródeł), catalog
-  # i pakiet każdego modułu z gradle/maven-modules.txt; npm: każda paczka bez "private": true. Blok testuje
-  # templates/tests/release-workflow.test.sh.
+  # Registry musi znać każdą paczkę z walidowanego repozytorium Maven i każdą publiczną paczkę npm.
+  # Blok testuje templates/tests/release-workflow.test.sh.
   verify-published:
-    needs: [version, gradle, npm]
+    needs: [version, gradle, npm, stage-maven]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -257,6 +253,7 @@ jobs:
       packages: read
     env:
       V: ${{ needs.version.outputs.version }}
+      MAVEN_PACKAGES: ${{ needs.stage-maven.outputs.packages }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GPR_OWNER: ${{ github.repository_owner }}
@@ -279,18 +276,16 @@ jobs:
               || return 1
             grep -qxF "$V" <<<"$names"
           }
-          maven=(pl.seniordeveloper.gradle.build-logic pl.seniordeveloper.platform-catalog)
-          if [ -f gradle/maven-modules.txt ]; then
-            while read -r module package; do
-              [ "$module" = build-logic ] || maven+=("$package")
-            done < <(awk '!/^#/ && NF' gradle/maven-modules.txt)
+          if [[ -z "$MAVEN_PACKAGES" ]]; then
+            echo "::error::The Maven stage has no package manifest."
+            exit 1
           fi
-          for source in gradle/build-logic/src/main/kotlin/seniordev.*.gradle.kts; do
-            id="${source##*/}"; id="${id%.gradle.kts}"; id="${id%.settings}"
-            maven+=("$id.$id.gradle.plugin")
-          done
           missing=()
-          for package in "${maven[@]}"; do maven_has "$package" || missing+=("maven $package"); done
+          maven_count=0
+          while IFS= read -r package; do
+            maven_has "$package" || missing+=("maven $package")
+            maven_count=$((maven_count + 1))
+          done <<< "$MAVEN_PACKAGES"
           for manifest in frontend/packages/*/package.json; do
             [ "$(node -p "require('./$manifest').private === true")" = true ] && continue
             name=$(node -p "require('./$manifest').name")
@@ -300,7 +295,7 @@ jobs:
             for entry in "${missing[@]}"; do echo "::error::$entry has no version $V in GitHub Packages"; done
             exit 1
           fi
-          echo "All ${#maven[@]} Maven packages and every public npm package carry $V."
+          echo "All $maven_count Maven packages and every public npm package carry $V."
           # <<< verify-published
 
   # Istnienie wersji (verify-published) nie znaczy, że da się ją skonsumować: 1.3.4 nie miał wariantu katalogu,
@@ -335,10 +330,10 @@ jobs:
         run: bash scripts/verify-consumable.sh "$V"
 
   # Pliki GitHub Release do użycia bez poświadczeń (N-SHOW-9): GitHub Packages odrzuca anonimowe odczyty, więc
-  # recenzent publicznej Platform nie zbudowałby nawet startera bez PAT-a. Repozytorium Maven czterech modułów,
-  # tarballe npm z rejestru i SHA256SUMS, z atestacją (scripts/release-assets.sh; README „Try it without credentials”).
+  # recenzent publicznej Platform nie zbudowałby nawet startera bez PAT-a. Używamy tego samego zipa Maven,
+  # tarballi npm z rejestru i SHA256SUMS, z atestacją (scripts/release-assets.sh; README „Try it without credentials”).
   release-assets:
-    needs: [version, github-release]
+    needs: [version, github-release, stage-maven]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -353,18 +348,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          distribution: temurin
-          java-version: "27"
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          artifact-ids: ${{ needs.stage-maven.outputs.artifact-id }}
+          path: ${{ runner.temp }}/staged
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@seniordeveloper-pl-dominik-sienkiewicz"
-      - name: Build the credential-free assets
-        run: bash scripts/release-assets.sh "$V" "$RUNNER_TEMP/assets"
+      - name: Assemble the credential-free assets
+        run: bash scripts/release-assets.sh "$V" "$RUNNER_TEMP/assets" "$RUNNER_TEMP/staged/platform-maven-repo-$V.zip"
       - name: Attest the provenance of the assets
         id: attest-assets
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -383,12 +377,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload "v$V" "$RUNNER_TEMP"/assets/* --clobber
 
-  # Dowód, że pakiet wystarcza: starter spring-app buduje się z samego zipa, z czystym GRADLE_USER_HOME i bez
-  # GITHUB_TOKEN. Brak artefaktu w pakiecie skończyłby się anonimowym 401 z GitHub Packages.
+  # GitHub Release musi zawierać podpisany zip, z którego stage-maven zbudował już starter bez poświadczeń.
   verify-bundle:
     needs: [version, release-assets]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     permissions:
       contents: read
     env:
@@ -397,30 +390,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "27"
       - name: Download and verify the bundle
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release download "v$V" --dir "$RUNNER_TEMP/bundle" --pattern "platform-maven-repo-$V.zip" --pattern SHA256SUMS
-          (cd "$RUNNER_TEMP/bundle" && sha256sum --check --ignore-missing SHA256SUMS)
-          unzip -q "$RUNNER_TEMP/bundle/platform-maven-repo-$V.zip" -d "$RUNNER_TEMP/bundle"
-      - name: Build the spring-app starter from the bundle alone
-        run: |
-          app="$RUNNER_TEMP/spring-app"
-          cp -R templates/jvm/spring-app "$app"
-          cp templates/jvm/java-library/gradlew "$app/gradlew"
-          # spring-app ma własne gradle/ (kryteria JVM demona): `cp -R gradle gradle` zagnieździłby wrapper w gradle/gradle.
-          # Kroki do `cd "$app"` testuje templates/tests/release-workflow.test.sh.
-          mkdir -p "$app/gradle" && cp -R templates/jvm/java-library/gradle/wrapper "$app/gradle/"
-          sed -i "s/^platformVersion=.*/platformVersion=$V/" "$app/gradle.properties"
-          cd "$app"
-          env -u GITHUB_TOKEN -u GITHUB_ACTOR GRADLE_USER_HOME="$RUNNER_TEMP/clean-gradle-home" \
-            ./gradlew --no-daemon assemble -PplatformRepository="file://$RUNNER_TEMP/bundle/platform-maven-repo"
+          set -euo pipefail
+          root="$RUNNER_TEMP/bundle"
+          gh release download "v$V" --dir "$root" --pattern "platform-maven-repo-$V.zip" --pattern SHA256SUMS \
+            --pattern "platform-$V-assets.sigstore.json"
+          (cd "$root" && sha256sum --check --ignore-missing SHA256SUMS)
+          gh attestation verify "$root/platform-maven-repo-$V.zip" --bundle "$root/platform-$V-assets.sigstore.json" \
+            --repo "$GH_REPO" --signer-workflow "$GH_REPO/.github/workflows/release.yml" \
+            --source-ref "$GITHUB_REF" --source-digest "$(git rev-parse HEAD)"
 
   # GitHub Release z sekcji CHANGELOG.md tej wersji — to samo źródło co annotated tag z release.sh
   # i notatki w platform-bump (docs/adr/0002-release-and-versioning-contract.md). Po obu publikacjach,

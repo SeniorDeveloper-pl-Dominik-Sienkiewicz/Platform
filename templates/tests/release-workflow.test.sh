@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release.yml, przypadek po przypadku: każdy job i każdy blok wycięty z workflowu biegnie na atrapach, więc testy
 # uruchamiają dostarczany kod. Przypadki: atestacja i publikacja tarballi npm, notatki GitHub Release, jednoznaczna
-# ścieżka npm publish, starter spring-app w verify-bundle, verify-published i version_exists.
+# ścieżka npm publish, starter spring-app w stage-maven i verify-published.
 # Wspólne helpery (fail, block, job) są w lib/workflow.sh.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib/workflow.sh
@@ -69,9 +69,9 @@ publish=$(grep -n 'name: Publish Maven' <<<"$gradle" | cut -d: -f1)
 attest=$(grep -n 'uses: actions/attest@' <<<"$gradle" | cut -d: -f1)
 [[ "$attest" -gt "$publish" ]] || fail 'the gradle job attests after it publishes'
 # platform-bom publikuje tylko POM i .module, a backend-ci weryfikuje je (PLAT-PROV-001): atestacja musi je objąć.
-for subject in 'gradle/*/build/libs/*.jar' 'gradle/catalog/build/version-catalog/*.toml' \
-  'gradle/*/build/publications/*/pom-default.xml' 'gradle/*/build/publications/*/module.json'; do
-  grep -qxF "            $subject" <<<"$gradle" || fail "the gradle job must attest $subject"
+for extension in jar toml pom module; do
+  subject="\${{ runner.temp }}/staged/platform-maven-repo/**/*.$extension"
+  grep -qxF "            $subject" <<<"$gradle" || fail "the gradle job must attest the staged $extension files"
 done
 npm=$(job npm)
 pack=$(grep -n 'name: Pack the packages to publish' <<<"$npm" | cut -d: -f1)
@@ -193,8 +193,8 @@ grep -q '^npm publish .*seniordeveloper-pl-dominik-sienkiewicz-versions-9.9.9.tg
 echo 'OK: release.yml publishes each npm tarball by an unambiguous path'
 )
 
-# --- verify-bundle-wrapper ---
-# Job verify-bundle w release.yml składa starter spring-app z wrapperem java-library. spring-app ma własne gradle/
+# --- stage-maven-bundle-wrapper ---
+# Job stage-maven w release.yml składa starter spring-app z wrapperem java-library. spring-app ma własne gradle/
 # (kryteria JVM demona), więc `cp -R …/gradle "$app/gradle"` zagnieżdżało wrapper w gradle/gradle/wrapper i build
 # wydania 1.8.0 padł na "Unable to access jarfile". Kroki przygotowania (do `cd "$app"`) biegną na zasianym drzewie.
 (
@@ -233,7 +233,7 @@ app="$tmp/runner/spring-app"
 [[ -f "$app/gradlew" ]] || fail 'spring-app must get gradlew'
 grep -qx 'platformVersion=9.9.9' "$app/gradle.properties" || fail 'the starter must be pinned at the release'
 
-echo 'OK: verify-bundle gives spring-app the wrapper of java-library next to its own gradle/ files'
+echo 'OK: stage-maven gives spring-app the wrapper of java-library next to its own gradle/ files'
 )
 
 # --- verify-published ---
@@ -250,9 +250,11 @@ OUT=""
 [[ -s "$tmp/verify.sh" ]] || fail 'release.yml has no verify-published block between its markers'
 
 checkout="$tmp/checkout"
-mkdir -p "$checkout/gradle/build-logic/src/main/kotlin" "$checkout/frontend/packages/eslint-config" "$checkout/frontend/packages/query"
-touch "$checkout/gradle/build-logic/src/main/kotlin/seniordev.java-conventions.gradle.kts" \
-      "$checkout/gradle/build-logic/src/main/kotlin/seniordev.settings-conventions.settings.gradle.kts"
+mkdir -p "$checkout/frontend/packages/eslint-config" "$checkout/frontend/packages/query"
+maven_packages=$(printf '%s\n' \
+  pl.seniordeveloper.gradle.build-logic pl.seniordeveloper.platform-catalog pl.seniordeveloper.staged-extra \
+  seniordev.java-conventions.seniordev.java-conventions.gradle.plugin \
+  seniordev.settings-conventions.seniordev.settings-conventions.gradle.plugin)
 printf '{ "name": "@seniordeveloper-pl-dominik-sienkiewicz/eslint-config" }\n' > "$checkout/frontend/packages/eslint-config/package.json"
 printf '{ "name": "@seniordeveloper-pl-dominik-sienkiewicz/query", "private": true }\n' > "$checkout/frontend/packages/query/package.json"
 
@@ -275,12 +277,13 @@ chmod +x "$tmp/bin/gh" "$tmp/bin/npm"
 run() {
   : > "$tmp/calls"
   RC=0
-  OUT=$(cd "$checkout" && PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" V=1.6.0 GITHUB_TOKEN=dummy GPR_OWNER=owner bash "$tmp/verify.sh" 2>&1) || RC=$?
+  OUT=$(cd "$checkout" && PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" V=1.6.0 GITHUB_TOKEN=dummy GPR_OWNER=owner \
+    MAVEN_PACKAGES="$maven_packages" bash "$tmp/verify.sh" 2>&1) || RC=$?
 }
 
 run
 [[ $RC -eq 0 ]] || fail "a release where every artifact carries the version must pass (exit $RC)"
-for package in pl.seniordeveloper.gradle.build-logic pl.seniordeveloper.platform-catalog \
+for package in pl.seniordeveloper.gradle.build-logic pl.seniordeveloper.platform-catalog pl.seniordeveloper.staged-extra \
   seniordev.java-conventions.seniordev.java-conventions.gradle.plugin \
   seniordev.settings-conventions.seniordev.settings-conventions.gradle.plugin; do
   grep -qx "$package" "$tmp/calls" || fail "verify-published must check $package"
@@ -298,46 +301,4 @@ MISSING_NPM=@seniordeveloper-pl-dominik-sienkiewicz/query run
 [[ $RC -eq 0 ]] || fail 'a private package is not published and must not be required'
 
 echo 'OK: verify-published requires the version on every Maven package and every public npm package'
-)
-
-# --- version-exists ---
-# version_exists w release.yml rozstrzyga, czy moduł Maven jest już opublikowany i pomijany przy ponownym przebiegu.
-# Blok jest wycinany z release.yml między znacznikami i uruchamiany na atrapie gh.
-(
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-
-
-block version-exists > "$tmp/version-exists.sh"
-[[ -s "$tmp/version-exists.sh" ]] || fail 'release.yml has no version-exists block between its markers'
-
-# Atrapa gh: wypisuje nazwy z $STUB_NAMES_FILE (po jednej w wierszu) albo failuje jak 404, gdy STUB_STATUS != 0.
-# Plik, nie zmienna środowiskowa: Linux odmawia exec przy jednej zmiennej powyżej 128 KiB (MAX_ARG_STRLEN),
-# a długa lista poniżej jest większa.
-mkdir -p "$tmp/bin"
-cat > "$tmp/bin/gh" <<'GH'
-#!/usr/bin/env bash
-[[ "${STUB_STATUS:-0}" -eq 0 ]] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
-cat "$STUB_NAMES_FILE"
-GH
-chmod +x "$tmp/bin/gh"
-
-published() { printf '%s\n' "$@" > "$tmp/names"; }
-
-check() {
-  PATH="$tmp/bin:$PATH" GITHUB_TOKEN=dummy GPR_OWNER=owner STUB_NAMES_FILE="$tmp/names" V="$1" bash -c \
-    "set -uo pipefail; source '$tmp/version-exists.sh'; version_exists pl.seniordeveloper.platform-catalog"
-}
-
-published 1.5.30 1.5.31
-check 1.5.31 || fail 'a published version must be found'
-if check 1.5.3; then fail 'a prefix of a published version is not that version'; fi
-published 1.5.30
-if check 1.5.31; then fail 'an unpublished version must not be found'; fi
-if STUB_STATUS=1 check 1.5.31; then fail 'a missing package (404) means not published'; fi
-# Wiele wersji, trafienie pierwsze: grep kończy wcześnie, co nie może zamienić się w "nieopublikowane".
-{ printf '1.6.0\n'; seq -f '0.%g.0' 1 50000; } > "$tmp/names"
-check 1.6.0 || fail 'an early match in a long version list must be found'
-
-echo 'OK: version_exists finds published versions by exit code and treats a missing package as unpublished'
 )
