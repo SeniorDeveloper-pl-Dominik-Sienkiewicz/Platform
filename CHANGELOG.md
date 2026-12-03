@@ -42,6 +42,8 @@ section below.
   shared Spring AI dependency management. `seniordev.spring-modulith-conventions` selects it with
   `platform.bom.springAi=false` in `gradle.properties`; the default `true` keeps `platform-bom`, and any other
   value fails with [PLAT-BOM-001](docs/gates.md#plat-bom-001).
+- `backend-ci.yml` gains the optional boolean input `gradle-cache-disabled` (default `false`, so every caller keeps
+  its Gradle cache). With `true`, both `setup-gradle` steps neither restore nor save the GitHub Actions cache.
 
 ### Changed
 
@@ -50,7 +52,8 @@ section below.
   reports the slowest test classes.
 - The package release stages and validates Maven artifacts alongside CI, publishes the staged files
   in parallel and reuses the same Maven archive in GitHub Release assets.
-- The package release refuses a tag whose commit is not on `main`.
+- The package release refuses a tag whose commit is not on `main`, and its builds restore no Gradle cache:
+  `stage-maven` never does, and on a tag neither do the Gradle jobs of full CI nor its backend CI smoke test.
 - New Spring starters use the core BOM by default (`platform.bom.springAi=false`). Application owners can opt in
   to Spring AI with `platform.bom.springAi=true`.
 - `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,

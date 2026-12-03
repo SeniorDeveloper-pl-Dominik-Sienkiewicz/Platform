@@ -89,7 +89,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
+      # Publikowane bajty nie mogą powstawać na cache zapisanym przez gałąź ani pull request (CodeQL #42).
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
       - id: stage
         name: Stage and validate Maven publications
         run: |

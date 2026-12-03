@@ -106,7 +106,10 @@ jobs:
         run: |
           mkdir -p "$HOME/.gradle"
           echo "org.gradle.java.installations.paths=$TOOLCHAIN_JAVA_HOME" >> "$HOME/.gradle/gradle.properties"
+      # Na tagu, którym release woła ci.yml jako verify, bramka nie przywraca cache; PR-y i main zachowują swój.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ startsWith(github.ref, 'refs/tags/') }}
       - name: Verify the legacy smoke repository offline
         if: matrix.group == 'libraries'
         run: bash scripts/test-legacy-smoke-repository.sh
@@ -569,6 +572,7 @@ jobs:
     with:
       working-directory: templates/jvm/java-library
       gradle-task: build -PplatformVersion=${{ needs.smoke-platform-version.outputs.version }} ${{ startsWith(needs.smoke-platform-version.outputs.version, '1.') && '--init-script ../../../gradle/legacy-smoke-repository.init.gradle' || '' }}
+      gradle-cache-disabled: ${{ startsWith(github.ref, 'refs/tags/') }}
 
   # Reusable api-contract na prawdziwym oasdiff: para zgodna musi dać breaking=false, para łamiąca
   # breaking=true. Para łamiąca idzie z fail-on-breaking: false, żeby wynik sprawdzał job niżej, a nie

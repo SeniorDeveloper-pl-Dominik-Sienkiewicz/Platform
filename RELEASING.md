@@ -328,6 +328,9 @@ rm -f "$deployment_contract"
 2. **`verify`** runs full CI on the tagged commit. **`stage-maven`** runs alongside it with no
    package-write token. It stages the Maven files, validates the POMs and Gradle metadata, and
    builds the Spring starter from the zip with an empty Gradle home and no `GITHUB_TOKEN`.
+   Neither restores a Gradle cache: `stage-maven` never does, and on a tag the Gradle jobs of
+   `verify` and its backend CI smoke test run with `cache-disabled`, so a cache written by a branch
+   or a pull request cannot reach the published files.
 3. **`gradle`** downloads the immutable staged archive and publishes the files without rebuilding.
    Up to three Maven coordinates publish in parallel, with the plugin markers following the main
    plugin artifact. **`npm`** packs and publishes npm tarballs in parallel with Maven. Both jobs
