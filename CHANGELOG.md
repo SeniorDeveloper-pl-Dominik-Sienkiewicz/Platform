@@ -56,6 +56,8 @@ section below.
   `stage-maven` never does, and on a tag neither do the Gradle jobs of full CI nor its backend CI smoke test.
 - New Spring starters use the core BOM by default (`platform.bom.springAi=false`). Application owners can opt in
   to Spring AI with `platform.bom.springAi=true`.
+- Platform no longer keeps tests for its shell scripts. CI runs the documentation, generated-region, agent-guidance
+  and Renovate preset checkers directly. Templates, reusable workflows and published packages behave as before.
 - The daily dependency workflow mints Renovate's App token with an explicit permission list, so a permission
   granted to the App later does not reach the token unreviewed.
 - `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,
