@@ -84,6 +84,14 @@ the build passes. A canon BOM at another version still fails PLAT-DEP-002.
 **Example:** `platform.mutation.threshold=60` or `platform.mutation.threshold=0,6`.
 **Fix:** write a fraction, such as `platform.mutation.threshold=0.60`.
 
+### PLAT-BOM-001
+
+**Cause:** `platform.bom.springAi` is set to something other than `true` or `false`
+(`seniordev.spring-modulith-conventions`). Surrounding spaces are ignored; letter case is not.
+**Example:** `platform.bom.springAi=TRUE` or `platform.bom.springAi=no`.
+**Fix:** write `platform.bom.springAi=false` to select `platform-core-bom`, or `true` (the default) to keep
+`platform-bom` with Spring AI dependency management.
+
 ### PLAT-VER-001
 
 **Cause:** Gradle dependency verification rejected an artifact without a checksum in

@@ -30,8 +30,8 @@ Platform publishes its versions twice, from one source ([ADR-0013](adr/0013-cata
 
 `platform-test-fixtures` and `platform-observability-starter` import `platform-core-bom`.
 `seniordev.spring-modulith-conventions` uses `platform-bom` by default and selects `platform-core-bom`
-when the consumer sets `platformSpringAi=false` in `gradle.properties`, as the Spring starter does.
-Set `platformSpringAi=true` to enable the Spring AI version management in a Spring starter.
+when the consumer sets `platform.bom.springAi=false` in `gradle.properties`, as the Spring starter does.
+Set `platform.bom.springAi=true` to enable the Spring AI version management in a Spring starter.
 `PlatformBomImportFunctionalTest` holds the conventions to the shared floors with `dependencyInsight`:
 Lombok follows Boot and the Platform Jackson and Tomcat floors win. The Jackson BOM imports precede Boot's,
 so a consumer's `jackson-bom.version` cannot lower those floors ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)).

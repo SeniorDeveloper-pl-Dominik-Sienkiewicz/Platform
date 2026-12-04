@@ -177,7 +177,7 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 | `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), SonarQube Cloud from the root of a single-module build |
 | `seniordev.sonar-conventions` | the root of a multi-module build: one SonarQube Cloud analysis that collects the JaCoCo report of every module |
 | `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
-| `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platformSpringAi=false`, which is the setting in newly generated Spring starters. |
+| `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platform.bom.springAi=false`, which is the setting in newly generated Spring starters. |
 
 Every task, property and default they add is listed in [docs/reference.md](docs/reference.md).
 

@@ -124,9 +124,19 @@ next release from reviewed changes on `main`. This replaces the draft readiness 
 tagging workflows described in the updates of 2026-11-26 and 2026-11-27. The tag still starts
 publication after full CI passes on the tagged commit.
 
-## Update — independent deployment tags
+## Update — independent deployment tags (2026-12-04)
 
 The shared `verify-image.yml` workflow can also be pinned to an immutable `deploy-vX.Y.Z`. This
 tag names a commit that passed the deployment checks on `main`. It publishes no Maven or npm
 artifacts and does not change `platformVersion`. The package release contract above continues to
 apply to the `vX.Y.Z` namespace. See [Independent deployment tags](../../RELEASING.md#independent-deployment-tags).
+
+`deploy-vX.Y.Z` tags version the caller contract of `verify-image.yml` (its inputs, secrets and permissions) on a
+line of their own, independent of `platformVersion`. Items 3 and 4 apply to that contract: a tag that needs consumer
+action — a removed or renamed input, secret or permission, a new required input or secret, an input or secret that
+became required, a changed input type or default, or a permission callers must newly grant — bumps the MINOR
+version; every other tag, including one that only adds an optional input with a default, is a PATCH; MAJOR stays
+reserved. The first tag is `deploy-v1.0.0`. Each tag gets a dated row in the notes table of
+[Independent deployment tags](../../RELEASING.md#independent-deployment-tags), with its contract change and consumer
+action. A deployment tag gets no GitHub Release: the bump stubs choose their target from `releases/latest`, and a
+deployment Release marked latest would stop every consumer's bump.

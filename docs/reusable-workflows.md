@@ -78,6 +78,7 @@ Inputs:
 | `lint-task` | string | empty | Optional Gradle task arguments run as a first step before gradle-task, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests; empty skips the step. |
 | `red-proof` | boolean | `false` | On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix must add or change a test class that fails on the parent. Requires full pull request history. |
 | `red-proof-tasks` | string | `test` | Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`. |
+| `gradle-cache-disabled` | boolean | `false` | When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs. |
 <!-- /docs-gen -->
 
 ### Red-proof
@@ -546,7 +547,7 @@ with read-only package access, which the signing does not wait for.
   identity; Snyk scans it as advice. The `image-tag` output carries the tag, while `backend-tag` and
   `frontend-tag` are empty. A large image, for example one with PyTorch, needs a longer
   `build-timeout-minutes`, which limits the `build-push` job that builds and scans it, and room on the runner's
-  disk: since 2.6.2 the first step of `build-push` removes the toolchains of a GitHub-hosted runner that the job
+  disk: since 2.7.0 the first step of `build-push` removes the toolchains of a GitHub-hosted runner that the job
   does not use, and a `Dockerfile` that copies a large directory from one stage into another stores it once more,
   in the builder and in the layer cache.
   [`promote.yml`](#promoteyml) passes it on from its own `image-only` and `image-directory` inputs since 2.6.1.

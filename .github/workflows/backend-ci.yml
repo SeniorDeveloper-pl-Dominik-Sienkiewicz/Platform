@@ -43,6 +43,10 @@ on:
         description: "Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`."
         type: string
         default: "test"
+      gradle-cache-disabled:
+        description: "When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs."
+        type: boolean
+        default: false
     secrets:
       gpr_token:
         description: "Classic PAT with read:packages for Platform's GitHub Packages. Without it the caller's automatic GITHUB_TOKEN is used, which needs packages: read and access to Platform's packages."
@@ -79,6 +83,8 @@ jobs:
           java-version: ${{ inputs.java-version }}
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.gradle-cache-disabled }}
 
       - name: Expose the toolchain JDK to Gradle
         env:
@@ -348,6 +354,8 @@ jobs:
           java-version: ${{ inputs.java-version }}
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: ${{ inputs.gradle-cache-disabled }}
 
       - name: Expose the toolchain JDK to Gradle
         env:

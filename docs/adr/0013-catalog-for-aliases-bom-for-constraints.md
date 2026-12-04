@@ -75,11 +75,11 @@ the BOM selects it. The Decision's list of constraints reads today:
 
 Every floor and its removal condition is in [the overrides table](../versions.md#overrides-above-the-spring-boot-bom).
 
-## Update — a core BOM without the Spring AI import
+## Update — a core BOM without the Spring AI import (2026-12-04)
 
 `gradle/bom` also publishes `pl.seniordeveloper:platform-core-bom`. The two profiles share the ordered imports,
 security floors and constraints. Only `platform-bom` imports the Spring AI BOM.
 `seniordev.spring-modulith-conventions` keeps `platform-bom` as its default and selects the core profile
-when `platformSpringAi=false`. New Spring starters use the core profile. The test-fixtures and observability
+when `platform.bom.springAi=false`. New Spring starters use the core profile. The test-fixtures and observability
 starter carry the core profile as well, so adding either leaves Spring AI ownership with the application.
 The `verifyBomProfiles` task compares both generated Maven POMs.

@@ -30,11 +30,23 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
+      # Token Renovate dostaje jawnie wymienione uprawnienia instalacji seniordev-platform-updates, a nie wszystkie,
+      # które App ma teraz lub kiedyś dostanie. Uprawnienie dodane później do App trzeba dopisać tutaj.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         with:
           client-id: ${{ vars.DEPENDENCY_APP_CLIENT_ID }}
           private-key: ${{ secrets.DEPENDENCY_APP_PRIVATE_KEY }}
+          permission-administration: read
+          permission-checks: write
+          permission-contents: write
+          permission-issues: write
+          permission-members: read
+          permission-metadata: read
+          permission-pull-requests: write
+          permission-statuses: write
+          permission-vulnerability-alerts: read
+          permission-workflows: write
       - name: Propose stable updates
         env:
           RENOVATE_TOKEN: ${{ steps.app.outputs.token }}

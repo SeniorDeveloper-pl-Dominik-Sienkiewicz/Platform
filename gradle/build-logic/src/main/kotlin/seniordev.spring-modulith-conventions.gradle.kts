@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.testing.Test
+import pl.seniordeveloper.gradle.PlatformGates
 import pl.seniordeveloper.gradle.PlatformVersions
 
 /*
@@ -31,8 +32,21 @@ plugins {
 // z uzasadnieniem. Dawniej stały tu trzy importy i cztery `ext[...]`, osobno od BOM-u, który konsumenci spoza
 // Springa importowali sami. Wersja BOM-u = PlatformVersions.PLATFORM, czyli wydanie tych konwencji.
 val platformVersion = PlatformVersions.PLATFORM
-val springAiEnabled = providers.gradleProperty("platformSpringAi").map(String::toBooleanStrict).orElse(true)
-val platformBom = if (springAiEnabled.get()) "platform-bom" else "platform-core-bom"
+
+// Nazwa właściwości według ADR-0007 (`platform.<area>.<name>`). Wcześniejsze `platformSpringAi` nie weszło do żadnego
+// wydania, więc nie ma aliasu ani ostrzeżenia. Spacje wokół wartości pomijamy, wielkość liter nie (PLAT-BOM-001).
+val springAiProperty = providers.gradleProperty("platform.bom.springAi").orNull
+val platformBom =
+	when (springAiProperty?.trim()) {
+		null, "true" -> "platform-bom"
+
+		"false" -> "platform-core-bom"
+
+		else -> throw GradleException(
+			PlatformGates.line(PlatformGates.BOM_PROFILE_INVALID, "platform.bom.springAi must be true or false; got '$springAiProperty'") +
+				"\n" + PlatformGates.footer(listOf(PlatformGates.BOM_PROFILE_INVALID)),
+		)
+	}
 val archunitVersion = PlatformVersions.ARCHUNIT
 val junitVersion = PlatformVersions.JUNIT
 

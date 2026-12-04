@@ -17,20 +17,33 @@ Release with assets and no `v1` move. 1.7.0 is tagged but was never published: i
 before any artifact went out, so use 1.8.0, which replaces both. 1.10.1 is tagged but was never published either:
 a test of its release gate failed on the GitHub runner, so use 1.10.2, which carries its fixes. An earlier attempt at 2.0.0 ended before any
 artifact was published. Its tag was removed and releases continued under the personal account through 1.13.1.
+2.2.0 and 2.3.3 are tagged but were never published either: full CI on each tag failed before any artifact went out,
+so use 2.2.1 and 2.4.0, which carry their changes. Bumping across 2.2.0 still needs the consumer actions in its
+section below.
 
 ## [Unreleased]
+
+## [2.7.0] - 2026-12-04
 
 ### Consumer action required
 
 - Applications that rely on a versionless Spring AI dependency through the optional Platform
   test-fixtures or observability starter alone must import the Spring AI BOM explicitly.
   Existing consumers of the default Spring Modulith convention still receive the Spring AI BOM.
+
 ### Added
 
 - Independent `deploy-vX.Y.Z` refs for `verify-image.yml` and optional GitOps promotion of the
   signed image digest from an application-owned build. Opt-in setup is in
-  [the deployment workflow](docs/reusable-workflows.md#verify-imageyml).
-- `platform-core-bom` for Spring consumers that do not need shared Spring AI dependency management.
+  [the deployment workflow](docs/reusable-workflows.md#verify-imageyml). Deployment tags have their own
+  numbering and dated notes, starting at `deploy-v1.0.0`, and no GitHub Release
+  ([Independent deployment tags](RELEASING.md#independent-deployment-tags)).
+- `platform-core-bom`, with the catalog alias `libs.platform.core.bom`, for Spring consumers that do not need
+  shared Spring AI dependency management. `seniordev.spring-modulith-conventions` selects it with
+  `platform.bom.springAi=false` in `gradle.properties`; the default `true` keeps `platform-bom`, and any other
+  value fails with [PLAT-BOM-001](docs/gates.md#plat-bom-001).
+- `backend-ci.yml` gains the optional boolean input `gradle-cache-disabled` (default `false`, so every caller keeps
+  its Gradle cache). With `true`, both `setup-gradle` steps neither restore nor save the GitHub Actions cache.
 
 ### Changed
 
@@ -39,15 +52,17 @@ artifact was published. Its tag was removed and releases continued under the per
   reports the slowest test classes.
 - The package release stages and validates Maven artifacts alongside CI, publishes the staged files
   in parallel and reuses the same Maven archive in GitHub Release assets.
-- New Spring starters use the core BOM by default. Application owners can opt in to Spring AI.
+- The package release refuses a tag whose commit is not on `main`, and its builds restore no Gradle cache:
+  `stage-maven` never does, and on a tag neither do the Gradle jobs of full CI nor its backend CI smoke test.
+- New Spring starters use the core BOM by default (`platform.bom.springAi=false`). Application owners can opt in
+  to Spring AI with `platform.bom.springAi=true`.
 - Platform no longer keeps tests for its shell scripts. CI runs the documentation, generated-region, agent-guidance
   and Renovate preset checkers directly. Templates, reusable workflows and published packages behave as before.
-
-## [2.6.2] - 2026-12-03
-
-### Consumer action required
-
-None.
+- The daily dependency workflow mints Renovate's App token with an explicit permission list, so a permission
+  granted to the App later does not reach the token unreviewed.
+- `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,
+  without the disk step listed under Fixed. A promotion gets it when a later release pins the commit of the
+  v2.7.0 tag.
 
 ### Fixed
 
@@ -56,11 +71,14 @@ None.
   runner it only logs. Until now the disk was freed only before Trivy, after the builds and the Grype gates, and the
   first `image-only` release of Guardrails, an image with PyTorch and its models, failed on "no space left on device"
   while exporting its layers.
+- `platform-doctor` PD021 passes a `verify-image.yml` caller on a `deploy-vX.Y.Z` tag and names the tag, instead of
+  warning and advising `platform-bump`, which never moves a deployment tag. A deployment tag on any other reusable
+  workflow still warns.
 
-### Changed
+### Security
 
-- `promote.yml` is unchanged in this release: its builds still call the `deploy.yml` of v2.1.0, v2.5.0 and v2.6.0,
-  without this step. A promotion gets it when the next release pins the commit of the v2.6.2 tag.
+- Platform's frontend workspace lockfile resolves `cross-spawn` 7.1.2 instead of 7.0.6, which fixes CVE-2026-137199
+  (GHSA-ghv9-86vm-4v8m) in Platform's own builds. The published packages declare no `cross-spawn`.
 
 ## [2.6.1] - 2026-12-02
 
@@ -196,7 +214,9 @@ None.
 
 ### Consumer action required
 
-None.
+- Erratum added on 2026-12-04 (this section said "None."): google-java-format 2.0.0, up from 1.36.1, reformats
+  Java sources, and Checkstyle 14.4.0, up from 13.10.0, can report new findings, so `check` can fail until both
+  are handled. Run `./gradlew format`, fix what `./gradlew lint` reports, and commit the result.
 
 ### Changed
 
@@ -313,6 +333,19 @@ None.
 
 - Attach generated release files to the intended Renovate branch using GitHub's `branchName` field.
 - Preserve reviewed PR titles in release notes when a maintainer synchronizes `origin/main`.
+
+### Security
+
+Erratum added on 2026-12-04: this release raised these security floors, but its notes did not name the advisories.
+
+- OpenTelemetry BOM 1.68.0, imported before Spring Boot: CVE-2026-118259.
+- PostgreSQL JDBC driver 42.7.15: CVE-2026-134841 and related advisories.
+- Logback `logback-classic` and `logback-core` 1.6.8: CVE-2026-104721.
+- Guava 33.8.0-jre, up from 33.7.2-jre: CVE-2026-118042.
+- Jackson 2 on the classpath of Platform's Gradle plugins (`jackson2Tooling`) 2.22.4, up from 2.22.3: CVE-2026-110879.
+- Jackson 3 BOM 3.1.9 and Jackson 2 BOM 2.21.9, up from 3.1.8 and 2.21.8, imported before Spring Boot to enforce
+  parser limits and validate deserialized types. GitHub's advisory database lists no advisory that these versions
+  fix, so no id is given.
 
 ## [2.0.1] - 2026-11-26
 

@@ -61,15 +61,34 @@ else
   report PASS PD020 "every Platform pin is $PIN (${#pins[@]} pins)"
 fi
 
-refs=$(grep -rhoE "uses:[[:space:]]*($OWNER|DominikSienkiewicz)/Platform/\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml@[^[:space:]]+" .github/workflows 2>/dev/null \
-  | sed -E 's/.*@//' | sort | uniq -c | awk '{print $2 " (" $1 ")"}' | tr '\n' ' ')
-if [[ -z "$refs" ]]; then
+# Wywołania w formie <plik workflow>@<ref>; verify-image.yml na tagu deploy-vX.Y.Z to kanał wdrożeniowy (jak w workflows-check.py).
+calls=$(grep -rhoE "uses:[[:space:]]*($OWNER|DominikSienkiewicz)/Platform/\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml@[^[:space:]]+" .github/workflows 2>/dev/null \
+  | sed -E 's|.*/workflows/||')
+deploy_tags=''
+release_calls=''
+while IFS= read -r call; do
+  [[ -n "$call" ]] || continue
+  if [[ "${call%%@*}" == "verify-image.yml" && "${call#*@}" =~ ^deploy-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    deploy_tags+="${call#*@}"$'\n'
+  else
+    release_calls+="${call#*@}"$'\n'
+  fi
+done <<<"$calls"
+deploy_tags=$(sort -u <<<"$deploy_tags" | grep . | paste -sd, - | sed 's/,/, /g' || true)
+refs=$(sort <<<"$release_calls" | grep . | uniq -c | awk '{print $2 " (" $1 ")"}' | tr '\n' ' ' || true)
+deploy_note=''
+if [[ -n "$deploy_tags" ]]; then
+  if [[ "$deploy_tags" == *", "* ]]; then deploy_note="verify-image.yml is on deployment tags $deploy_tags"; else deploy_note="verify-image.yml is on deployment tag $deploy_tags"; fi
+fi
+if [[ -z "$refs" && -z "$deploy_tags" ]]; then
   report PASS PD021 "no caller of Platform's reusable workflows"
+elif [[ -z "$refs" ]]; then
+  report PASS PD021 "$deploy_note"
 elif [[ -n "$PIN" ]] && [[ "$refs" == "v$PIN ("*")"* ]] && [[ $(wc -w <<<"$refs") -eq 2 ]]; then
-  report PASS PD021 "every reusable workflow reference is v$PIN"
+  report PASS PD021 "every reusable workflow reference is v$PIN${deploy_note:+; $deploy_note}"
 else
   report WARN PD021 "reusable workflow references: $refs; Decision 3 pins them to the exact release" \
-    "scripts/platform-bump.sh moves them to v${PIN:-<pin>}"
+    "scripts/platform-bump.sh moves them to v${PIN:-<pin>}; only verify-image.yml takes a deploy-vX.Y.Z tag"
 fi
 
 # --- Gradle side -----------------------------------------------------------------------------------------

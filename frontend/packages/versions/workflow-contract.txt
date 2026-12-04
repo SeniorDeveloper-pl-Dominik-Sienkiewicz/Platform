@@ -22,6 +22,7 @@ backend-ci.yml input verify-provenance type=boolean default=false
 backend-ci.yml input lint-task type=string default=""
 backend-ci.yml input red-proof type=boolean default=false
 backend-ci.yml input red-proof-tasks type=string default="test"
+backend-ci.yml input gradle-cache-disabled type=boolean default=false
 backend-ci.yml secret gpr_token required=false
 backend-ci.yml permissions contents: read
 backend-ci.yml permissions packages: read
