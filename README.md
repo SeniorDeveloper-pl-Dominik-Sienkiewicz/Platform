@@ -177,7 +177,7 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 | `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), SonarQube Cloud from the root of a single-module build |
 | `seniordev.sonar-conventions` | the root of a multi-module build: one SonarQube Cloud analysis that collects the JaCoCo report of every module |
 | `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
-| `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platformSpringAi=false`, which is the setting in newly generated Spring starters. |
+| `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platform.bom.springAi=false`, which is the setting in newly generated Spring starters. |
 
 Every task, property and default they add is listed in [docs/reference.md](docs/reference.md).
 
@@ -223,6 +223,10 @@ first commit of a frontend update. For catalog updates, the daily workflow separ
 Gradle locks, verification metadata and the compatibility row. Reviewers check CI on the latest head
 before merging, and the maintainer cuts a Platform release when the reviewed updates are ready to ship.
 [Setup and release procedure](RELEASING.md#daily-dependency-releases).
+
+Platform keeps the Android CI runner pinned to Ubuntu 24.04 until its pinned `actionlint` release
+recognizes `ubuntu-26.04`. CI checks that Renovate preserves this pin while still updating other
+workflow dependencies.
 
 ### From a tag to a consumer pull request
 

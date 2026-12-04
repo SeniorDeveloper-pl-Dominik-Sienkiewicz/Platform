@@ -67,10 +67,10 @@ takes a separate justification.
 Review ownership when an upstream constraint covers the recorded reason, a shared combination changes, or
 independent version updates cause a concrete compatibility, security or recurring maintenance problem.
 
-## Optional integration profiles
+## Update — optional integration profiles (2026-12-04)
 
 Applications that do not use Spring AI can select the core JVM BOM, which keeps the shared Spring Boot,
-Spring Modulith and JUnit imports, compatibility overrides and security floors. Set `platformSpringAi=false`
+Spring Modulith and JUnit imports, compatibility overrides and security floors. Set `platform.bom.springAi=false`
 with `seniordev.spring-modulith-conventions`, or import `libs.platform.core.bom` directly in a Gradle build that
 uses native platform dependencies. Existing convention consumers keep the Spring AI profile by default.
 New Spring starters select the core profile. Test fixtures and the observability starter use the core BOM

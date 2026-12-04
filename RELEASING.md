@@ -77,8 +77,8 @@ The GitHub settings this repository depends on are code: `.github/rulesets/*.jso
 and `scripts/repo-settings.sh --apply` to fix it, with `gh` logged in as an admin of the repository.
 It keeps:
 
-- the rulesets: `main` cannot be deleted or force-pushed; release tags `v*.*.*` cannot be deleted or
-  moved, so a published version keeps its source;
+- the rulesets: `main` cannot be deleted or force-pushed; release tags `v*.*.*` and deployment tags
+  `deploy-v*.*.*` cannot be deleted or moved, so a published version keeps its source;
 - secret scanning with push protection, Dependabot alerts without its security-update pull requests
   (`platform-bump` moves versions), private vulnerability reporting, the requirement to pin every
   action by commit SHA, and automatic deletion of merged head branches.
@@ -138,8 +138,10 @@ also covers transitive dependencies. A fix that requires a new BOM override foll
 ### One-time GitHub setup
 
 Install a dedicated GitHub App on this repository. Give it read access to repository administration,
-metadata and Dependabot alerts, and read/write access to contents, issues, pull requests, workflows,
-checks and commit statuses. Enable the dependency graph and Dependabot alerts for advisory-driven
+metadata, Dependabot alerts and organization members, and read/write access to contents, issues, pull
+requests, workflows, checks and commit statuses. `.github/workflows/daily-dependencies.yml` lists these
+permissions explicitly when it mints Renovate's token, so a change to the App's permissions changes that
+list in the same pull request. Enable the dependency graph and Dependabot alerts for advisory-driven
 pull requests. Use the scheduled runner as the sole Renovate installation managing Platform's
 `renovate/` branches. [Renovate's GitHub App setup](https://docs.renovatebot.com/modules/platform/github/#running-as-a-github-app).
 
@@ -294,6 +296,15 @@ that commit, then check the candidate and publish when ready:
 ./scripts/release-deployment.sh 1.0.0 --push
 ```
 
+Deployment tags follow their own numbering ([ADR-0002](docs/adr/0002-release-and-versioning-contract.md), Update of
+2026-12-04): MINOR when a caller must act, PATCH otherwise. Each tag gets a dated row below with its contract change
+and the consumer action. No GitHub Release is created for a deployment tag, because the bump stubs choose their
+target from `releases/latest`. `git rev-parse deploy-vX.Y.Z^{commit}` names the commit of a tag.
+
+| Tag | Date | Contract change | Consumer action |
+|---|---|---|---|
+| `deploy-v1.0.0` | 2026-12-04 | First deployment tag: the `verify-image.yml` contract that Platform 2.7.0 ships, with digest signing and the optional GitOps promotion inputs. | None for existing callers. A caller that opts in selects `@deploy-v1.0.0` and allows its signer identity, `verify-image.yml@refs/tags/deploy-v1.0.0`, in the cluster's admission policy before promotion. |
+
 In the consumer, select the exact deployment tag and review the new signer identity before promotion.
 `platform-bump` keeps the deployment pin. To check a consumer against the contract at that tag, run
 from the consumer checkout with the current `platform-workflows-check` installed:
@@ -312,10 +323,14 @@ rm -f "$deployment_contract"
 
 1. **`version`** reads `platformVersion` from `gradle/build-logic/gradle.properties` and fails
    unless the run started from the tag `v<platformVersion>`, so every published version has its
-   tag and every tag has its version.
+   tag and every tag has its version. It also fetches `main` and fails unless the tagged commit is
+   on it, so a tag pushed on another branch publishes nothing.
 2. **`verify`** runs full CI on the tagged commit. **`stage-maven`** runs alongside it with no
    package-write token. It stages the Maven files, validates the POMs and Gradle metadata, and
    builds the Spring starter from the zip with an empty Gradle home and no `GITHUB_TOKEN`.
+   Neither restores a Gradle cache: `stage-maven` never does, and on a tag the Gradle jobs of
+   `verify` and its backend CI smoke test run with `cache-disabled`, so a cache written by a branch
+   or a pull request cannot reach the published files.
 3. **`gradle`** downloads the immutable staged archive and publishes the files without rebuilding.
    Up to three Maven coordinates publish in parallel, with the plugin markers following the main
    plugin artifact. **`npm`** packs and publishes npm tarballs in parallel with Maven. Both jobs
