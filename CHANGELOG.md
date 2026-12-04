@@ -23,6 +23,21 @@ section below.
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-04
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- update github-actions to v26 (f614dd4)
+- update dependency renovate to v44.256.0 (9168717)
+
+### Fixed
+
+- keep Renovate from upgrading the Android runner (64b3a8d)
+
 ## [2.7.0] - 2026-12-04
 
 ### Consumer action required
