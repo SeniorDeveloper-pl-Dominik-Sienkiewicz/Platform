@@ -503,8 +503,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
-      - name: renovate-config-validator --strict
-        run: npx --yes --package "renovate@$(< .github/renovate-version)" -- renovate-config-validator --strict renovate.json default.json
+      - name: Validate Renovate config and Android runner policy
+        run: |
+          npm exec --yes --package "renovate@$(< .github/renovate-version)" -- bash -e -s <<'SCRIPT'
+          renovate-config-validator --strict renovate.json default.json
+          node scripts/renovate-config.test.mjs "$(command -v renovate)"
+          SCRIPT
 
   # Wersja Platform dla backend-ci-smoke. Commit wydania z release.sh podbija pin startera do wersji, której
   # GitHub Packages jeszcze nie ma: release.yml publikuje ją dopiero po zielonym verify (= ten workflow), a push
