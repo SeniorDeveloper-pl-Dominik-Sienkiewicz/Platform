@@ -14,6 +14,13 @@
       "addLabels": ["upstream-major"]
     },
     {
+      "description": "Keep the Android runner on Ubuntu 24.04 until the pinned actionlint release recognizes Ubuntu 26.04.",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/android-ci.yml"],
+      "matchDepTypes": ["github-runner"],
+      "enabled": false
+    },
+    {
       "description": "Keep the two-week observation period for the updater that runs in CI.",
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["renovate"],

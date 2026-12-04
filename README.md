@@ -224,6 +224,10 @@ Gradle locks, verification metadata and the compatibility row. Reviewers check C
 before merging, and the maintainer cuts a Platform release when the reviewed updates are ready to ship.
 [Setup and release procedure](RELEASING.md#daily-dependency-releases).
 
+Platform keeps the Android CI runner pinned to Ubuntu 24.04 until its pinned `actionlint` release
+recognizes `ubuntu-26.04`. CI checks that Renovate preserves this pin while still updating other
+workflow dependencies.
+
 ### From a tag to a consumer pull request
 
 To cut a release, run `./scripts/release.sh` on a clean `main` synchronized with `origin/main`.

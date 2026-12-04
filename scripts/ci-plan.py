@@ -77,7 +77,10 @@ def checks_for(path: str) -> set[str]:
         return {"templates", "workflows"}
     if path.endswith(".md") or path.startswith(("docs/assets/", "docs/diagrams/")):
         return {"docs"}
-    if path in {"default.json", "renovate.json", ".github/renovate-version", "scripts/renovate-preset.py"}:
+    if path in {
+        "default.json", "renovate.json", ".github/renovate-version",
+        "scripts/renovate-preset.py", "scripts/renovate-config.test.mjs",
+    }:
         return {"templates", "renovate"}
     if path in FRONTEND_IMAGE_INPUTS or path.startswith("templates/frontend/"):
         return {"templates", "frontend_image"}
