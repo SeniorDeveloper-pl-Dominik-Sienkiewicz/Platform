@@ -23,6 +23,8 @@ section below.
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-04
+
 ### Consumer action required
 
 None.
