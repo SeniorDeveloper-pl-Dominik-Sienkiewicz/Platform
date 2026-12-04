@@ -174,11 +174,12 @@ jobs:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
   # Obraz z samego Dockerfile: osobny pin z tego samego powodu; build nie czyta paczek Gradle ani npm, więc dostaje
-  # tylko SNYK_TOKEN.
+  # tylko SNYK_TOKEN. Od v2.7.0 deploy.yml zwalnia dysk runnera przed buildem (krok build-disk), czego obraz z torch
+  # i modelami potrzebuje.
   build-image:
     needs: preflight
     if: ${{ inputs.image-only }}
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@280cb4ccb56c032c8995a6dd1305352e77a508a2 # v2.6.0
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@d8d739206504e0b34f94ca08973e24c8b48cf945 # v2.7.1
     permissions:
       contents: read
       packages: write

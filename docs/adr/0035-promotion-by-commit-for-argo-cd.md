@@ -99,3 +99,13 @@ without a suffix, and refuses a tag that is not `X.Y.Z` before any values file c
 `image-only` together with `single-image` or `service-images`. The v2.1.0 and v2.5.0 pins and their signer
 identities are unchanged for every other caller. A caller opting in must allow the v2.6.0 signer if its admission
 policy pins a specific SHA.
+
+## Update (2026-12-04): image-only builds free the disk first
+
+`build-image` now calls the `deploy.yml` commit of v2.7.1 (`d8d739206504e0b34f94ca08973e24c8b48cf945`) instead of
+v2.6.0. Its `build-push` job first removes the toolchains a GitHub-hosted runner carries and the job does not use,
+before the image is built: the v2.6.0 build of Guardrails, an image with PyTorch and its models, left 42 MB free, and
+the Grype gate could not activate its vulnerability database. Inputs, secrets, outputs and job names are unchanged.
+The signer of `image-only` images becomes `deploy.yml@d8d739206504e0b34f94ca08973e24c8b48cf945`, so an admission policy
+that pins the v2.6.0 SHA must allow the new one; the `build` and `build-services` pins and their signers do not
+change.

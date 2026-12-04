@@ -23,6 +23,22 @@ section below.
 
 ## [Unreleased]
 
+### Consumer action required
+
+None.
+
+### Fixed
+
+- `promote.yml`: with `image-only: true`, `build-image` calls the `deploy.yml` of v2.7.1 by the commit of its tag
+  (`d8d739206504e0b34f94ca08973e24c8b48cf945`) instead of v2.6.0, so the disk step added in 2.7.0 frees the runner's
+  disk before the image is built. On v2.6.0 the Guardrails 0.1.1 release, an image with PyTorch and its models, left
+  42 MB free after the build and push, and the Grype gate failed to activate its vulnerability database; no
+  vulnerability was found. Inputs, secrets, outputs and permissions are unchanged. The certificate subject of
+  `image-only` images now ends in the v2.7.1 commit: an admission policy that matches the documented `deploy.yml@`
+  pattern needs nothing, and one that pins the v2.6.0 SHA must allow the new one. The `build` and `build-services`
+  jobs keep their v2.1.0 and v2.5.0 pins and signers
+  ([ADR-0035](docs/adr/0035-promotion-by-commit-for-argo-cd.md), updated).
+
 ## [2.7.1] - 2026-12-04
 
 ### Consumer action required
