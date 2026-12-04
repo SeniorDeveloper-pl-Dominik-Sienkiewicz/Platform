@@ -701,9 +701,10 @@ review and merge, later releases can update the tags automatically.
   (`ed968fa29674b4ea944ff06902fde2e69b0570a7`) and passes the service list to `deploy.yml`. All images in
   that run use that SHA in their certificate subjects
   ([identity](security-scanning.md#signed-images)). An admission policy that pins a specific SHA must accept
-  the v2.5.0 SHA before the caller opts in. With `image-only`, `build-image` uses the commit of the v2.6.0 tag
-  (`280cb4ccb56c032c8995a6dd1305352e77a508a2`), the first `deploy.yml` with that mode, and the same holds for its
-  SHA. Each mode keeps its own pin, so the certificate identity of an existing caller does not change.
+  the v2.5.0 SHA before the caller opts in. With `image-only`, `build-image` uses the commit of the v2.7.1 tag
+  (`d8d739206504e0b34f94ca08973e24c8b48cf945`), whose `deploy.yml` frees the runner's disk before the build, and the
+  same holds for its SHA. Each mode has its own pin, so moving one leaves the certificate identity of the other
+  modes' callers unchanged.
   A gate or signing failure blocks the entire promotion.
   Accept a finding in both `.grype.yaml` and `.trivyignore.yaml`
   ([accepting a finding](security-scanning.md#accepting-a-finding)).
