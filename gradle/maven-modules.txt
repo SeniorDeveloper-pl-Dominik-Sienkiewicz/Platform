@@ -7,3 +7,4 @@ catalog pl.seniordeveloper.platform-catalog
 bom pl.seniordeveloper.platform-bom
 test-fixtures pl.seniordeveloper.platform-test-fixtures
 observability-starter pl.seniordeveloper.platform-observability-starter
+rate-limit-starter pl.seniordeveloper.platform-rate-limit-starter

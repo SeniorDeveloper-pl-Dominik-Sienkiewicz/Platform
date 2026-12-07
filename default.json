@@ -46,6 +46,7 @@
       "description": "Frame: the libraries and BOMs of the Platform catalog and Platform's own artifacts (generated from gradle/catalog/libs.versions.toml by scripts/renovate-preset.py); platform-bump moves them.",
       "matchManagers": ["gradle"],
       "matchPackageNames": [
+        "com.bucket4j:bucket4j_jdk17-core",
         "com.google.errorprone:error_prone_core",
         "com.tngtech.archunit:archunit-junit5",
         "com.uber.nullaway:nullaway",
