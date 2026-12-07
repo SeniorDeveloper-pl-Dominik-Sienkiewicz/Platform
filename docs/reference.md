@@ -246,6 +246,75 @@ success leaves it unset. A thrown exception keeps the status, description and `e
 records from it, and client spans are left as they are. An application turns it off with
 `spring.autoconfigure.exclude=pl.seniordeveloper.platform.observability.PlatformTracingAutoConfiguration`.
 
+## Rate-limit starter (*incubating*)
+
+`pl.seniordeveloper:platform-rate-limit-starter` (`implementation(libs.platform.rate.limit.starter)`) limits
+requests to a Spring MVC (servlet) application with token buckets of [Bucket4j](https://bucket4j.com/) held in
+memory. It does nothing until the application sets `platform.rate-limit.enabled=true`, and it has no rule of its
+own: every rule is declared by the application. Source:
+[`RateLimitFilter`](../gradle/rate-limit-starter/src/main/java/pl/seniordeveloper/platform/ratelimit/RateLimitFilter.java).
+
+| Property | Default | Effect |
+|---|---|---|
+| `platform.rate-limit.enabled` | `false` | registers the filter |
+| `platform.rate-limit.filter-order` | `0` | order of the servlet filter; `0` runs after Spring Security (`-100`), so the `principal` key sees the authenticated user |
+| `platform.rate-limit.max-keys-per-rule` | `10000` | most clients one rule keeps a bucket for |
+| `platform.rate-limit.rules[n].name` | — | name of the rule in logs; required and unique |
+| `platform.rate-limit.rules[n].paths` | — | path patterns within the application, in Spring MVC syntax (`/api/auth/**`); at least one |
+| `platform.rate-limit.rules[n].methods` | every method | HTTP methods the rule counts |
+| `platform.rate-limit.rules[n].capacity` | — | requests one client may make within one refill period; above 0 |
+| `platform.rate-limit.rules[n].refill-period` | — | period in which the capacity refills, gradually (`1m`); positive |
+| `platform.rate-limit.rules[n].key` | `client-ip` | `client-ip`, or `principal`: the authenticated user's name, the client IP for an anonymous request |
+
+A rule without a name, path, positive capacity or refill period, a duplicate name or an invalid path pattern stops
+the application at startup.
+
+**Behaviour.** Every rule whose paths and methods match a request takes one token from the client's bucket, in the
+order of the configuration; the first rule without a token rejects the request, so a per-client and a per-account
+rule on the same path both apply. A rejected request gets `429 Too Many Requests`, a `Retry-After` header in whole
+seconds until the next token, and an RFC 9457 body with fixed, generic text:
+
+```json
+{"type":"about:blank","title":"Too Many Requests","status":429,"detail":"Too many requests. Try again later."}
+```
+
+The body has no correlation id, because the observability starter exposes none. Each rejection logs one `WARN`
+line with the rule name and a 12-character HMAC-SHA256 digest of the client key under a random per-instance
+secret; the IP address and the user name are never logged.
+
+**Example rules.** These are examples, not defaults; the starter applies none of them:
+
+```yaml
+platform:
+  rate-limit:
+    enabled: true
+    rules:
+      - name: auth            # login, registration, password reset, one-time codes
+        paths: [/api/auth/**]
+        methods: [POST]
+        capacity: 5
+        refill-period: 1m
+      - name: llm             # costly endpoints: LLM calls, exports, searches
+        paths: [/api/chat/**, /api/exports/**]
+        capacity: 10
+        refill-period: 1m
+        key: principal
+```
+
+**Limits of the design.**
+
+- Buckets live in the memory of one instance: N replicas allow N times the limit, and a restart resets them. That
+  suits single-replica deployments; a distributed backend is out of scope.
+- Memory is bounded: each rule keeps at most `max-keys-per-rule` buckets in a Caffeine cache (the version the
+  Spring Boot BOM manages) and drops a bucket idle for one refill period, which by then would be full anyway. A
+  client evicted by the size bound starts again with a full bucket, so a flood of distinct keys can weaken the
+  limit for others; raise the bound or limit by `principal` where that matters.
+- The client IP is `HttpServletRequest#getRemoteAddr()`. Behind a reverse proxy, set
+  `server.forward-headers-strategy` so that address is the client's; the starter never reads
+  `X-Forwarded-For` itself, because a client can forge it.
+- With `filter-order=0`, a login handled inside the Spring Security filter chain (`formLogin`) answers before the
+  filter sees it; set a `filter-order` below `-100` to limit it, and the `principal` key then falls back to the IP.
+
 ## Test fixtures
 
 `pl.seniordeveloper:platform-test-fixtures` (`testImplementation(libs.platform.test.fixtures)`). Source:

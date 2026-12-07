@@ -3,7 +3,7 @@ name: Release (version tag)
 # Świadome wydanie: push taga vX.Y.Z (albo ręczny workflow_dispatch) publikuje platformVersion
 # z gradle/build-logic/gradle.properties — bez auto-bumpu i bez auto-prune:
 #   - Maven: moduły z gradle/maven-modules.txt (build-logic + markery pluginów, catalog, bom, test-fixtures,
-#     observability-starter),
+#     observability-starter, rate-limit-starter),
 #   - npm: każda paczka z frontend/packages/* bez "private": true.
 # Procedura i idempotencja per rejestr: RELEASING.md. Konsumenci trzymają DOKŁADNE piny.
 on:

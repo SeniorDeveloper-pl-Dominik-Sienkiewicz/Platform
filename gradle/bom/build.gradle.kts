@@ -60,6 +60,7 @@ allprojects {
 				api(libs.archunit.junit5)
 				api(libs.platform.test.fixtures)
 				api(libs.platform.observability.starter)
+				api(libs.platform.rate.limit.starter)
 			}
 		}
 	}

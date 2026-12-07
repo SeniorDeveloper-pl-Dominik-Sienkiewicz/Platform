@@ -13,7 +13,7 @@ consumer's `AGENTS.md`.
 | `gradle/build-logic/` | the convention plugins `seniordev.{java,quality,spring-modulith,sonar,nullness}-conventions` and the settings plugin `seniordev.settings-conventions` |
 | `gradle/catalog/` | the published version catalog `pl.seniordeveloper:platform-catalog`, the single source of JVM versions |
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom`: the Spring BOM imports, CVE floors and compatibility overrides |
-| `gradle/test-fixtures/`, `gradle/observability-starter/` | the test fixtures and the observability Spring Boot starter |
+| `gradle/test-fixtures/`, `gradle/observability-starter/`, `gradle/rate-limit-starter/` | the test fixtures and the observability and rate-limit Spring Boot starters |
 | `frontend/packages/` | the npm packages; `versions/versions.json` is the single source of the frame's frontend versions |
 | `ios/`, `android/` | the XcodeGen defaults, SwiftLint and Swift format rules, Android Lint policy and consumer check scripts |
 | `.github/workflows/` | the reusable workflows consumers call, and Platform's own CI and release |
@@ -69,6 +69,9 @@ Read the shared stack in the release's [JVM catalog](https://github.com/SeniorDe
 - A library the frame does not know belongs to this repository: Gradle `appLibs` (`backend/gradle/app.versions.toml`),
   frontend an exact version in `package.json`. A library a Spring or Platform BOM manages takes no version.
 - Gate failures carry a code such as `[PLAT-DEP-002]` with a link; follow the fix it names.
+- Rate-limit login, registration, one-time codes and costly endpoints with the opt-in, in-memory
+  `libs.platform.rate.limit.starter` (per instance; rules and examples in the release's
+  [reference](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/v{{VERSION}}/docs/reference.md#rate-limit-starter-incubating)).
 - Run Gradle through `AI_AGENT=1 bash scripts/agent-gradle.sh <tasks>`. The default gate is `lint` and `format`;
   run tests only when asked.
 - Write the test before the code: run only that test (`--tests <Class>`) to see it red in its assertion, then

@@ -68,6 +68,7 @@ errorprone = "2.50.0"                    # → PlatformVersions: error_prone_cor
 nullaway = "0.14.2"                      # → PlatformVersions: nullaway w nullness-conventions
 errorpronePlugin = "5.1.1"               # plugin Gradle net.ltgt.errorprone na classpath build-logic
 jspecify = "1.0.0"                       # adnotacje @NullMarked/@Nullable dla modułów spoza Springa (Spring 7 ma je tranzytywnie)
+bucket4j = "8.23.0"                      # kubełki tokenów w pamięci dla platform-rate-limit-starter (artefakt bucket4j_jdk17-core)
 
 [libraries]
 # --- BOM-y ---
@@ -81,12 +82,14 @@ archunit-junit5 = { group = "com.tngtech.archunit", name = "archunit-junit5", ve
 jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
 errorprone-core = { group = "com.google.errorprone", name = "error_prone_core", version.ref = "errorprone" }
 nullaway = { group = "com.uber.nullaway", name = "nullaway", version.ref = "nullaway" }
+bucket4j-core = { group = "com.bucket4j", name = "bucket4j_jdk17-core", version.ref = "bucket4j" }
 
 # --- Artefakty platformy (pin = dynamiczny `platform`) ---
 platform-bom = { group = "pl.seniordeveloper", name = "platform-bom", version.ref = "platform" }
 platform-core-bom = { group = "pl.seniordeveloper", name = "platform-core-bom", version.ref = "platform" }
 platform-test-fixtures = { group = "pl.seniordeveloper", name = "platform-test-fixtures", version.ref = "platform" }
 platform-observability-starter = { group = "pl.seniordeveloper", name = "platform-observability-starter", version.ref = "platform" }
+platform-rate-limit-starter = { group = "pl.seniordeveloper", name = "platform-rate-limit-starter", version.ref = "platform" }
 
 # --- Startery Spring Boot / Modulith (BOM-managed → BEZ wersji) ---
 boot-starter-webmvc = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc" }

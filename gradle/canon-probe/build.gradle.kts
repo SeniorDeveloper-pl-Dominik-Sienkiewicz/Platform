@@ -26,6 +26,8 @@ dependencies {
 	platformBomVersion?.let { implementation(platform("pl.seniordeveloper:platform-bom:$it")) }
 	// Skan pomija artefakty Platform, więc Actuator z observability-starter trafia do niego bezpośrednio.
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
+	// Tak samo Caffeine (wersja z BOM-u Boota), którą rate-limit-starter wnosi obok Bucket4j z katalogu.
+	implementation("com.github.ben-manes.caffeine:caffeine")
 	canon.libraryAliases
 		.map { alias -> alias to canon.findLibrary(alias).get().get() }
 		.filter { (_, library) -> library.group != "pl.seniordeveloper" }

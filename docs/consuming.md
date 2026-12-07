@@ -665,6 +665,15 @@ scraper reads `/actuator/prometheus` (BookOfStyling, Azimuth), and drop a separa
 observability modules, declare `spring-modulith-actuator` and `spring-modulith-observability` (group
 `org.springframework.modulith`) without a version: the Spring Modulith BOM manages them.
 
+## Adopting the rate-limit starter
+
+The rate-limit starter is *incubating*. `implementation(libs.platform.rate.limit.starter)` adds nothing until the
+application sets `platform.rate-limit.enabled=true` and declares its rules: which paths and methods, how many
+requests per refill period and whether to count by client IP or by authenticated user. The
+[reference](reference.md#rate-limit-starter-incubating) lists the properties, example rules for authentication
+(5 a minute) and costly endpoints (10 a minute), and the limits of in-memory buckets, which are per instance.
+Behind a reverse proxy, set `server.forward-headers-strategy` first, or every client shares the proxy's address.
+
 ## Troubleshooting
 
 Run `frontend/node_modules/.bin/platform-doctor` from the repository first (`--offline` skips the
