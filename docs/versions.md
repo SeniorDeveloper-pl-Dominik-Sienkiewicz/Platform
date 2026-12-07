@@ -28,7 +28,7 @@ Platform publishes its versions twice, from one source ([ADR-0013](adr/0013-cata
 - `pl.seniordeveloper:platform-bom` preserves the previous BOM contract, including Spring AI management.
   Both artifacts are generated and checked together from the same configuration.
 
-`platform-test-fixtures` and `platform-observability-starter` import `platform-core-bom`.
+`platform-test-fixtures`, `platform-observability-starter` and `platform-rate-limit-starter` import `platform-core-bom`.
 `seniordev.spring-modulith-conventions` uses `platform-bom` by default and selects `platform-core-bom`
 when the consumer sets `platform.bom.springAi=false` in `gradle.properties`, as the Spring starter does.
 Set `platform.bom.springAi=true` to enable the Spring AI version management in a Spring starter.
@@ -132,7 +132,7 @@ in the canon is therefore Platform's to fix, with a patch release. A CVE in a li
 [`canon-cve-scan.yml`](../.github/workflows/canon-cve-scan.yml) scans what the platform imposes: a
 lockfile resolved from `versions.json`, and the CycloneDX SBOM of `gradle/canon-probe`. The probe applies
 the convention plugins from source, declares external catalog libraries and includes the versionless
-Actuator coordinate used by the observability starter. Before the probe runs, the workflow publishes
+Actuator coordinate used by the observability starter and the Caffeine coordinate used by the rate-limit starter. Before the probe runs, the workflow publishes
 the scanned commit's `platform-bom` to Maven local, and the probe declares it as a
 platform, so the SBOM carries the CVE floors a consumer gets; `scripts/check-canon-floors.py` fails the
 scan when a checked component in the SBOM falls below its catalog floor. It runs daily
@@ -225,7 +225,7 @@ compile, and keeps a single JDK.
 
 ## Dependency locking
 
-`gradle/build-logic`, `gradle/test-fixtures` and `gradle/observability-starter` each carry a
+`gradle/build-logic`, `gradle/test-fixtures`, `gradle/observability-starter` and `gradle/rate-limit-starter` each carry a
 `gradle.lockfile` for reproducible resolution. After bumping any version in those modules,
 regenerate the lockfile and commit the diff:
 
@@ -257,8 +257,8 @@ It runs two passes per module with `--refresh-dependencies`, as `platform-bump` 
 `build` (in build-logic without the TestKit suite), then `dependencies`. The daily updater invokes `scripts/refresh-catalog-update.sh <base-commit>` for catalog changes.
 This reads jOOQ from the selected Spring Boot BOM, regenerates the agent stack and runs both passes
 with `--write-locks`. The maintainer reviews the resulting checksums in the dependency PR.
-`gradle/catalog` has no file: it resolves nothing, as its empty lockfile shows. `test-fixtures` and
-`observability-starter` include `gradle/build-logic` for their convention plugin, and in a composite build the
+`gradle/catalog` has no file: it resolves nothing, as its empty lockfile shows. `test-fixtures`,
+`observability-starter` and `rate-limit-starter` include `gradle/build-logic` for their convention plugin, and in a composite build the
 root's file verifies everything, so their files also hold the checksums of the plugin classpath.
 
 ## Gradle wrapper

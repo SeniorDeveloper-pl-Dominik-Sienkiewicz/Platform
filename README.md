@@ -58,6 +58,7 @@ After 2.0.0 is published, existing consumers can [move from 1.x](docs/consuming.
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom` with Spring AI and `pl.seniordeveloper:platform-core-bom` for applications without it. Both carry the shared CVE floors and compatibility overrides. | GitHub Packages (Maven) |
 | `gradle/observability-starter/` | `pl.seniordeveloper:platform-observability-starter` — actuator, probes and metrics defaults, opt-in Prometheus and a `tracing` feature, with which a server span answered 5xx has the status `ERROR` | GitHub Packages (Maven) |
 | `gradle/test-fixtures/` | `pl.seniordeveloper:platform-test-fixtures` (Testcontainers, test databases, migration and OpenAPI contract guards) | GitHub Packages (Maven) |
+| `gradle/rate-limit-starter/` | `pl.seniordeveloper:platform-rate-limit-starter` (*incubating*) — opt-in, in-memory request rate limits per rule (Bucket4j) that answer 429 with `Retry-After` and a problem body | GitHub Packages (Maven) |
 | `frontend/packages/tsconfig/` | `@seniordeveloper-pl-dominik-sienkiewicz/tsconfig` | GitHub Packages (npm) |
 | `frontend/packages/eslint-config/` | `@seniordeveloper-pl-dominik-sienkiewicz/eslint-config` | GitHub Packages (npm) |
 | `frontend/packages/tailwind-preset/` | `@seniordeveloper-pl-dominik-sienkiewicz/tailwind-preset` (CSS-first `@theme`) | GitHub Packages (npm) |
@@ -82,7 +83,7 @@ Each source area reaches a consumer repository through its own channel, and ever
 flowchart LR
     subgraph platform["Platform repository"]
         preset["default.json<br/>Renovate preset"]
-        gradleSrc["gradle/*<br/>plugins, catalog, BOM,<br/>test-fixtures, observability-starter"]
+        gradleSrc["gradle/*<br/>plugins, catalog, BOM,<br/>test-fixtures, observability and rate-limit starters"]
         npmSrc["frontend/packages/*<br/>seven npm packages"]
         workflows[".github/workflows<br/>thirteen reusable workflows"]
         mobileSrc["ios/ and android/<br/>build and lint checks"]
@@ -188,7 +189,7 @@ flowchart LR
   release["./scripts/release.sh"] -->|annotated tag| tag(("vX.Y.Z"))
   tag --> gates["CI checks and Maven staging"]
   gates --> workflow["release.yml<br/>publish verified bytes"]
-  workflow --> maven[("GitHub Packages Maven<br/>plugins, catalog, BOM,<br/>test-fixtures, observability-starter")]
+  workflow --> maven[("GitHub Packages Maven<br/>plugins, catalog, BOM,<br/>test-fixtures, observability and rate-limit starters")]
   workflow --> npm[("GitHub Packages npm<br/>@seniordeveloper-pl-dominik-sienkiewicz/*")]
   workflow --> notes["GitHub Release<br/>CHANGELOG section"]
 
@@ -347,10 +348,10 @@ See [security scanning](docs/security-scanning.md) for the gates and the excepti
 
 [`templates/jvm/`](templates/jvm/) contains a pure Java library and a minimal Spring
 application. Gradle TestKit consumes locally published plugins and catalog artifacts
-using these templates. Main CI includes all five published Maven modules of `gradle/maven-modules.txt`.
+using these templates. Main CI includes all six published Maven modules of `gradle/maven-modules.txt`.
 Consumers can opt into mandatory frontend checks with `strict: true`.
 
-Platform's own Java modules, `test-fixtures` and `observability-starter`, apply `seniordev.java-conventions`
+Platform's own Java modules, `test-fixtures`, `observability-starter` and `rate-limit-starter`, apply `seniordev.java-conventions`
 and `seniordev.quality-conventions` from `gradle/build-logic` through `includeBuild`, so the code shipped
 to consumers passes the same Spotless, Checkstyle, coverage, `platformDependencyCheck` and SpotBugs gates;
 they compile to the same Java 27 bytecode as consumers' code.
@@ -409,7 +410,7 @@ and attestation.
   the Gradle `settings.gradle.kts` and `build.gradle.kts` wiring, and the frontend
   `tsconfig` / ESLint / Tailwind / Vitest setup.
 - **Every task, property and default the plugins add** → **[docs/reference.md](docs/reference.md)** —
-  with the observability starter properties and the test fixtures.
+  with the observability and rate-limit starter properties and the test fixtures.
 - **Building and publishing locally** → **[docs/local-development.md](docs/local-development.md)** —
   bootstrap, GitHub Packages credentials, and how a local build works without GitHub.
 - **Where versions are declared** → **[docs/versions.md](docs/versions.md)** — the single

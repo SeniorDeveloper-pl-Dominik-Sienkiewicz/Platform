@@ -45,6 +45,7 @@ Every artifact below is published at the same `platformVersion`.
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom` and `pl.seniordeveloper:platform-core-bom` | GitHub Packages (Maven) |
 | `gradle/test-fixtures/` | `pl.seniordeveloper:platform-test-fixtures` | GitHub Packages (Maven) |
 | `gradle/observability-starter/` | `pl.seniordeveloper:platform-observability-starter` | GitHub Packages (Maven) |
+| `gradle/rate-limit-starter/` | `pl.seniordeveloper:platform-rate-limit-starter` | GitHub Packages (Maven) |
 | `frontend/packages/tsconfig/` | `@seniordeveloper-pl-dominik-sienkiewicz/tsconfig` | GitHub Packages (npm) |
 | `frontend/packages/eslint-config/` | `@seniordeveloper-pl-dominik-sienkiewicz/eslint-config` | GitHub Packages (npm) |
 | `frontend/packages/tailwind-preset/` | `@seniordeveloper-pl-dominik-sienkiewicz/tailwind-preset` | GitHub Packages (npm) |
