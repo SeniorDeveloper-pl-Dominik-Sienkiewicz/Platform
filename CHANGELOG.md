@@ -23,6 +23,27 @@ section below.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-09
+
+### Consumer action required
+
+- frontend-ci.yml and platform-bump.yml now default node-version to 26 instead of 24. A caller that omits node-version moves to Node 26: set frontend/.nvmrc and your Node images to 26, or pass node-version: "24" until you do. (4a0100a)
+
+### Added
+
+- add the incubating in-memory rate-limit starter (39b1fa3)
+
+### Changed
+
+- update dependency renovate to v44.260.3 (ccdc90e)
+- update frontend canon (a72d15f)
+- update actions/setup-node action to v7.2.0 (fcfeb87)
+- update dependency renovate to v44.257.9 (b76f0cb)
+
+### Fixed
+
+- take the default Node major from frontend/.nvmrc (cafd360)
+
 ## [2.7.2] - 2026-12-04
 
 ### Consumer action required
