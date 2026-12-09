@@ -14,6 +14,6 @@ class EmbeddedTomcatVersionTest {
   @ValueSource(classes = {Tomcat.class, ExpressionFactoryImpl.class, WsWebSocketContainer.class})
   void webMvcResolvesPatchedTomcatArtifacts(Class<?> component) {
     var version = Version.parse(component.getPackage().getImplementationVersion());
-    assertThat(version).as(component.getName()).isGreaterThanOrEqualTo(Version.parse("11.0.29"));
+    assertThat(version).as(component.getName()).isGreaterThanOrEqualTo(Version.parse("11.0.30"));
   }
 }
