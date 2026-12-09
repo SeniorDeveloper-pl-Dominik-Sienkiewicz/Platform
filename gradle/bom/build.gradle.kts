@@ -46,7 +46,7 @@ allprojects {
 				}
 				listOf("tomcat-embed-core", "tomcat-embed-el", "tomcat-embed-websocket").forEach { artifact ->
 					api("org.apache.tomcat.embed:$artifact:${libs.versions.tomcat.get()}") {
-						because("CVE: Tomcat 11.0.29 fixes CVE-2026-116561, CVE-2026-116600 and related advisories affecting 11.0.27")
+						because("CVE: Tomcat 11.0.30 fixes CVE-2026-133325 (11.0.28-11.0.29); 11.0.29 fixed CVE-2026-116561, CVE-2026-116600 and related advisories affecting 11.0.27")
 					}
 				}
 				// Boot Guavą nie zarządza: przynosi ją tranzytywnie Javers (biblioteka aplikacji spoza ramy, ADR-0037) i Error Prone,

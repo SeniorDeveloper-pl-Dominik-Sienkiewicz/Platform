@@ -23,6 +23,18 @@ section below.
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-09
+
+### Consumer action required
+
+None.
+
+### Security
+
+- Raise the embedded Tomcat modules `core`, `el` and `websocket` from 11.0.29 to 11.0.30 in `platform-bom`.
+  This fixes CVE-2026-133325, where a cluster secured with TLS 1.3 and TLS-PSK did not validate its peer.
+  Consumers can drop their scan exceptions for this CVE after the bump.
+
 ## [2.8.0] - 2026-12-09
 
 ### Consumer action required

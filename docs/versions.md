@@ -92,7 +92,7 @@ Spring Boot 4.1.3 manages Spring Framework 7.0.11, Spring Security 7.1.3, Netty 
 | Component | Boot 4.1.3 | Platform | Reason and removal condition |
 |---|---|---|---|
 | PostgreSQL JDBC | 42.7.14 | 42.7.15 | The November security release fixes SQL parsing, authentication and TLS issues. Remove when Boot manages 42.7.15 or later. [pgJDBC](https://jdbc.postgresql.org/) |
-| Embedded Tomcat | 11.0.27 | 11.0.29 | Retain the fixes for the November advisories across core, EL and WebSocket. Track the separate cluster TLS-PSK fix in 11.0.30. Remove when Boot covers the outstanding fixes. [Apache advisories](https://tomcat.apache.org/security-11.html) |
+| Embedded Tomcat | 11.0.27 | 11.0.30 | Retain the fixes for the November advisories across core, EL and WebSocket, and the cluster TLS-PSK fix for CVE-2026-133325 in 11.0.30. Remove when Boot manages 11.0.30 or later. [Apache advisories](https://tomcat.apache.org/security-11.html) |
 | Jackson 3 BOM | 3.1.8 | 3.1.9 | Parser limits and polymorphic type handling. Remove when Boot manages 3.1.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.9) |
 | Jackson 2 BOM | 2.21.8 | 2.21.9 | Corresponding parser and databinding fixes. Remove when Boot manages 2.21.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9) |
 | OpenTelemetry Java BOM | 1.62.0 | 1.68.0 | CVE-2026-118259 affects incoming W3C trace state. Align the API, context, SDK and exporters. Remove when Boot manages 1.68.0 or later. [OpenTelemetry advisory](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m) |

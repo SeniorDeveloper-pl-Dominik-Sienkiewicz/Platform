@@ -100,7 +100,7 @@ opublikuj, podbij pin w repo konsumenta.
    slug albo „manual". `platform-bump` odpala runner z tarballa wydania DOCELOWEGO.
 7. **Nadpisania ponad BOM-em Boota**: Boot 4.1.3 dostarcza zgodny Lombok 1.18.48 i Netty 4.2.20.Final.
    Katalog wyznacza podłogi dla PostgreSQL JDBC, obu BOM-ów Jacksona, osadzonego Tomcata, Logbacka i
-   OpenTelemetry. Tomcat pozostaje na 11.0.29 do publikacji 11.0.30. Guava ma osobną podłogę także
+   OpenTelemetry. Tomcat stoi na 11.0.30 (CVE-2026-133325), dopóki BOM Boota nie zarządza 11.0.30 lub nowszym. Guava ma osobną podłogę także
    na classpath narzędzi. Jacksona 2 dla pluginów ustala `jackson2Tooling`. Każdy wyjątek i warunek
    usunięcia opisuje `docs/versions.md`. Modulith 2.1.3 nadal wprowadza ArchUnit 1.4.2, więc konwencje
    wymagają ArchUnit 1.5.0 także na runtime. Patrz ADR-0008, ADR-0009 (tag `integration`) i ADR-0010 (`AI_AGENT`).
