@@ -5,7 +5,8 @@
 #           rozwiązują settings plugin, markery convention pluginów, wariant katalogu i test-fixtures.
 #   npm:    każda publiczna paczka z frontend/packages instaluje się w <version> i zawiera pliki, które deklaruje
 #           (main, bin, exports); integralność trafia do podsumowania joba.
-# Pierwsza próba każdego rozwiązania dostaje jedną powtórkę: GitHub Packages bywa chwilę za świeżą publikacją.
+# Nieudane rozwiązanie powtarza się co VERIFY_BACKOFF s przez pierwsze VERIFY_PROPAGATION_SECONDS s skryptu:
+# GitHub Packages bywa kilka minut za świeżą publikacją.
 # Woła go job verify-consumable w release.yml.
 set -uo pipefail
 version=${1:?Usage: verify-consumable.sh <version>}
@@ -15,13 +16,19 @@ trap 'rm -rf "$work"' EXIT
 export GRADLE_USER_HOME="$work/gradle-home"
 gradlew=${VERIFY_GRADLEW:-./gradlew}
 backoff=${VERIFY_BACKOFF:-30}
+# Wspólne okno na propagację: 2.8.0 nie był widoczny w GitHub Packages jeszcze 2,5 min po publikacji, a jedna
+# powtórka po 30 s tego nie pokryła. Po upływie okna każde rozwiązanie ma jedną próbę, więc job mieści się w limicie.
+deadline=$((SECONDS + ${VERIFY_PROPAGATION_SECONDS:-360}))
 failures=()
 
 retry() {
   "$@" && return 0
-  echo "Retrying in ${backoff}s: GitHub Packages may still be serving the previous state."
-  sleep "$backoff"
-  "$@"
+  while ((SECONDS < deadline)); do
+    echo "Retrying in ${backoff}s: GitHub Packages may still be serving the previous state."
+    sleep "$backoff"
+    "$@" && return 0
+  done
+  return 1
 }
 
 resolve() {

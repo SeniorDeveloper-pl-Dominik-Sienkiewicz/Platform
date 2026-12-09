@@ -6,6 +6,11 @@ release is therefore fixed forward, and consumers are kept off it with the yank 
 
 ## A release is broken
 
+When only `verify-consumable` failed and its log shows an artifact that `verify-published` found
+("plugin was not found", npm `E404`), first re-run that job (`gh run rerun <run-id> --failed`):
+GitHub Packages can serve a fresh publish minutes late. If the re-run passes, the release is
+consumable and nothing needs rolling back. 2.8.0 was such a case.
+
 1. Add a line to [`releases/yanked.txt`](../../releases/yanked.txt) on `main`: the version, the
    reason and the replacement. From then on `platform-bump` without a version skips it, and an
    explicit `platform-bump <version>` refuses it unless `--allow-yanked` is passed.
