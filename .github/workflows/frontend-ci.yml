@@ -16,7 +16,7 @@ on:
       node-version:
         description: "Node.js version for install, lint, test and build."
         type: string
-        default: "24"
+        default: "26"
       strict:
         description: "Require the Platform guard and the lint, typecheck, test, build and format:check scripts, run format:check, and check the OpenAPI types when package.json configures platform.openapi."
         type: boolean

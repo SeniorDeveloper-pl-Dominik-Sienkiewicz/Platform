@@ -205,6 +205,18 @@ the prebuilt glibc binaries of `sharp` and other native packages as optionalDepe
 the Ubuntu CI runners, so the image runs the dependency tree CI tested. The token reaches only the
 `npm ci` step, as the BuildKit secret `github_token`.
 
+## Node major
+
+`frontend/.nvmrc` holds the one Node major Platform builds on, and every place that hands Node to a
+consumer takes it from there: the `node-version` default of `frontend-ci.yml` and `platform-bump.yml`
+and both copies of the workflow contract, every literal `node-version` in `.github/workflows/`, the
+`FROM` of `templates/Dockerfile.frontend`, the `.nvmrc` that `scripts/new-consumer.sh` scaffolds and
+the PD041 hint of `platform-doctor`. `frontend/packages/versions/test/node-major.test.mjs` fails on any
+drift. Moving to a new major changes `frontend/.nvmrc` and those places in one change, and the new
+`node-version` default is a consumer action (a MINOR release, see
+[reusable-workflows.md](reusable-workflows.md)). The lower bound `engines.node` (`>=22.13`) is separate:
+CI's frontend job runs both it and the major.
+
 ## JDK 27 toolchain on CI
 
 The reusable `backend-ci.yml` and `deploy.yml` install the toolchain JDK with

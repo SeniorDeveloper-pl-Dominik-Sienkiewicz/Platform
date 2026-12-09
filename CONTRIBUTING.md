@@ -8,7 +8,7 @@ Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## Development setup
 
-Follow [docs/local-development.md](docs/local-development.md): JDK 27 to run Gradle and as the toolchain, Node 24
+Follow [docs/local-development.md](docs/local-development.md): JDK 27 to run Gradle and as the toolchain, Node 26
 and pnpm.
 
 ## Rules a change must follow

@@ -62,7 +62,7 @@ deploy.yml job sign permissions id-token: write
 deploy.yml job sign permissions packages: write
 frontend-ci.yml input timeout-minutes type=number default=20
 frontend-ci.yml input working-directory type=string default=frontend
-frontend-ci.yml input node-version type=string default="24"
+frontend-ci.yml input node-version type=string default="26"
 frontend-ci.yml input strict type=boolean default=false
 frontend-ci.yml input run-e2e type=boolean default=false
 frontend-ci.yml secret gpr_token required=false
@@ -83,7 +83,7 @@ platform-bump.yml input timeout-minutes type=number default=30
 platform-bump.yml input version type=string default=""
 platform-bump.yml input java-version type=string default="27"
 platform-bump.yml input toolchain-java-version type=string default="27"
-platform-bump.yml input node-version type=string default="24"
+platform-bump.yml input node-version type=string default="26"
 platform-bump.yml secret gpr_token required=false
 platform-bump.yml secret bump_token required=false
 platform-bump.yml permissions contents: read

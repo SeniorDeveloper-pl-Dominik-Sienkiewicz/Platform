@@ -156,7 +156,7 @@ Inputs:
 |---|---|---|---|
 | `timeout-minutes` | number | `20` | Minutes before the job is cancelled; GitHub's default is 360. Raise it for a slower build. |
 | `working-directory` | string | `frontend` | Directory of the frontend package.json, relative to the repository root. |
-| `node-version` | string | `24` | Node.js version for install, lint, test and build. |
+| `node-version` | string | `26` | Node.js version for install, lint, test and build. |
 | `strict` | boolean | `false` | Require the Platform guard and the lint, typecheck, test, build and format:check scripts, run format:check, and check the OpenAPI types when package.json configures platform.openapi. |
 | `run-e2e` | boolean | `false` | Run the Playwright end-to-end tests (`npm run test:e2e`) after the build. |
 <!-- /docs-gen -->
@@ -481,7 +481,7 @@ Inputs:
 | `version` | string | empty | Platform version to bump to; empty takes the newest release of the current MAJOR. |
 | `java-version` | string | `27` | JDK that runs Gradle for the lockfile regeneration. Platform supports Gradle on Java 27 only (ADR-0034). |
 | `toolchain-java-version` | string | `27` | Toolchain JDK that seniordev.java-conventions compiles with; installed by setup-java, not Foojay. |
-| `node-version` | string | `24` | Node.js version that runs the platform-bump bin and npm. |
+| `node-version` | string | `26` | Node.js version that runs the platform-bump bin and npm. |
 <!-- /docs-gen -->
 
 ## deploy.yml
@@ -515,7 +515,7 @@ with read-only package access, which the signing does not wait for.
   `frontend-tag` outputs carry the pushed tags, and `image-tag` the tag of an `image-only` image;
   [`promote.yml`](#promoteyml) uses them.
 - One image: `single-image: true` is for an application whose boot jar serves its own frontend. Before
-  `bootJar`, `build-push` sets up Node 24 and runs `npm ci --ignore-scripts` in `frontend/` with
+  `bootJar`, `build-push` sets up Node 26 and runs `npm ci --ignore-scripts` in `frontend/` with
   `NPM_GH_TOKEN` as `GITHUB_TOKEN`, which the `.npmrc` template reads, then `npm run build` without any
   credential; the application's build packs the export into the jar. Only `<app>-backend` is built,
   scanned and pushed, `frontend/package.json` is not read and `frontend-tag` is empty.
