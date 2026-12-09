@@ -348,7 +348,8 @@ rm -f "$deployment_contract"
    (`scripts/verify-consumable.sh`). Copies of the `java-library` and `spring-app` starters pinned to
    the version resolve the settings plugin, every convention plugin marker, the catalog's variant and
    test-fixtures; every public npm package installs at the version and ships the
-   files its `main`, `bin` and `exports` name. Each resolution gets one retry, and the job summary
+   files its `main`, `bin` and `exports` name. A failed resolution is retried every 30 seconds for the first six
+   minutes of the job, because GitHub Packages can lag a fresh publish by minutes, and the job summary
    lists every npm integrity. A failure points at [the rollback runbook](docs/runbooks/rollback.md).
 7. **`release-assets`** attaches the staged Maven zip, npm tarballs from the registry, `SHA256SUMS`
    and the Sigstore attestation bundle to the GitHub Release. **`verify-bundle`** downloads the
