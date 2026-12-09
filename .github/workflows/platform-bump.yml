@@ -30,7 +30,7 @@ on:
       node-version:
         description: "Node.js version that runs the platform-bump bin and npm."
         type: string
-        default: "24"
+        default: "26"
     secrets:
       gpr_token:
         description: "Classic PAT with read:packages for Platform's GitHub Packages (npm, Gradle) and its release notes. Without it the caller's automatic GITHUB_TOKEN is used."

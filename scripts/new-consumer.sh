@@ -139,7 +139,7 @@ if [[ "$frontend" == next ]]; then
   cp "$templates/gitignore/frontend.gitignore" "$web/.gitignore"
   cp "$templates/frontend/next.config.ts" "$web/next.config.ts"
   cp "$templates/Dockerfile.frontend" "$web/Dockerfile"
-  echo 24 > "$web/.nvmrc"
+  echo 26 > "$web/.nvmrc"
   # Wersje z kanonu tego checkoutu (frontend/packages/versions/versions.json): platform-versions-check przechodzi od razu.
   # Pliki niżej są już w formacie Prettiera (domyślne 80 kolumn), więc pierwszy `format:check` w CI jest zielony.
   node - "$root/frontend/packages/versions/versions.json" "$version" "$name" "$scope" > "$web/package.json" <<'NODE'
