@@ -1,10 +1,10 @@
 {
   "_comment": "Kanon wersji ramy frontendów (ADR-0037): frameworki, toolchain i paczki z uzasadnioną potrzebą wspólnej wersji. Drugie użycie uruchamia przegląd. Wersje EXACT — bez ^ / ~. Tryb strict wymaga wersji kanonu. Aplikacja przypina dokładne wersje własnych paczek w package.json i zarządza ich overrides. Nowy wspólny pin trafia najpierw do wydania Platform, potem do konsumenta przez ./scripts/platform-bump.sh. Paczki @seniordeveloper-pl-dominik-sienkiewicz/* używają dokładnego pinu wydania Platform. Własne paczki Platform podlegają kanonowi zgodnie z test/self-canon.test.mjs. Sprawdź zależności aktualnego Next przed dodaniem override dla postcss lub sharp.",
   "versions": {
-    "next": "16.5.0",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-native": "npm:typescript@7.0.2",
     "eslint": "10.16.0",
