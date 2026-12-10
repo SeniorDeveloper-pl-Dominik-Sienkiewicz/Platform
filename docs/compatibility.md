@@ -6,7 +6,7 @@ release reads its row; a maintainer who bumps a toolchain, a BOM or Gradle adds 
 <!-- compatibility-matrix -->
 | Platform | Released | Java toolchain | Runtime image | JDK running Gradle | Gradle minimum | Gradle tested | Spring Boot | Spring Modulith | Spring AI | Node | Next.js | pnpm (Platform) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Unreleased | Pending | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.3 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.5.0 | 12.27.0 |
+| Unreleased | Pending | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.3 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.5.1 | 12.27.0 |
 | 2.8.0 | 2026-12-09 | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.3 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.5.0 | 12.26.0 |
 | 2.7.0 | 2026-12-04 | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.3 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.4.6 | 12.25.1 |
 | 2.4.0 | 2026-12-02 | 27 | `sapmachine:27-jre` | 27 | 9.8.1 | 9.9.3 | 4.1.3 | 2.1.3 | 2.0.3 | >=22.13 | 16.4.6 | 12.24.0 |
