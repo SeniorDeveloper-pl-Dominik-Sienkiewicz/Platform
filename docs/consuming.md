@@ -152,7 +152,7 @@ Frontend:
 3. Check the dependencies against the canon:
 
    ```bash
-   npx platform-versions-check
+   npx --no platform-versions-check
    ```
 
 4. Add the frontend CI caller from [CI](#ci) with `strict: true`.
@@ -162,7 +162,7 @@ Frontend:
 - Backend: `./gradlew lint` resolves the settings plugin and the catalog and runs the formatter check
   and the linters without tests (`./gradlew format` fixes the formatting); `./gradlew check` runs every
   gate. In CI, `lint-task: lint` on `backend-ci.yml` runs the same first.
-- Frontend: `(cd frontend && npx platform-versions-check)`.
+- Frontend: `(cd frontend && npx --no platform-versions-check)`.
 
 ## Backend
 
@@ -720,7 +720,7 @@ the release that produced it.
 | `coverageMinimum=… needs JaCoCo execution data` | A coverage threshold is set, but no test task ran | Add tests to the module, or set `coverageMinimum=0` for it |
 | `IllegalStateException: Testcontainers used in the unit 'test' task (…): annotate the test class with @IntegrationTest or @PostgresIntegrationTest`, usually behind `Failed to load ApplicationContext` | A test that starts a platform container runs in the unit `test` task; since the first release after 1.6.0 the container guard fails instead of warning | Annotate the test class with `@IntegrationTest` or `@PostgresIntegrationTest`, so it runs in `integrationTest`. To keep the warning while you tag the tests, set `platform.test.guard=warn` in `gradle.properties` ([reference](reference.md#test-fixtures)) |
 | `platform.test.guard=… is not a guard mode` | The guard mode is neither `warn` nor `fail` (the values are case-sensitive), so the guard fails as it does by default | Set `platform.test.guard=warn`, or remove the property to keep the default `fail` |
-| `platform-versions-check: versions that differ from the Platform canon` | A frontend package of the canon differs from the canon named in the report's first line | In `frontend/`, `npx platform-versions-check --fix` rewrites the drift to the installed canon offline (then `npm install --package-lock-only`); to move to a newer canon, run the `scripts/platform-bump.sh <version>` the report prints from the repository root |
+| `platform-versions-check: versions that differ from the Platform canon` | A frontend package of the canon differs from the canon named in the report's first line | In `frontend/`, `npx --no platform-versions-check --fix` rewrites the drift to the installed canon offline (then `npm install --package-lock-only`); to move to a newer canon, run the `scripts/platform-bump.sh <version>` the report prints from the repository root |
 | npm `E401` or `E403` for `@seniordeveloper-pl-dominik-sienkiewicz/*` | `.npmrc` lacks the registry lines, or `GITHUB_TOKEN` is missing or lacks `read:packages` | Copy `templates/npmrc` to `frontend/.npmrc` and export the token |
 | `No matching variant of pl.seniordeveloper:platform-catalog` | The release is incomplete in GitHub Packages | Pin the previous version and report it; see the idempotency rules in [RELEASING.md](../RELEASING.md) |
 | `Dependency verification failed` after a bump | `gradle/verification-metadata.xml` misses checksums of the new versions | Run `scripts/platform-bump.sh` again; it regenerates the metadata in two passes. After changing a library in `appLibs`, regenerate `gradle.lockfile` and `verification-metadata.xml` yourself: `platform-bump` does not touch `backend/gradle/app.versions.toml` |

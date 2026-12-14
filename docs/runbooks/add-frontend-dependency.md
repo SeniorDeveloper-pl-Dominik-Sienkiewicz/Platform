@@ -6,7 +6,7 @@
 application ([ADR-0037](../adr/0037-platform-governs-the-frame.md)).
 
 - Application-owned: add the package to `frontend/package.json` at an exact version,
-  run `npm install --package-lock-only` and `npx platform-versions-check`. The app manages its own overrides.
+  run `npm install --package-lock-only` and `npx --no platform-versions-check`. The app manages its own overrides.
 - Shared version: review on second use. Follow the steps below when the ADR-0037 review identifies a reason to
   coordinate versions and package peer dependencies or the shared Renovate preset leave that need unmet.
 
@@ -20,6 +20,6 @@ In the consumer:
 
 3. `scripts/platform-bump.sh X.Y.Z` to that release.
 4. Add the package to `frontend/package.json` at exactly the canon version, then `npm install --package-lock-only`.
-5. Run `npx platform-versions-check`.
+5. Run `npx --no platform-versions-check`.
 
-**Done when:** `npx platform-versions-check` prints "platform-versions-check: OK".
+**Done when:** `npx --no platform-versions-check` prints "platform-versions-check: OK".

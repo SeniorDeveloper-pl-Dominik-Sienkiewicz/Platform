@@ -135,7 +135,7 @@ jobs:
           # Pierwsze wydanie, którego release.yml atestuje POM i .module; zmień, jeśli wyjdzie wcześniej inne wydanie.
           metadata_attested_since=2.1.1
           files=()
-          while IFS= read -r file; do files+=("$file"); done < <(find "$cache" -path '*/pl.seniordeveloper*' \
+          while IFS= read -r file; do files+=("$file"); done < <(find "$cache" \( -path '*/pl.seniordeveloper*' -o -path '*/seniordev.*' \) \
             \( -name '*.jar' -o -name '*.toml' -o -name '*.pom' -o -name '*.module' \) \
             ! -name '*-sources.jar' ! -name '*-javadoc.jar' 2>/dev/null | sort)
           if ! grep -q '\.jar$' < <(printf '%s\n' "${files[@]}"); then

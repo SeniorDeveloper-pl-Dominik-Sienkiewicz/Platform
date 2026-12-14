@@ -24,7 +24,7 @@ types and defaults are described in the workflow files themselves (every input h
   [CHANGELOG.md](../CHANGELOG.md). Update the contract snapshot `templates/tests/fixtures/workflow-contract.txt`
   with it and copy the snapshot to `frontend/packages/versions/workflow-contract.txt`, which
   `platform-workflows-check` reads.
-- **Check your callers.** `npx platform-workflows-check` (from `frontend/`, with
+- **Check your callers.** `npx --no platform-workflows-check` (from `frontend/`, with
   `@seniordeveloper-pl-dominik-sienkiewicz/versions` installed) holds every caller in `.github/workflows/` to this
   contract: permissions, inputs, required inputs and secrets. `platform-bump` runs it against the
   release it moves to.
