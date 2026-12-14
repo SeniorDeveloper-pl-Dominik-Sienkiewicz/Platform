@@ -111,5 +111,4 @@ conventions-java = { id = "seniordev.java-conventions", version.ref = "platform"
 conventions-quality = { id = "seniordev.quality-conventions", version.ref = "platform" }
 conventions-spring-modulith = { id = "seniordev.spring-modulith-conventions", version.ref = "platform" }
 conventions-settings = { id = "seniordev.settings-conventions", version.ref = "platform" }
-conventions-sonar = { id = "seniordev.sonar-conventions", version.ref = "platform" }
 conventions-nullness = { id = "seniordev.nullness-conventions", version.ref = "platform" }

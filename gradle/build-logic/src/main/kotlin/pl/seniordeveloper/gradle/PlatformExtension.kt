@@ -30,7 +30,7 @@ abstract class PlatformExtension
 		/** Bramka pokrycia JaCoCo w `check` (`seniordev.java-conventions`). */
 		val coverage: Coverage = objects.newInstance(Coverage::class.java)
 
-		/** Analiza SonarQube Cloud (`seniordev.quality-conventions`, `seniordev.sonar-conventions`). */
+		/** Analiza SonarQube Cloud (`seniordev.quality-conventions`, opt-in). */
 		val sonar: Sonar = objects.newInstance(Sonar::class.java)
 
 		/** Testy mutacyjne PIT (`seniordev.quality-conventions`). */

@@ -40,7 +40,7 @@ Every artifact below is published at the same `platformVersion`.
 
 | Source | Artifact | Registry |
 |---|---|---|
-| `gradle/build-logic/` | `pl.seniordeveloper.gradle:build-logic` plus plugin markers for `seniordev.java-conventions`, `seniordev.quality-conventions`, `seniordev.spring-modulith-conventions`, `seniordev.sonar-conventions`, `seniordev.nullness-conventions` and `seniordev.settings-conventions` | GitHub Packages (Maven) |
+| `gradle/build-logic/` | `pl.seniordeveloper.gradle:build-logic` plus plugin markers for `seniordev.java-conventions`, `seniordev.quality-conventions`, `seniordev.spring-modulith-conventions`, `seniordev.nullness-conventions` and `seniordev.settings-conventions` | GitHub Packages (Maven) |
 | `gradle/catalog/` | `pl.seniordeveloper:platform-catalog` | GitHub Packages (Maven) |
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom` and `pl.seniordeveloper:platform-core-bom` | GitHub Packages (Maven) |
 | `gradle/test-fixtures/` | `pl.seniordeveloper:platform-test-fixtures` | GitHub Packages (Maven) |
@@ -86,7 +86,7 @@ It keeps:
 
 Platform does not analyse its own modules in SonarQube Cloud
 ([ADR-0012](docs/adr/0012-platform-scans-itself-in-sonarqube-cloud.md), superseded); the Sonar configuration of
-`seniordev.quality-conventions` and `seniordev.sonar-conventions` serves consumers only, so the repository needs
+`seniordev.quality-conventions` serves consumers only, so the repository needs
 no `SONAR_TOKEN` secret.
 
 The `consumer-impact.yml` workflow labels a pull request `consumer-action` when

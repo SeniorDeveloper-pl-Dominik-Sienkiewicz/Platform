@@ -54,12 +54,12 @@ class TestTaxonomyTest {
   void aContainerInTheUnitTestTaskFailsWithTheFixWhenTheGuardFails() {
     System.setProperty(PlatformTestTaskGuard.TASK_PROPERTY, "test");
     System.setProperty(PlatformTestTaskGuard.MODE_PROPERTY, "fail");
-    var configuration = new PlatformPostgresContainer();
+    var configuration = new PlatformSharedPostgresContainer();
 
-    assertThatThrownBy(configuration::pgvectorContainer)
+    assertThatThrownBy(configuration::platformSharedPostgresProperties)
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
-            "Testcontainers used in the unit 'test' task (PlatformPostgresContainer): annotate the test class"
+            "Testcontainers used in the unit 'test' task (PlatformSharedPostgresContainer): annotate the test class"
                 + " with @IntegrationTest or @PostgresIntegrationTest");
   }
 
@@ -72,14 +72,14 @@ class TestTaxonomyTest {
     System.setErr(new java.io.PrintStream(captured, true, java.nio.charset.StandardCharsets.UTF_8));
     try {
       assertThatCode(
-              () -> PlatformTestTaskGuard.requireIntegrationTask("PlatformPostgresContainer"))
+              () -> PlatformTestTaskGuard.requireIntegrationTask("PlatformSharedPostgresContainer"))
           .doesNotThrowAnyException();
     } finally {
       System.setErr(original);
     }
     assertThat(captured.toString(java.nio.charset.StandardCharsets.UTF_8))
         .contains(
-            "WARNING: Testcontainers used in the unit 'test' task (PlatformPostgresContainer)")
+            "WARNING: Testcontainers used in the unit 'test' task (PlatformSharedPostgresContainer)")
         .contains("platform.test.guard=warn keeps this a warning; without it the test fails.");
   }
 

@@ -119,26 +119,10 @@ Source: [`seniordev.quality-conventions.gradle.kts`](../gradle/build-logic/src/m
 | `cyclonedxBom` | no | none | an SBOM of `runtimeClasspath` only, the input of `security-scan.yml` |
 | `sonar` | no | `platform { sonar { projectKey } }`, `sonarProjectKey` | organisation `dominiksienkiewicz`, coverage from `jacocoTestReport`; only in the root project |
 
-SonarQube Cloud analyses a build once, from its root. In a single-module build the root applies this plugin, so
-it also applies `org.sonarqube`. In a multi-module build a module that applies this plugin adds its own JaCoCo
-report to the analysis of the root, which applies `seniordev.sonar-conventions`; without that, no module has a
-`sonar` task.
-
-## seniordev.sonar-conventions
-
-Source: [`seniordev.sonar-conventions.gradle.kts`](../gradle/build-logic/src/main/kotlin/seniordev.sonar-conventions.gradle.kts).
-
-For the root project of a multi-module build, next to modules that apply `seniordev.quality-conventions`:
-
-```kotlin
-plugins {
-    base
-    id("seniordev.sonar-conventions")
-}
-```
-
-It applies `org.sonarqube` with the organisation and project key of `seniordev.quality-conventions`, and its one
-`sonar` task waits for `jacocoTestReport` of every module. Applied anywhere but the root, it fails and says so.
+SonarQube Cloud analyses a build once, from its root, and is opt-in: `seniordev.quality-conventions`
+applies `org.sonarqube` only when `platform { sonar { projectKey.set("...") } }` or `-PsonarProjectKey=...`
+is explicitly set. Submodules that apply `seniordev.quality-conventions` add their JaCoCo XML report when
+the root activates Sonar; without an explicit project key, no `sonar` task is registered.
 
 ## seniordev.nullness-conventions (opt-in)
 
@@ -332,12 +316,6 @@ sets `testcontainers.reuse.enable=true`. `PlatformSharedPostgresContainer.contai
 that needs the address. The contexts share one database: a test that expects an empty database cleans up
 after itself, uses its own schema, or opts into a database per context with
 `@PlatformPostgresDatabasePerContext` (below). `@PostgresIntegrationTest` below imports it.
-
-`PlatformPostgresContainer` is deprecated: it is a `@ServiceConnection` bean, so each context signature in
-the cache starts its own container. It keeps working unchanged. In a dev-time launcher with Spring Boot
-DevTools, a restart closes the context and that container with it, so the database starts empty after
-every restart, unless the application declares its own container bean with `@RestartScope`. The shared
-container lives outside the context and keeps its data across restarts.
 
 Both need Docker, so tag the test `integration`. `@PostgresIntegrationTest` is the three annotations in one:
 
