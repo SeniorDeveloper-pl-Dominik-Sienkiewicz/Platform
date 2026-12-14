@@ -30,6 +30,7 @@
 #   ./scripts/release.sh "feat: opis" 1.2.0            # konkretna wersja
 #   ./scripts/release.sh "..." 1.2.0 -y                # bez pytania o potwierdzenie (też: ASSUME_YES=1)
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "${BASH_SOURCE[0]}")/.."   # zawsze z roota Platform
 
 MSG="${1:-}"
@@ -233,14 +234,16 @@ ACTION="$(bash scripts/changelog-section.sh --consumer-action "$VERSION" "$CHANG
   echo "The $VERSION section of CHANGELOG.md has no \"### Consumer action required\" subsection; write \"None.\" when nothing is required."
   exit 1
 }
-if [[ -z "$COMPOSED_FROM" ]] && awk '
-  /^## \[Unreleased\][[:space:]]*$/ { inside = 1; next }
-  inside && /^## / { exit 0 }
-  inside && /[^[:space:]]/ { exit 4 }
-' CHANGELOG.md; then :; else
-  echo "CHANGELOG.md has a hand-written \"## [$VERSION]\" section, but \"## [Unreleased]\" still has entries."
-  echo "Fold those entries into \"## [$VERSION]\" before releasing."
-  exit 1
+if [[ -z "$COMPOSED_FROM" ]]; then
+  if ! awk '
+    /^## \[Unreleased\][[:space:]]*$/ { inside = 1; next }
+    inside && /^## / { exit 0 }
+    inside && /[^[:space:]]/ { exit 4 }
+  ' CHANGELOG.md; then
+    echo "CHANGELOG.md has a hand-written \"## [$VERSION]\" section, but \"## [Unreleased]\" still has entries."
+    echo "Fold those entries into \"## [$VERSION]\" before releasing."
+    exit 1
+  fi
 fi
 
 # Numeracja (decyzja 2): akcja konsumenta = MINOR w linii 1.x; feat/breaking wymaga jawnej wersji.
