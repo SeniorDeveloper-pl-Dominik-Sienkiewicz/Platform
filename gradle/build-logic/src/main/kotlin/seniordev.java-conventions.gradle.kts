@@ -34,8 +34,7 @@ import java.math.BigDecimal
  *     pokrycie sumowane z `test` I `integrationTest`, raport i bramka wiszą na `check`
  *   - `platformPinCheck` (settings plugin i katalog z jednego wydania) oraz taski `lint` i `format`
  *
- * Źródło 1:1: najlepsze części z BookOfStyling (googleJavaFormat + checkstyle) ujednolicone
- * dla Attestate (brak narzędzi) i SkillSprintPlus (sam importOrder).
+ * Źródło 1:1: googleJavaFormat + checkstyle ujednolicone ponad sam importOrder (SkillSprintPlus).
  */
 
 plugins {
@@ -73,7 +72,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 // Obraz runtime konsumenta żyje w ręcznie kopiowanym Dockerfile, a toolchain tutaj — nic ich nie wiązało
-// (BookOfStyling i SkillSprintPlus: eclipse-temurin:25-jre przy toolchainie 26). Bramka porównuje ostatni
+// (np. eclipse-temurin:25-jre przy toolchainie 26). Bramka porównuje ostatni
 // FROM z toolchainem; brak Dockerfile albo obraz spoza JVM = pominięcie z logiem.
 val runtimeDockerfiles =
 	listOf(layout.projectDirectory, rootProject.layout.projectDirectory).map { it.file("Dockerfile").asFile }.distinct()

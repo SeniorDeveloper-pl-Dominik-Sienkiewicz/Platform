@@ -1,6 +1,5 @@
-// Współdzielony ESLint flat config — najlepsza wersja z SkillSprintPlus
-// (core-web-vitals + typescript), zamiast słabszego `...next` z Attestate
-// i braku ESLint w BookOfStyling.
+// Współdzielony ESLint flat config (core-web-vitals + typescript,
+// zamiast słabszego `...next` lub braku konfiguracji ESLint).
 import { defineConfig, globalIgnores } from "eslint/config";
 import { fixupConfigRules } from "@eslint/compat";
 import nextVitals from "eslint-config-next/core-web-vitals";
