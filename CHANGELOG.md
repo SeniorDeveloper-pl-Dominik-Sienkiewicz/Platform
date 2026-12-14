@@ -23,6 +23,30 @@ section below.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-14
+
+### Consumer action required
+
+- Every caller of `security-scan.yml` must grant `packages: read` in its workflow or job permissions. (c8c00ea)
+- Remove any direct reference to `libs.versions.openTelemetry` (removed from `platform-catalog` now that Spring Boot 4.2.0 BOM manages OpenTelemetry). Explicit `io.opentelemetry:opentelemetry-bom` and `libs.junit.bom` imports were also dropped from `platform-bom` because Spring Boot 4.2.0 BOM manages both natively; builds importing `platform-bom` continue to resolve them through `spring-boot-dependencies` without extra action unless they referenced `libs.versions.openTelemetry`. (9b3d585)
+
+### Added
+
+- switch Dockerfile.backend back to eclipse-temurin:27-jre (336e166)
+- adopt Spring Boot 4.2.0, Modulith 2.2.0, and AI 2.1.0 and drop three overrides (9b3d585)
+
+### Changed
+
+- promote observability-starter, prettier-config, and openapi from incubating (5a30183)
+- align maintainer docs, guard CLAUDE.md, and fix security-scan permissions (c8c00ea)
+- fix agent docs, document iOS runner, and add mobile self-test workflow (429f66e)
+
+### Fixed
+
+- remove obsolete JUnit baseline test (b3e942c)
+- polish frontend bins, settings-conventions, Flyway guard, and java-library template (e3ed38b)
+- verify npm provenance, prune verification metadata and OSV files, and pin shellcheck (d312998)
+
 ## [2.9.0] - 2026-12-14
 
 ### Consumer action required
