@@ -1,7 +1,7 @@
 {
   "name": "@seniordeveloper-pl-dominik-sienkiewicz/prettier-config",
   "version": "2.9.0",
-  "description": "Shared Prettier configuration with the Tailwind CSS class sorter (incubating).",
+  "description": "Shared Prettier configuration with the Tailwind CSS class sorter.",
   "license": "MIT",
   "engines": {
     "node": ">=22.22.2"

@@ -562,7 +562,7 @@ export { default } from "@seniordeveloper-pl-dominik-sienkiewicz/eslint-config/n
 The config package declares `eslint`, `eslint-config-next` and `next` as peer
 dependencies; take their versions from `@seniordeveloper-pl-dominik-sienkiewicz/versions`.
 
-Prettier (*incubating*), in `package.json`, with `prettier`, `prettier-plugin-tailwindcss` and
+Prettier, in `package.json`, with `prettier`, `prettier-plugin-tailwindcss` and
 `@seniordeveloper-pl-dominik-sienkiewicz/prettier-config` in `devDependencies` at the canon versions:
 
 ```json
@@ -579,7 +579,7 @@ Strict `frontend-ci` requires `format:check`. The plugin sorts Tailwind class li
 `npm run format` in a repository that formatted without it rewrites many `className` values; commit
 that diff on its own.
 
-OpenAPI types (*incubating*): with `@seniordeveloper-pl-dominik-sienkiewicz/openapi` and `openapi-typescript` in
+OpenAPI types: with `@seniordeveloper-pl-dominik-sienkiewicz/openapi` and `openapi-typescript` in
 `devDependencies` at the canon versions, name the committed spec and the generated file, and commit
 what `platform-openapi-gen` writes. Strict `frontend-ci` then fails on stale types. The whole flow,
 backend test and breaking-change gate included, is in [api-contracts.md](api-contracts.md).
