@@ -188,9 +188,9 @@ present, `/usr/bin/pebble` is not. At the switch neither image carried a Critica
 vulnerability (Docker Scout, `linux/amd64`); SapMachine carried 34 Medium and 2 Low, Temurin 26
 none, because its base is the older Ubuntu LTS.
 
-Move back to `eclipse-temurin:27-jre` when that tag exists and a Grype scan of it passes the
-`container-scan.yml` gate (`high`, `only-fixed`). Change only the `FROM` line; the rest of the
-template is image-neutral.
+On 2026-12-14 `eclipse-temurin:27-jre` met the return condition: the tag exists on Docker Hub
+and passes the `container-scan.yml` Grype gate (`high`, `only-fixed`; issue #8), so both `FROM`
+lines of `templates/Dockerfile.backend` moved back to `eclipse-temurin:27-jre`.
 
 ## Frontend runtime image
 

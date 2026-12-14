@@ -1,12 +1,12 @@
 # Warstwy jara Boota (N-CAP-5): zmiana kodu wymienia w rejestrze i na boksie tylko małą warstwę aplikacji,
 # a nie cały fat jar. Ten sam obraz JRE co etap końcowy, więc ekstrakcja nie potrzebuje osobnego JDK.
-FROM sapmachine:27-jre AS layers
+FROM eclipse-temurin:27-jre AS layers
 WORKDIR /build
 ARG JAR_FILE=build/libs/*.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 
-FROM sapmachine:27-jre
+FROM eclipse-temurin:27-jre
 WORKDIR /app
 RUN groupadd --system spring && useradd --system --gid spring --uid 1001 spring
 # Jedna warstwa obrazu na warstwę Boota, od najrzadziej do najczęściej zmienianej.
