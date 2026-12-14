@@ -136,7 +136,8 @@ in the canon is therefore Platform's to fix, with a patch release. A CVE in a li
 lockfile resolved from `versions.json`, and the CycloneDX SBOM of `gradle/canon-probe`. The probe applies
 the convention plugins from source, declares external catalog libraries and includes the versionless
 Actuator coordinate used by the observability starter, the Caffeine coordinate used by the rate-limit
-starter, and the PostgreSQL JDBC coordinate whose floor stays in `platform-bom`. Before the probe runs, the workflow publishes
+starter, and the PostgreSQL JDBC, Jackson 2, and OpenTelemetry coordinates whose floors stay in
+`platform-bom`. Before the probe runs, the workflow publishes
 the scanned commit's `platform-bom` to Maven local, and the probe declares it as a
 platform, so the SBOM carries the CVE floors a consumer gets; `scripts/check-canon-floors.py` fails the
 scan when a checked component in the SBOM falls below its catalog floor. It runs daily

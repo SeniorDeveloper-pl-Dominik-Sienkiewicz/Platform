@@ -30,6 +30,9 @@ dependencies {
 	implementation("com.github.ben-manes.caffeine:caffeine")
 	// Sterownik PostgreSQL ma podłogę CVE w platform-bom mimo usunięcia aliasu z katalogu.
 	implementation("org.postgresql:postgresql")
+	// Podłogi CVE w platform-bom spoza bezpośrednich aliasów katalogu (Jackson 2 + OpenTelemetry z wariantu tracing).
+	implementation("com.fasterxml.jackson.core:jackson-databind")
+	implementation("io.opentelemetry:opentelemetry-api")
 	canon.libraryAliases
 		.map { alias -> alias to canon.findLibrary(alias).get().get() }
 		.filter { (_, library) -> library.group != "pl.seniordeveloper" }
