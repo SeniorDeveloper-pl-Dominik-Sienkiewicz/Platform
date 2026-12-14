@@ -929,6 +929,25 @@ if [[ -d backend ]]; then
 fi
 # platform-bump:local-overrides-end
 
+if [[ "${WORKFLOW_ONLY:-false}" != true ]] && command -v node >/dev/null 2>&1 && [[ -n "${TARGET_LOGIC:-}" && -f "$TARGET_LOGIC/bin/templates-check.mjs" ]]; then
+  drift_report="$(node "$TARGET_LOGIC/bin/templates-check.mjs" --ref "v$TARGET" --root . 2>&1 || true)"
+  if [[ -n "$drift_report" ]]; then
+    echo ""
+    echo "==> Template drift against v$TARGET (advisory; bump never rewrites copied templates):"
+    printf '%s\n' "$drift_report"
+    if [[ -n "${REPORT:-}" && "$REPORT" != "-" && -f "$REPORT" ]]; then
+      {
+        echo ""
+        echo "## Template drift"
+        echo ""
+        echo '```text'
+        printf '%s\n' "$drift_report"
+        echo '```'
+      } >> "$REPORT"
+    fi
+  fi
+fi
+
 echo "==> Done. Review the diff (gradle.lockfile, verification-metadata.xml) and commit it:"
 git --no-pager diff --stat
 
