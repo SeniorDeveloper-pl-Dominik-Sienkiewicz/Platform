@@ -358,26 +358,71 @@ if [[ -z "$TARGET" ]]; then
     output="$SNAPSHOT/package-versions-$page.json"
     extra_pages+=("$output")
   done
+  # Pomijaj wersje z Packages bez opublikowanego GitHub Release zawierającego SHA256SUMS.
+  VERIFIED_RELEASES_PAGES=()
+  rel_page=1
+  while :; do
+    rel_out="$SNAPSHOT/target-releases-$rel_page.json"
+    : > "$SNAPSHOT/target-release-headers"
+    if ! curl -fsSL --proto '=https' --proto-redir '=https' \
+      -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" -D "$SNAPSHOT/target-release-headers" \
+      "https://api.github.com/repos/$OWNER/Platform/releases?per_page=100&page=$rel_page" -o "$rel_out" 2>/dev/null; then
+      VERIFIED_RELEASES_PAGES=()
+      break
+    fi
+    VERIFIED_RELEASES_PAGES+=("$rel_out")
+    grep -Eiq '^link:.*rel="next"' "$SNAPSHOT/target-release-headers" || break
+    rel_page=$((rel_page + 1))
+  done
   # Bez argumentu: najnowsze wydanie BIEŻĄCEGO majora; nowy MAJOR tylko jawnie (ADR-0002).
-  python3 - "$VERSIONS_JSON" "$CURRENT" "$YANKED_FILE" ${extra_pages[@]+"${extra_pages[@]}"} > "$SNAPSHOT/choice" <<'PY'
+  python3 - "$VERSIONS_JSON" "$CURRENT" "$YANKED_FILE" \
+    --extra ${extra_pages[@]+"${extra_pages[@]}"} \
+    --releases ${VERIFIED_RELEASES_PAGES[@]+"${VERIFIED_RELEASES_PAGES[@]}"} > "$SNAPSHOT/choice" <<'PY'
 # platform-bump:target
 import json, re, sys
 
-versions_path, current = sys.argv[1], sys.argv[2]
+versions_path, current, yanked_path = sys.argv[1:4]
+extra_pages, release_pages = [], []
+mode = None
+for arg in sys.argv[4:]:
+    if arg == "--extra":
+        mode = "extra"
+    elif arg == "--releases":
+        mode = "releases"
+    elif mode == "extra":
+        extra_pages.append(arg)
+    elif mode == "releases":
+        release_pages.append(arg)
+
 # Opcjonalna lista wycofanych wydań: pierwsze słowo linii to wersja, # zaczyna komentarz.
 yanked = set()
-if len(sys.argv) > 3:
-    for line in open(sys.argv[3]):
+if yanked_path:
+    for line in open(yanked_path):
         words = line.split("#", 1)[0].split()
         if words:
             yanked.add(words[0])
+
+verified = None
+if release_pages:
+    verified = set()
+    for page in release_pages:
+        for rel in json.load(open(page)):
+            if rel.get("draft") or rel.get("prerelease"):
+                continue
+            tag = rel.get("tag_name", "")
+            assets = {asset.get("name") for asset in rel.get("assets", [])}
+            if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) and "SHA256SUMS" in assets:
+                verified.add(tag[1:])
+
 key = lambda version: [int(part) for part in version.split(".")]
 releases = sorted(
     (
         v["name"]
-        for page in [versions_path, *sys.argv[4:]]
+        for page in [versions_path, *extra_pages]
         for v in json.load(open(page))
-        if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v["name"]) and v["name"] not in yanked
+        if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v["name"])
+        and v["name"] not in yanked
+        and (verified is None or v["name"] in verified)
     ),
     key=key,
 )
