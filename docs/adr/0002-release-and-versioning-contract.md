@@ -32,10 +32,10 @@ backlog). This ADR records them as one contract.
 2. **Immutable and gated.** A version is never republished with different content. A release
    runs only from the tag that equals `platformVersion`, and only after the full CI passes on
    the tagged commit. Publication is idempotent per registry.
-3. **Numbering.** In the 1.x line:
+3. **Numbering.** In any MAJOR line:
    - a change that requires **consumer action** bumps the **MINOR** version;
    - every other change is a **PATCH**;
-   - **MAJOR** is reserved and is not used in the 1.x line.
+   - **MAJOR** is reserved for changes of the distribution model.
 
    This deviates from strict semantic versioning on purpose. Consumers pin exact versions and
    take a release only through `platform-bump`, which shows them the required action. MINOR
@@ -45,7 +45,7 @@ backlog). This ADR records them as one contract.
    - a toolchain or runtime change (JDK, runtime image, a JDK needed on CI);
    - a new or tightened gate that can turn a consumer build red;
    - a removed or renamed catalog alias, property, task, knob or convention behaviour;
-   - a new or removed workflow input, permission or secret, or a changed default.
+   - a new required workflow input, permission or secret, a removed input, permission or secret, or a changed default (an optional input with a default is not consumer action).
 5. **Release notes.** `CHANGELOG.md` is the single source. Every version has a
    `## [X.Y.Z] - YYYY-MM-DD` section with a mandatory `### Consumer action required`
    subsection, which says "None." when nothing is required. `release.sh` refuses a version
@@ -116,7 +116,7 @@ The dependency App creates the annotated tag on the reviewed merge commit. GitHu
 on the tag push. Retrying the post-merge job verifies the existing tag and notes. Manual workflow
 dispatch remains available to recover a tagged version that has no release run.
 
-## Update — separate dependency updates from release approval
+## Update — separate dependency updates from release approval (2026-12-01)
 
 The daily dependency workflow opens Renovate PRs and attaches the refreshed dependency files.
 Reviewers check the files and CI on the PR head. The maintainer uses `release.sh` to create the

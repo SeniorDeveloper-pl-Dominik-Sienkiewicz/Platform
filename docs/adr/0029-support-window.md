@@ -22,3 +22,10 @@ Fixes go forward only, but nothing said how far behind a consumer may stay, and 
 ## Revisit when
 
 The release cadence changes enough to make 60 days wrong.
+
+## Amended (2026-12-14)
+
+The support window is anchored to **the latest MINOR line**, with security releases adopted within **14 days**.
+`platform-doctor` (`PD033`) and `scripts/consumer-audit.sh` (`Behind` column) report lag as a warning or
+report only and never fail a build. The offline 60-day notice in the settings plugin and
+`platform-versions-check` remains unchanged.

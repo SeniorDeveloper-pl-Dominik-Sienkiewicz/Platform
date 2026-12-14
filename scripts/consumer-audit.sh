@@ -113,10 +113,63 @@ renovate_branches() {
   if [ -f "$1/branches.txt" ]; then grep -c '^renovate/' "$1/branches.txt" || true; else echo "—"; fi
 }
 
+behind_status() {
+  local current_pin=$1
+  python3 - "$root/CHANGELOG.md" "$current_pin" <<'PY'
+import datetime as dt
+import re
+import sys
+
+changelog_path, pin = sys.argv[1:3]
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", pin):
+    print("—")
+    sys.exit(0)
+
+text = open(changelog_path, encoding="utf-8").read()
+sections = re.split(r"(?=^## \[)", text, flags=re.M)
+versions = []
+latest_sec = None
+for sec in sections:
+    m = re.match(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - (\d{4}-\d{2}-\d{2})", sec)
+    if not m:
+        continue
+    ver_str, date_str = m.group(1), m.group(2)
+    ver_tuple = tuple(int(p) for p in ver_str.split("."))
+    versions.append((ver_tuple, ver_str))
+    if re.search(r"^### Security\b", sec, flags=re.M):
+        if latest_sec is None or ver_tuple > latest_sec[0]:
+            latest_sec = (ver_tuple, ver_str, date_str)
+
+if not versions:
+    print("—")
+    sys.exit(0)
+
+versions.sort()
+latest_tuple, latest_str = versions[-1]
+pin_tuple = tuple(int(p) for p in pin.split("."))
+
+if pin_tuple[0] < latest_tuple[0]:
+    lag = f"major behind (latest {latest_str})"
+elif pin_tuple[1] < latest_tuple[1]:
+    lag = f"{latest_tuple[1] - pin_tuple[1]} minor behind"
+else:
+    lag = "current"
+
+if latest_sec and pin_tuple < latest_sec[0]:
+    sec_date = dt.date.fromisoformat(latest_sec[2])
+    days = (dt.datetime.now(dt.timezone.utc).date() - sec_date).days
+    suffix = " (>14d)" if days > 14 else ""
+    print(f"{lag}, sec {days}d{suffix}")
+else:
+    print(lag)
+PY
+}
+
 row() {
-  local repo=$1 dir=$2
-  printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' \
-    "$repo" "$(pin "$dir")" "$(wrapper "$dir")" "$(runtime_image "$dir")" \
+  local repo=$1 dir=$2 p
+  p=$(pin "$dir")
+  printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' \
+    "$repo" "$p" "$(behind_status "$p")" "$(wrapper "$dir")" "$(runtime_image "$dir")" \
     "$(uses_alias "$dir" platform.test.fixtures)" "$(uses_alias "$dir" platform.observability.starter)" \
     "$(npm_pins "$dir")" "$(workflow_refs "$dir")" "$(bump_caller "$dir")" \
     "$(renovate_branches "$dir")"
@@ -134,8 +187,8 @@ main() {
   # Globalne, nie local: trap EXIT działa już po wyjściu z main.
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-    echo '| Repository | Platform pin | Gradle wrapper | Runtime image | test-fixtures | observability-starter | npm packages | Workflow refs | platform-bump.yml | Renovate branches |'
-  echo '|---|---|---|---|---|---|---|---|---|---|'
+  echo '| Repository | Platform pin | Behind | Gradle wrapper | Runtime image | test-fixtures | observability-starter | npm packages | Workflow refs | platform-bump.yml | Renovate branches |'
+  echo '|---|---|---|---|---|---|---|---|---|---|---|'
   while IFS= read -r repo; do
     if [ -n "$from" ]; then
       row "$repo" "$from/$repo"
