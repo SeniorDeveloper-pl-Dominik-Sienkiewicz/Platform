@@ -5,3 +5,4 @@ dependency	org.springframework.boot:spring-boot-starter-web	1.6.0	a later MINOR	
 dependency	org.springframework.boot:spring-boot-starter-aop	1.6.0	a later MINOR	org.springframework.boot:spring-boot-starter-aspectj, the Spring Boot 4 name of the starter
 dependency	org.springframework.boot:spring-boot-starter-oauth2-resource-server	1.6.0	a later MINOR	org.springframework.boot:spring-boot-starter-security-oauth2-resource-server, the Spring Boot 4 name of the starter
 dependency	org.springframework.boot:spring-boot-starter-oauth2-client	1.6.0	a later MINOR	org.springframework.boot:spring-boot-starter-security-oauth2-client, the Spring Boot 4 name of the starter
+plugin	seniordev.sonar-conventions	2.9.0	a later MINOR	apply seniordev.quality-conventions and set platform { sonar { projectKey.set(...) } } explicitly
