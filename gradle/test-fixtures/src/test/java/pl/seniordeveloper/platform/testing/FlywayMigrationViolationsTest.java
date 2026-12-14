@@ -37,6 +37,13 @@ class FlywayMigrationViolationsTest {
   }
 
   @Test
+  void duplicateVersionsDifferingOnlyByTrailingZerosAreReported() {
+    assertThat(violations(Map.of("main", List.of("V1__a.sql", "V1.0__b.sql", "V1_0_0__c.sql"))))
+        .singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+        .contains("duplicate version 1");
+  }
+
+  @Test
   void migrationsInSubdirectoriesAreChecked() {
     assertThat(violations(Map.of("main", List.of("V1__a.sql", "sub/V5__ok.sql")))).isEmpty();
     assertThat(violations(Map.of("main", List.of("V1__a.sql", "sub/V4_x.sql"))))

@@ -113,11 +113,16 @@ public abstract class AbstractFlywayMigrationTest {
     return violations;
   }
 
-  // Flyway porównuje wersje liczbowo i traktuje '.' i '_' tak samo: V1_01 == V1.1.
+  // Flyway porównuje wersje liczbowo i traktuje '.' i '_' tak samo: V1_01 == V1.1 == V1.0.
   private static String normalized(String version) {
-    return Stream.of(version.split("[._]"))
-        .map(part -> new BigInteger(part).toString())
-        .collect(Collectors.joining("."));
+    List<String> parts =
+        Stream.of(version.split("[._]"))
+            .map(part -> new BigInteger(part).toString())
+            .collect(Collectors.toCollection(ArrayList::new));
+    while (parts.size() > 1 && "0".equals(parts.getLast())) {
+      parts.removeLast();
+    }
+    return String.join(".", parts);
   }
 
   // Package-private: FlywayMigrationRootsTest sprawdza roots z katalogu i z jara.

@@ -1,6 +1,6 @@
 // Wspólna logika binów: konfiguracja z package.json konsumenta (platform.openapi.{spec,output}) i generacja
 // typów z commitowanego specu przez programowe API openapi-typescript (wzorzec Azimutha).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import openapiTS, { astToString, COMMENT_HEADER } from "openapi-typescript";
@@ -22,7 +22,11 @@ export function readConfig(cwd) {
         'Configure the contract in package.json: "platform": { "openapi": { "spec": "<path to the committed spec>", "output": "<path of the generated .d.ts>" } }.',
     };
   }
-  return { spec: resolve(cwd, spec), output: resolve(cwd, output), specName: spec, outputName: output };
+  const specPath = resolve(cwd, spec);
+  if (!existsSync(specPath)) {
+    return { error: `Spec file not found: ${spec}` };
+  }
+  return { spec: specPath, output: resolve(cwd, output), specName: spec, outputName: output };
 }
 
 export async function generate(specPath) {
