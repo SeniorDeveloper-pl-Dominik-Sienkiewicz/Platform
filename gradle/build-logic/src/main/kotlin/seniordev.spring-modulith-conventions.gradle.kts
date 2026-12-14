@@ -48,7 +48,6 @@ val platformBom =
 		)
 	}
 val archunitVersion = PlatformVersions.ARCHUNIT
-val junitVersion = PlatformVersions.JUNIT
 
 // Platform nie ustawia już żadnej właściwości wersji BOM-u (podłogi niesie platform-bom). Konsument, który ustawi
 // dowolną właściwość `*.version` (extra/ext albo gradle.properties), omija kanon: dependency-management podstawia ją
@@ -98,25 +97,9 @@ dependencyManagement {
 	imports {
 		mavenBom("pl.seniordeveloper:$platformBom:$platformVersion")
 	}
-	// Nadpisanie KOMPATYBILNOŚCI (nie CVE) dla RUNTIME: spring-modulith-core 2.1.3 deklaruje ArchUnit 1.4.2
-	// jako zależność compile, a żaden BOM (Boot/Modulith) nie zarządza ArchUnit — nie ma propercji do
-	// nadpisania przez ext. ArchUnit 1.4.2 nie czyta class-file 71 (javac 27, toolchain java-conventions),
-	// więc ApplicationModules budowane przy starcie aplikacji nie importuje żadnej klasy i kontekst pada
-	// z „No classes found in packages". Testy tego nie łapią: archunit-junit5 niżej wciąga wersję z kanonu
-	// tylko na testowe classpathy. Zarządzana zależność działa na WSZYSTKICH konfiguracjach, w tym tranzytywnie.
-	// USUŃ, gdy spring-modulith-core przypnie ArchUnit >= 1.5.0 (sprawdź pom spring-modulith-core).
-	// Wersja z gradle/catalog: archunit (PlatformVersions.ARCHUNIT).
-	dependencies {
-		dependency("com.tngtech.archunit:archunit:$archunitVersion")
-	}
 }
 
 dependencies {
-	// BOM-y Boota, Modulith, Spring AI i Testcontainers nie muszą zgadzać się co do linii JUnit (przy Boocie 4.0
-	// Boot dawał junit-bom 5.14 / launcher 1.14, reszta 6.x) → mieszany stos launcher vs platform wywala
-	// każdy engine NoSuchMethodError. enforcedPlatform przypina cały JUnit do jednej wersji (fix realnego buga
-	// ze SkillSprintPlus — teraz egzekwowany centralnie, nie per-repo).
-	"testImplementation"(enforcedPlatform("org.junit:junit-bom:$junitVersion"))
 	"testImplementation"("org.springframework.modulith:spring-modulith-starter-test")
 	"testImplementation"("org.springframework.boot:spring-boot-testcontainers")
 	"testImplementation"("org.testcontainers:testcontainers-junit-jupiter")

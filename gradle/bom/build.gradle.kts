@@ -19,7 +19,7 @@ allprojects {
 		}
 
 		dependencies {
-			// Jackson i OpenTelemetry przed Bootem: przy imporcie POM-u przez io.spring.dependency-management wygrywa pierwszy
+			// Jackson przed Bootem: przy imporcie POM-u przez io.spring.dependency-management wygrywa pierwszy
 			// zaimportowany BOM, a w Gradle najwyższa wersja — ta kolejność daje poprawioną wersję w obu modelach.
 			api(platform("tools.jackson:jackson-bom:${libs.versions.jacksonBom.get()}")) {
 				because("Security: enforce parser limits and validate deserialized types until Spring Boot manages Jackson 3.1.9 or later")
@@ -27,11 +27,6 @@ allprojects {
 			api(platform("com.fasterxml.jackson:jackson-bom:${libs.versions.jackson2Bom.get()}")) {
 				because("Security: enforce parser limits and validate deserialized types until Spring Boot manages Jackson 2.21.9 or later")
 			}
-			api(platform("io.opentelemetry:opentelemetry-bom:${libs.versions.openTelemetry.get()}")) {
-				because("CVE-2026-118259: align OpenTelemetry API and SDK until Spring Boot manages the patched release")
-			}
-			// JUnit przed Bootem: przy imporcie POM-u przez io.spring.dependency-management wygrywa pierwszy BOM.
-			api(platform(libs.junit.bom))
 			api(platform(libs.spring.boot.bom))
 			api(platform(libs.spring.modulith.bom))
 			if (legacyBom) api(platform(libs.spring.ai.bom))
@@ -54,9 +49,6 @@ allprojects {
 				// więc podłoga jest constraintem.
 				api("com.google.guava:guava:${libs.versions.guava.get()}") {
 					because("CVE-2026-118042: prevent hash flooding when Javers or another dependency brings older Guava")
-				}
-				api("com.tngtech.archunit:archunit:${libs.versions.archunit.get()}") {
-					because("compatibility: spring-modulith-core brings ArchUnit 1.4.2, which cannot read class-file 71 (Java 27)")
 				}
 				api(libs.archunit.junit5)
 				api(libs.platform.test.fixtures)

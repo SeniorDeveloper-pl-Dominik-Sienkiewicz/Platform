@@ -74,7 +74,7 @@ sources contain no version literal.
 | `SPOTBUGS`, `PITEST_TOOL`, `PITEST_JUNIT5` | `seniordev.quality-conventions` | `spotbugs`, `pitestTool`, `pitestJunit5` |
 | `GUAVA` | The Checkstyle and Error Prone tool classpaths | `guava` |
 | `PLATFORM` | the BOM profile imported by `seniordev.spring-modulith-conventions` and the pin check | `platform` (the release) |
-| `JUNIT`, `ARCHUNIT` | the JUnit baseline of `seniordev.java-conventions`, the JUnit BOM and ArchUnit of `seniordev.spring-modulith-conventions` | `junit`, `archunit` |
+| `JUNIT`, `ARCHUNIT` | the JUnit baseline of `seniordev.java-conventions` and `archunit-junit5` in `seniordev.spring-modulith-conventions` | `junit`, `archunit` |
 | `ERROR_PRONE`, `NULLAWAY` | the `errorprone` dependencies of `seniordev.nullness-conventions` | `errorprone`, `nullaway` |
 | `SPRING_BOOT`, `SPRING_MODULITH`, `SPRING_AI`, `LOMBOK`, `TOMCAT`, `JACKSON_BOM`, `JACKSON_2_BOM` | no convention since the conventions import `platform-bom`; `PlatformVersionsTest` still compares them with the catalog | `springBoot`, `springModulith`, `springAi`, `lombok`, `tomcat`, `jacksonBom`, `jackson2Bom` |
 
@@ -90,16 +90,15 @@ Gradle, and on JDK 27 it picked a release that crashes on the new javac.
 
 ## Overrides above the Spring Boot BOM
 
-Spring Boot 4.1.3 manages Spring Framework 7.0.11, Spring Security 7.1.3, Netty 4.2.20.Final and Lombok 1.18.48. The jOOQ generator follows Boot's jOOQ version, 3.21.9.
+Spring Boot 4.2.0 manages Spring Framework 7.1.0, Spring Security 7.2.0, OpenTelemetry 1.68.0, JUnit 6.1.3, and Lombok 1.18.48. The jOOQ generator follows Boot's jOOQ version, 3.21.9.
 
-| Component | Boot 4.1.3 | Platform | Reason and removal condition |
+| Component | Boot 4.2.0 | Platform | Reason and removal condition |
 |---|---|---|---|
 | PostgreSQL JDBC | 42.7.14 | 42.7.15 | The November security release fixes SQL parsing, authentication and TLS issues. Remove when Boot manages 42.7.15 or later. [pgJDBC](https://jdbc.postgresql.org/) |
 | Embedded Tomcat | 11.0.27 | 11.0.30 | Retain the fixes for the November advisories across core, EL and WebSocket, and the cluster TLS-PSK fix for CVE-2026-133325 in 11.0.30. Remove when Boot manages 11.0.30 or later. [Apache advisories](https://tomcat.apache.org/security-11.html) |
 | Jackson 3 BOM | 3.1.8 | 3.1.9 | Parser limits and polymorphic type handling. Remove when Boot manages 3.1.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.9) |
 | Jackson 2 BOM | 2.21.8 | 2.21.9 | Corresponding parser and databinding fixes. Remove when Boot manages 2.21.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9) |
-| OpenTelemetry Java BOM | 1.62.0 | 1.68.0 | CVE-2026-118259 affects incoming W3C trace state. Align the API, context, SDK and exporters. Remove when Boot manages 1.68.0 or later. [OpenTelemetry advisory](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m) |
-| Logback Classic and Core | 1.5.38 | 1.6.8 | CVE-2026-19880 and CVE-2026-104721 affect sifting appenders that use untrusted MDC values. Remove when Boot manages 1.6.8 or later. [Logback release notes](https://logback.qos.ch/news.html) |
+| Logback Classic and Core | 1.6.6 | 1.6.8 | CVE-2026-19880 and CVE-2026-104721 affect sifting appenders that use untrusted MDC values. Remove when Boot manages 1.6.8 or later. [Logback release notes](https://logback.qos.ch/news.html) |
 
 Guava has a separate floor because Boot does not manage it. Platform requires `33.8.0-jre` for
 the application BOM and Gradle tooling. Older versions can use excessive CPU when untrusted keys
@@ -110,16 +109,7 @@ On the Gradle plugin classpath, `jackson2Tooling` aligns Jackson 2 at 2.22.4 to 
 CVE-2026-110879 in polymorphic deserialization. Remove this import once CycloneDX and the other
 plugins resolve a fixed Jackson version themselves. [Databind advisory](https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-m8xf-2cr7-77ph)
 
-ArchUnit is overridden differently, because no BOM manages it and so there is no property to set:
-`spring-modulith-core` 2.1.3 declares ArchUnit `1.4.2` as a compile dependency, and that version cannot
-read class-file major 71 (javac 27). Spring Modulith builds `ApplicationModules` at application start,
-so on the runtime classpath it imports no classes and the context fails with "No classes found in
-packages". Tests never saw it, because `archunit-junit5` pulls the catalog version onto the test
-classpaths only. The convention therefore declares `com.tngtech.archunit:archunit` in
-`dependencyManagement.dependencies` at `archunitVersion` (catalog `archunit`), which applies to every
-configuration, transitive dependencies included. Drop it once `spring-modulith-core` itself depends on
-an ArchUnit that reads Java 27 class files (1.5.0 or later). The version comes from `PlatformVersions`,
-and `PlatformToolVersionMirrorTest` guards the presence of this managed dependency.
+Spring Modulith 2.2.0 (`spring-modulith-core`) depends on ArchUnit 1.5.1 natively, which reads Java 27 class files (major version 71). The earlier runtime ArchUnit override in `seniordev.spring-modulith-conventions` and `platform-bom` was therefore removed.
 
 Consumers
 that lock dependencies must regenerate `gradle.lockfile` and `gradle/verification-metadata.xml`

@@ -249,7 +249,6 @@ tasks.withType<Test>().configureEach {
 		"jackson2Bom" to libs.versions.jackson2Bom,
 		"guava" to libs.versions.guava,
 		"postgresqlJdbc" to libs.versions.postgresqlJdbc,
-		"openTelemetry" to libs.versions.openTelemetry,
 		"logback" to libs.versions.logback,
 		"pitestTool" to libs.versions.pitestTool,
 		"pitestJunit5" to libs.versions.pitestJunit5,
