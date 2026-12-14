@@ -53,10 +53,10 @@ Run whole suites only when asked; `lint` and `format` are the default gate. A fa
   Docker ([ADR-0009](adr/0009-integration-tag-is-a-contract.md)).
 - Do not edit the files consumers copy from `templates/` by hand; `platform-templates-check` reports drift and the
   fix is a fresh copy.
-- Do not edit inside the Platform markers: `platform-agents` in `AGENTS.md`, `platform-agents-backend` in
-  `backend/AGENTS.md` and `platform-agents-frontend` in `frontend/AGENTS.md`. They carry the rules and the stack
-  of the pinned release, and the next bump replaces them. Write project rules outside the markers; a `CLAUDE.md`
-  beside each file imports it with `@AGENTS.md`.
+- Do not edit inside the `platform-agents` markers in root `AGENTS.md`. The block carries the rules of the pinned
+  release, and the next bump replaces it. Write project rules outside the markers; a root `CLAUDE.md` imports it
+  with `@AGENTS.md`. Remove any legacy `platform-agents-backend` or `platform-agents-frontend` blocks from
+  `backend/` or `frontend/` ([bump a consumer](runbooks/bump-consumer.md)).
 - Keep concepts, plans and analyses in the ignored `docs/concepts/`; add no AI attribution to commits or pull
   requests.
 

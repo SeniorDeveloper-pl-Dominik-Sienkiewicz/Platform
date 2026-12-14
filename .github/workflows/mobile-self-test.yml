@@ -1,0 +1,130 @@
+name: Mobile self-test
+
+# Weryfikuje skrypty i konfigurację iOS/Android na prawdziwych runnerach (macOS + Ubuntu) poza głównym ci.yml,
+# żeby nie spowalniać ani nie obciążać minutami macOS każdego commita i nie mieszać ich z bramką release'u.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "android/**"
+      - ".github/workflows/ios-ci.yml"
+      - ".github/workflows/android-ci.yml"
+      - ".github/workflows/mobile-self-test.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - "android/**"
+      - ".github/workflows/ios-ci.yml"
+      - ".github/workflows/android-ci.yml"
+      - ".github/workflows/mobile-self-test.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-self-test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ios-self-test:
+    name: iOS — lint and build smoke fixture
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install SwiftLint 0.65.1 and XcodeGen 2.49.0
+        shell: bash
+        run: |
+          tools=$(mktemp -d "$RUNNER_TEMP/ios-tools.XXXXXX")
+          fetch() {
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --connect-timeout 10 \
+              --max-time 300 --output "$3" "$1"
+            printf '%s  %s\n' "$2" "$3" | shasum -a 256 --check
+          }
+          fetch https://github.com/realm/SwiftLint/releases/download/0.65.1/portable_swiftlint.zip \
+            c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 "$tools/swiftlint.zip"
+          fetch https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip \
+            ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53 "$tools/xcodegen.zip"
+          unzip -q "$tools/swiftlint.zip" -d "$tools/swiftlint"
+          unzip -q "$tools/xcodegen.zip" -d "$tools"
+          printf '%s\n' "$tools/swiftlint" "$tools/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Exercise ios/check.sh lint and build
+        shell: bash
+        run: |
+          smoke=$(mktemp -d "$RUNNER_TEMP/ios-smoke.XXXXXX")
+          mkdir -p "$smoke/Sources"
+          cat <<'SWIFT' > "$smoke/Sources/SmokeApp.swift"
+          import SwiftUI
+
+          @main
+          struct SmokeApp: App {
+              var body: some Scene {
+                  WindowGroup {
+                      Text("Smoke")
+                  }
+              }
+          }
+          SWIFT
+          cat <<'YAML' > "$smoke/project.yml"
+          name: Smoke
+          include:
+            - "${PLATFORM_IOS_DIR}/project-defaults.yml"
+          targets:
+            Smoke:
+              type: application
+              platform: iOS
+              deploymentTarget: "18.0"
+              sources:
+                - Sources
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: pl.seniordeveloper.platform.smoke
+                  GENERATE_INFOPLIST_FILE: YES
+          YAML
+          git -C "$smoke" init -q
+          git -C "$smoke" add Sources/SmokeApp.swift project.yml
+          cd "$smoke"
+          bash "$GITHUB_WORKSPACE/ios/check.sh" lint
+          bash "$GITHUB_WORKSPACE/ios/check.sh" build Smoke.xcodeproj Smoke
+
+  android-self-test:
+    name: Android — lint policy and check.sh smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate android/lint.init.gradle and android/check.sh
+        shell: bash
+        run: |
+          test -s android/lint.init.gradle
+          smoke=$(mktemp -d "$RUNNER_TEMP/android-smoke.XXXXXX")
+          set +e
+          (cd "$smoke" && bash "$GITHUB_WORKSPACE/android/check.sh") >/dev/null 2>&1
+          missing_rc=$?
+          (cd "$smoke" && bash "$GITHUB_WORKSPACE/android/check.sh" "bad task" ":app:assembleDebug") >/dev/null 2>&1
+          bad_task_rc=$?
+          set -e
+          [ "$missing_rc" -eq 1 ]
+          [ "$bad_task_rc" -eq 2 ]
+          cat <<'WRAPPER' > "$smoke/gradlew"
+          #!/usr/bin/env bash
+          printf '%s\n' "$@" > "$PWD/gradlew-args.txt"
+          WRAPPER
+          chmod +x "$smoke/gradlew"
+          (cd "$smoke" && bash "$GITHUB_WORKSPACE/android/check.sh" ":app:lintDebug" ":app:assembleDebug")
+          grep -qx -- "--no-daemon" "$smoke/gradlew-args.txt"
+          grep -qx -- "--stacktrace" "$smoke/gradlew-args.txt"
+          grep -qx -- "$GITHUB_WORKSPACE/android/lint.init.gradle" "$smoke/gradlew-args.txt"
+          grep -qx -- ":app:lintDebug" "$smoke/gradlew-args.txt"
+          grep -qx -- ":app:assembleDebug" "$smoke/gradlew-args.txt"
