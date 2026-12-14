@@ -33,3 +33,9 @@ The container guard of the test fixtures enters its fail phase in the first MINO
 the warning: a platform container under the unit `test` task throws by default. `platform.test.guard=warn`
 keeps the warning for a consumer that needs more time, and any other value fails instead of turning the guard
 off ([reference](../reference.md#test-fixtures)). The deprecation channel stays in its warning phase.
+
+## Amended (2026-12-14)
+
+Widening an existing gate to catch a previously missed class of consumer inputs is a new failure mode and
+follows the same `warn-first` rule: it ships as a warning in one release and fails no earlier than the
+next MINOR.

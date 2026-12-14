@@ -3,7 +3,7 @@
 # Each check prints PASS, WARN or FAIL with a stable ID, what it saw and the fix; secrets are named by their
 # source, never printed. Exit 1 only when a check FAILs. Run it from anywhere in the repository:
 #   frontend/node_modules/.bin/platform-doctor [--offline] [--gradle]
-# --offline skips the two checks that call GitHub Packages (PD031, PD043).
+# --offline skips the checks that call GitHub Packages (PD031, PD033, PD043).
 # --gradle also runs the Gradle-side checks of the platformDoctor task (PD080-PD082) through the wrapper.
 set -uo pipefail
 
@@ -152,6 +152,29 @@ if [[ "$offline" -eq 0 && -n "$token" && -n "$PIN" ]]; then
     404) report FAIL PD031 "platform-catalog $PIN is not published (404)" "pin a released version (RELEASING.md) or check releases/yanked.txt" ;;
     *) report WARN PD031 "GitHub Packages did not answer (HTTP ${code:-none})" "retry, or pass --offline" ;;
   esac
+  if [[ "$PIN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if pkg_versions=$(curl -fsSL --proto '=https' --proto-redir '=https' \
+      -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
+      "https://api.github.com/orgs/$OWNER/packages/maven/pl.seniordeveloper.platform-catalog/versions?per_page=100" 2>/dev/null); then
+      latest=$(python3 -c '
+import json, re, sys
+vers = [v["name"] for v in json.load(sys.stdin) if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", v.get("name", ""))]
+if vers:
+    vers.sort(key=lambda s: [int(p) for p in s.split(".")])
+    print(vers[-1])
+' <<< "$pkg_versions" 2>/dev/null || true)
+      if [[ -n "${latest:-}" ]]; then
+        pin_minor="${PIN%.*}"
+        latest_minor="${latest%.*}"
+        if [[ "$pin_minor" == "$latest_minor" ]]; then
+          report PASS PD033 "pin $PIN is on the latest MINOR line (${latest_minor}.x)"
+        else
+          report WARN PD033 "pin $PIN is behind the latest MINOR line (${latest_minor}.x; latest is $latest)" \
+            "run ./scripts/platform-bump.sh (ADR-0029)"
+        fi
+      fi
+    fi
+  fi
 fi
 
 # Login do Gradle: preflight w settings.gradle.kts i settings plugin chcą gpr.user albo GITHUB_ACTOR, a pusta lub
