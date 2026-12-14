@@ -41,6 +41,10 @@ node_modules/
 *.log
 /.claude/
 
+# === Python ===
+__pycache__/
+*.pyc
+
 # Local project concepts
 /docs/concepts/
 
