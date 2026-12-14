@@ -321,10 +321,9 @@ import json, subprocess, sys
 
 repo, sha, runs_raw = sys.argv[1:4]
 runs = json.loads(runs_raw)
-required = {
+required_exact = {
     "Gradle — build-logic",
     "Gradle — libraries",
-    "Frontend",
     "Documentation — links, generated sections and contracts",
 }
 for run in runs:
@@ -337,11 +336,20 @@ for run in runs:
         continue
     run_id = run["databaseId"]
     jobs_out = subprocess.check_output(
-        ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs", "--jq", ".jobs"],
+        ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100", "--jq", ".jobs"],
         text=True,
     )
     jobs = {job["name"]: job.get("conclusion") for job in json.loads(jobs_out)}
-    if all(jobs.get(name) == "success" for name in required):
+    frontend_jobs = [
+        conclusion
+        for name, conclusion in jobs.items()
+        if name == "Frontend" or name.startswith("Frontend (Node ")
+    ]
+    if (
+        all(jobs.get(name) == "success" for name in required_exact)
+        and frontend_jobs
+        and all(conclusion == "success" for conclusion in frontend_jobs)
+    ):
         print(run.get("url", "ok"))
         sys.exit(0)
 sys.exit(1)
