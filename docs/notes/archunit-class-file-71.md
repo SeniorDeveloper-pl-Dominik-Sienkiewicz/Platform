@@ -13,8 +13,4 @@ manages `com.tngtech.archunit:archunit` in `dependencyManagement.dependencies` a
 version, which applies to every configuration, transitive dependencies and the runtime classpath included.
 No BOM manages ArchUnit, so there is no property to override instead.
 
-**Guards.** [`PlatformToolVersionMirrorTest`](../../gradle/build-logic/src/test/kotlin/pl/seniordeveloper/gradle/PlatformToolVersionMirrorTest.kt)
-fails when the managed dependency disappears, and the version comes from the catalog through
-`PlatformVersions`. The removal condition is written down: drop it once `spring-modulith-core` depends on
-ArchUnit 1.5.0 or later ([versions.md](../versions.md#overrides-above-the-spring-boot-bom),
-[ADR-0008](../adr/0008-overrides-are-a-last-resort.md)).
+**Status.** Removed after `spring-modulith-core` 2.2.0 moved to ArchUnit 1.5.1 natively.

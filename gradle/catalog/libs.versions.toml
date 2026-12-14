@@ -14,27 +14,25 @@
 platform = "0.0.0-injected-at-publish"   # PLACEHOLDER — nadpisywany injectem (platformVersion) w build.gradle.kts; celowo nierozwiązywalny, żeby zepsuty inject failował głośno
 gradle = "9.9.4"                         # lustro: distributionUrl wrapperów gradle/*/gradle/wrapper i gradle-version w canon-cve-scan.yml; platform-bump podbija nim wrapper konsumenta
 java = "27"                              # → PlatformVersions: toolchain w java-conventions. non-LTS; baseline portfolio (2026-09)
-springBoot = "4.1.3"                     # → PlatformVersions: springBootVersion w spring-modulith-conventions (import BOM-u)
+springBoot = "4.2.0"                     # → PlatformVersions: springBootVersion w spring-modulith-conventions (import BOM-u)
 lombok = "1.18.48"                       # wersja z BOM-u Boota; zachowana dla konsumentów katalogu i testu zgodności z javac 27.
 # renovate: depName=org.apache.tomcat.embed:tomcat-embed-core
-tomcat = "11.0.30"                       # → platform-bom: podłoga ponad BOM-em Boota 4.1.3 (11.0.27); 11.0.30 zawiera poprawkę klastrowego TLS-PSK (CVE-2026-133325). Zdejmij podłogę, gdy BOM Boota zarządza 11.0.30 lub nowszym.
+tomcat = "11.0.30"                       # → platform-bom: podłoga ponad BOM-em Boota 4.2.0 (11.0.27); 11.0.30 zawiera poprawkę klastrowego TLS-PSK (CVE-2026-133325). Zdejmij podłogę, gdy BOM Boota zarządza 11.0.30 lub nowszym.
 # renovate: depName=tools.jackson:jackson-bom
 jacksonBom = "3.1.9"                     # przed Bootem: ograniczenia parsera i walidacja typów. Zdejmij, gdy BOM Boota >= 3.1.9.
 # renovate: depName=com.fasterxml.jackson:jackson-bom
 jackson2Bom = "2.21.9"                   # przed Bootem: ograniczenia parsera i walidacja typów. Zdejmij, gdy BOM Boota >= 2.21.9.
 # renovate: depName=org.postgresql:postgresql
 postgresqlJdbc = "42.7.15"               # podłoga sterownika JDBC; zdejmij, gdy BOM Boota >= 42.7.15.
-# renovate: depName=io.opentelemetry:opentelemetry-bom
-openTelemetry = "1.68.0"                 # podłoga OpenTelemetry dla śledzenia; zdejmij, gdy BOM Boota >= 1.68.0.
 # renovate: depName=ch.qos.logback:logback-classic
 logback = "1.6.8"                        # podłoga dla logback-classic i logback-core; zdejmij, gdy BOM Boota >= 1.6.8.
 # renovate: depName=com.google.guava:guava
 guava = "33.8.0-jre"                     # CVE-2026-118042; podłoga dla aplikacji, pluginów, Checkstyle i Error Prone. Zdejmij z danego classpath, gdy jego zależności przyniosą >= 33.8.0-jre.
 springDependencyManagement = "1.1.7"
-springModulith = "2.1.3"                 # → PlatformVersions: springModulithVersion w spring-modulith-conventions (import BOM-u)
-springAi = "2.0.3"                       # → PlatformVersions: springAiVersion w spring-modulith-conventions (import BOM-u). >= 2.0.2: MCP Java SDK 2.1.0, w którym metoda JSON-RPC bez handlera to błąd -32601 z HTTP 200, a nie HTTP 500 (2.0.1 ciągnie SDK 2.0.0, java-sdk#784)
-junit = "6.1.3"                          # → PlatformVersions: enforcedPlatform junit-bom w spring-modulith-conventions i baseline JUnit w java-conventions
-archunit = "1.5.0"                       # → PlatformVersions: archunitVersion w spring-modulith-conventions — też zarządzana na runtime (spring-modulith-core 2.1.3 ciągnie 1.4.2, które nie czyta class-file 71)
+springModulith = "2.2.0"                 # → PlatformVersions: springModulithVersion w spring-modulith-conventions (import BOM-u)
+springAi = "2.1.0"                       # → PlatformVersions: springAiVersion w spring-modulith-conventions (import BOM-u). >= 2.0.2: MCP Java SDK 2.1.0, w którym metoda JSON-RPC bez handlera to błąd -32601 z HTTP 200, a nie HTTP 500 (2.0.1 ciągnie SDK 2.0.0, java-sdk#784)
+junit = "6.1.3"                          # → PlatformVersions: baseline JUnit w java-conventions (Boot 4.2.0 zarządza 6.1.3 przez platform-bom)
+archunit = "1.5.1"                       # → PlatformVersions: wersja z spring-modulith-core 2.2.0 dla aliasu libs.archunit.junit5 i archunit-junit5 w spring-modulith-conventions
 jooq = "3.21.9"                          # lustro jooq.version z BOM-u Boota: tylko dla pluginu generatora jooq-codegen (pluginów żaden BOM nie zarządza); bump wyłącznie razem z Bootem, rozjazd wywala PlatformBomImportFunctionalTest
 spotless = "8.9.0"
 # renovate: depName=com.pinterest.ktlint:ktlint-cli

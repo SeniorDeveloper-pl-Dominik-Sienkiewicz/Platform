@@ -5,26 +5,11 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * Lustra spoza źródeł Kotlina: domyślny toolchain w reusable workflowach i struktura zarządzania ArchUnit
- * w spring-modulith-conventions. Same wersje convention pluginów pochodzą z wygenerowanego
- * PlatformVersions (PlatformVersionsTest), więc nie mają już lustra.
+ * Lustra spoza źródeł Kotlina: domyślny toolchain w reusable workflowach. Same wersje convention pluginów
+ * pochodzą z wygenerowanego PlatformVersions (PlatformVersionsTest), więc nie mają już lustra.
  */
 class PlatformToolVersionMirrorTest {
-	private val springModulithConventions =
-		File(System.getProperty("platform.springModulithConventions")).readText()
 	private val workflows = File(System.getProperty("platform.workflows"))
-
-	@Test
-	fun `spring-modulith-conventions zarzadza ArchUnit na wszystkich konfiguracjach, nie tylko testowych`() {
-		val managed = mirrors(springModulithConventions, ARCHUNIT_MANAGED_EVERYWHERE)
-
-		assertEquals(
-			listOf("\$archunitVersion"),
-			managed,
-			"spring-modulith-core ciągnie ArchUnit 1.4.2 na runtimeClasspath (nie czyta class-file 71 z JDK 27); " +
-				"dependencyManagement musi przypiąć com.tngtech.archunit:archunit do archunitVersion",
-		)
-	}
 
 	@Test
 	fun `domyslny toolchain-java-version w reusable workflowach jest zgodny z kanonem katalogu`() {
@@ -53,8 +38,6 @@ class PlatformToolVersionMirrorTest {
 
 	private companion object {
 		const val TOOLCHAIN_INPUT_DEFAULT = """\n {6}toolchain-java-version:(?:\n {8}[^\n]*)*?\n {8}default: "([^"]+)""""
-		const val ARCHUNIT_MANAGED_EVERYWHERE =
-			"""dependencyManagement\s*\{(?:[^{}]|\{[^{}]*})*?dependencies\s*\{[^{}]*?dependency\("com\.tngtech\.archunit:archunit:(\${'$'}archunitVersion)"\)"""
 		val TOOLCHAIN_WORKFLOWS = listOf("backend-ci.yml", "deploy.yml", "platform-bump.yml")
 	}
 }

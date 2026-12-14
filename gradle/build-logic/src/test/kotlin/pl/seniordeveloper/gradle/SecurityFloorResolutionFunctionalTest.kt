@@ -30,7 +30,6 @@ class SecurityFloorResolutionFunctionalTest {
 			dependencies {
 				$platformDependency
 				implementation("org.postgresql:postgresql")
-				implementation("io.opentelemetry:opentelemetry-sdk")
 				implementation("ch.qos.logback:logback-classic")
 			}
 			tasks.register("showSecurityFloors") {
@@ -52,7 +51,6 @@ class SecurityFloorResolutionFunctionalTest {
 				.lines()
 		mapOf(
 			"runtimeClasspath=org.postgresql:postgresql" to "postgresqlJdbc",
-			"runtimeClasspath=io.opentelemetry:opentelemetry-sdk" to "openTelemetry",
 			"runtimeClasspath=ch.qos.logback:logback-classic" to "logback",
 			"runtimeClasspath=ch.qos.logback:logback-core" to "logback",
 			"checkstyle=com.google.guava:guava" to "guava",

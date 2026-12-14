@@ -21,7 +21,6 @@ FLOORS = {
         "org.apache.tomcat.embed:tomcat-embed-websocket",
     ],
     "postgresqlJdbc": ["org.postgresql:postgresql"],
-    "openTelemetry": ["io.opentelemetry:opentelemetry-api"],
     "logback": ["ch.qos.logback:logback-core", "ch.qos.logback:logback-classic"],
     "guava": ["com.google.guava:guava"],
 }
