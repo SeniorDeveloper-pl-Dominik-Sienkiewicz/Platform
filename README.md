@@ -95,7 +95,7 @@ flowchart LR
     npm[("GitHub Packages<br/>npm")]
     release[("GitHub Release<br/>notes and offline assets")]
 
-    subgraph consumer["Consumer repository: Azimuth, SkillSprintPlus, Training"]
+    subgraph consumer["Consumer repository: Azimuth, SkillSprintPlus, HybridAthleteApp"]
         gradleBuild["backend Gradle build"]
         bump["platform-bump<br/>stub or platform-bump.yml"]
         frontend["frontend<br/>package.json"]
@@ -137,9 +137,11 @@ and signing configuration.
 
 | Repository | Layout |
 |---|---|
-| `SeniorDeveloper-pl-Dominik-Sienkiewicz/Azimuth` | backend and frontend |
-| `SeniorDeveloper-pl-Dominik-Sienkiewicz/SkillSprintPlus` | backend, frontend and a Node service image (`media-renderer`) |
-| `SeniorDeveloper-pl-Dominik-Sienkiewicz/Training` | backend and frontend |
+| `SeniorDeveloper-pl-Dominik-Sienkiewicz/Azimuth` | backend and frontend (`full`) |
+| `SeniorDeveloper-pl-Dominik-Sienkiewicz/SkillSprintPlus` | backend, frontend and a Node service image (`full`) |
+| `SeniorDeveloper-pl-Dominik-Sienkiewicz/HybridAthleteApp` | backend and frontend, renamed from `Training` (`full`) |
+| `SeniorDeveloper-pl-Dominik-Sienkiewicz/MarketAnalyzer` | backend and frontend (`full`) |
+| `SeniorDeveloper-pl-Dominik-Sienkiewicz/Guardrails` | reusable image/promotion workflows (`workflow-only`) |
 
 The list is [`scripts/consumers.txt`](scripts/consumers.txt), which
 `scripts/consumer-audit.sh` reads: it prints each repository's Platform pin, Gradle wrapper, runtime

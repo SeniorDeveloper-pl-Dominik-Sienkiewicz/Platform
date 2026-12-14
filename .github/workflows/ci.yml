@@ -13,6 +13,12 @@ on:
   pull_request:
   schedule:
     - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Run full CI across every job."
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       full:
@@ -26,7 +32,7 @@ permissions:
 # github.workflow rozdziela wywołanie z Release od zwykłego CI na tym samym refie.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:

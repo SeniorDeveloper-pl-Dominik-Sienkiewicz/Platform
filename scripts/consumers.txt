@@ -1,5 +1,8 @@
-# Repozytoria konsumentów Platform — jedno owner/name na linię. Czyta je scripts/consumer-audit.sh;
-# ta sama lista stoi w README.md (sekcja Consumers) i w CLAUDE.md.
-SeniorDeveloper-pl-Dominik-Sienkiewicz/Azimuth
-SeniorDeveloper-pl-Dominik-Sienkiewicz/SkillSprintPlus
-SeniorDeveloper-pl-Dominik-Sienkiewicz/Training
+# Repozytoria konsumentów Platform — `<owner>/<name> <kind>` (`full` albo `workflow-only`; brak = `full`).
+# Reguła: każde repozytorium, które przypina artefakt Platform albo wywołuje reusable workflow Platform.
+# Czyta je scripts/consumer-audit.sh i scripts/repo-settings.sh; ta sama lista stoi w README.md i CLAUDE.md.
+SeniorDeveloper-pl-Dominik-Sienkiewicz/Azimuth full
+SeniorDeveloper-pl-Dominik-Sienkiewicz/SkillSprintPlus full
+SeniorDeveloper-pl-Dominik-Sienkiewicz/HybridAthleteApp full
+SeniorDeveloper-pl-Dominik-Sienkiewicz/MarketAnalyzer full
+SeniorDeveloper-pl-Dominik-Sienkiewicz/Guardrails workflow-only

@@ -660,7 +660,7 @@ gh attestation verify platform-maven-repo-X.Y.Z.zip --bundle platform-X.Y.Z-asse
 `implementation(libs.platform.observability.starter)` replaces the `management:` block most backends
 write by hand: probes on, `health` and `info` exposed, details only when authorized, and an `application`
 tag on every metric. Keep only what differs, such as `platform.observability.prometheus=true` where a
-scraper reads `/actuator/prometheus` (BookOfStyling, Azimuth), and drop a separate
+scraper reads `/actuator/prometheus` (for example, Azimuth), and drop a separate
 `micrometer-registry-prometheus` line, which the starter brings. For the Spring Modulith actuator and
 observability modules, declare `spring-modulith-actuator` and `spring-modulith-observability` (group
 `org.springframework.modulith`) without a version: the Spring Modulith BOM manages them.
@@ -692,6 +692,7 @@ its own as `./gradlew platformDoctor`; resolving the toolchain may provision a J
 | PD030 | where the GitHub Packages credentials come from (never their value); an empty or whitespace-only `GPR_TOKEN`, `GITHUB_TOKEN` or `gpr.key` counts as missing and falls through to the next source |
 | PD031 | the pinned catalog resolves with them: 401, 403 and 404 each name their cause |
 | PD032 | (Gradle builds) a GitHub login for Gradle exists, `gpr.user` in `~/.gradle/gradle.properties` or `GITHUB_ACTOR`; an empty or whitespace-only value counts as missing, so a token alone warns |
+| PD033 | support window: whether the pinned release is on the latest MINOR line ([ADR-0029](adr/0029-support-window.md)); warns when behind and never fails |
 | PD040 | `frontend/.npmrc` points `@seniordeveloper-pl-dominik-sienkiewicz` at GitHub Packages |
 | PD041 | Node is 22.13 or newer |
 | PD042 | `frontend/package-lock.json` is committed, as `npm ci` needs |

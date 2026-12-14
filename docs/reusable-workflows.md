@@ -601,7 +601,7 @@ Inputs:
 | Input | Type | Default | Description |
 |---|---|---|---|
 | `build-timeout-minutes` | number | `30` | Minutes before the build-push job is cancelled; GitHub's default is 360. |
-| `app-name` | string | required | Image name prefix, e.g. skillsprintplus or bookofstyling. |
+| `app-name` | string | required | Image name prefix, e.g. my-app or skillsprintplus. |
 | `has-worker` | boolean | `false` | Also build the <app>-eval-worker image. |
 | `migrate-image-suffix` | string | `migrate` | Suffix of the migration image (e.g. 'migrate' or 'db-migrate'). |
 | `migrate-tag-source` | string | `backend` | Tag of the migration image: 'backend' (the backend version) or 'changelog' (the changelog number). |

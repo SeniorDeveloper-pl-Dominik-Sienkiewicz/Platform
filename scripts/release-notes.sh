@@ -70,6 +70,13 @@ markers() {
         print $1 "\037" $2 "\037trailer\037" trailer
         rest = substr(rest, RSTART + RLENGTH)
       }
+      rest_rev = $3
+      while (match(rest_rev, /(^|\n)Consumer-Action-Reviewed: [^\n]+/)) {
+        reviewed = substr(rest_rev, RSTART, RLENGTH)
+        sub(/^\n?Consumer-Action-Reviewed: /, "", reviewed)
+        print $1 "\037" $2 "\037reviewed\037" reviewed
+        rest_rev = substr(rest_rev, RSTART + RLENGTH)
+      }
       if (match($3, /(^|\n)BREAKING[ -]CHANGE: [^\n]+/)) {
         footer = substr($3, RSTART, RLENGTH)
         sub(/^\n?BREAKING[ -]CHANGE: /, "", footer)
@@ -107,6 +114,7 @@ actions=$(awk -v FS=$'\037' '
     }
     for (r = 1; r <= records; r++) {
       split(record[r], field, "\037")
+      if (field[3] == "reviewed") continue
       if (field[3] == "trailer") { listed[field[1]] = 1; text = field[4] }
       else {
         if ((field[1] in listed) || (field[1] in covered)) continue

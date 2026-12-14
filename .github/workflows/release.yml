@@ -449,9 +449,25 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::notice::GitHub Release $tag already exists"
           else
-            gh release create "$tag" --title "Platform $VERSION" --notes-file notes.md --verify-tag
+            gh release create "$tag" --title "Platform $VERSION" --notes-file notes.md --verify-tag --latest=false
           fi
           # <<< github-release-notes
+
+  mark-latest:
+    name: Mark GitHub Release as latest
+    needs: [version, verify-bundle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Mark release as latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "v$V" --latest
 
   # Brak auto-prune: przy deliberate versioning + exact pin konsumenta przycięcie mogłoby skasować
   # wersję, którą ktoś pinuje. Storage Packages jest współdzielony z Actions, ale przy tej skali

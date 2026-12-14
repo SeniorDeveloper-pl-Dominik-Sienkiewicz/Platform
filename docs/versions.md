@@ -50,9 +50,12 @@ For Spring AI management in a build that uses native Gradle platforms, add
 `platformDependencyCheck` still fails on drift instead of letting a BOM override a declared version
 silently: the BOM aligns transitive versions, the gate governs declared ones.
 
-On upgrade from a release that exposes `libs.boot.starter.actuator`, use the versionless coordinate
-`implementation("org.springframework.boot:spring-boot-starter-actuator")`. The Spring Boot BOM or
-Platform BOM supplies the version.
+On upgrade from a release that exposes `libs.boot.starter.actuator`, `libs.boot.test.webmvc`, or
+`libs.postgresql`, use the versionless coordinates:
+`implementation("org.springframework.boot:spring-boot-starter-actuator")`,
+`testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")`, and
+`runtimeOnly("org.postgresql:postgresql")`. The Spring Boot BOM or Platform BOM supplies the version
+(and `platform-bom` still enforces the PostgreSQL JDBC CVE floor).
 
 ## Versions the convention plugins impose
 
@@ -132,7 +135,8 @@ in the canon is therefore Platform's to fix, with a patch release. A CVE in a li
 [`canon-cve-scan.yml`](../.github/workflows/canon-cve-scan.yml) scans what the platform imposes: a
 lockfile resolved from `versions.json`, and the CycloneDX SBOM of `gradle/canon-probe`. The probe applies
 the convention plugins from source, declares external catalog libraries and includes the versionless
-Actuator coordinate used by the observability starter and the Caffeine coordinate used by the rate-limit starter. Before the probe runs, the workflow publishes
+Actuator coordinate used by the observability starter, the Caffeine coordinate used by the rate-limit
+starter, and the PostgreSQL JDBC coordinate whose floor stays in `platform-bom`. Before the probe runs, the workflow publishes
 the scanned commit's `platform-bom` to Maven local, and the probe declares it as a
 platform, so the SBOM carries the CVE floors a consumer gets; `scripts/check-canon-floors.py` fails the
 scan when a checked component in the SBOM falls below its catalog floor. It runs daily
@@ -352,6 +356,12 @@ when `run-e2e` is enabled. `platform-bump` preserves the app's Playwright declar
 Upgrade to a Platform release that includes the ownership change before merging a Playwright update
 proposed by the shared Renovate preset. The preset is read from `main` and can propose updates while
 an app still uses an older canon.
+
+### Vitest coverage provider
+
+The application owns `@vitest/coverage-v8` alongside its Vitest configuration, with an exact version
+in `frontend/package.json` and its lockfile. `platform-bump` preserves the application's declared
+version across Platform bumps.
 
 ### TypeScript compiler and tooling API
 

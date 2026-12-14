@@ -107,7 +107,8 @@ while IFS= read -r branch; do
 done < <(get --paginate "repos/$repo/branches" --jq '.[].name')
 
 if [[ "$with_consumers" -eq 1 ]]; then
-  while IFS= read -r consumer; do
+  while IFS=' ' read -r consumer _kind; do
+    [[ -n "$consumer" ]] || continue
     echo "== $consumer"
     workflow_json=$(get "repos/$consumer/actions/permissions/workflow")
     allow_pull_requests() {

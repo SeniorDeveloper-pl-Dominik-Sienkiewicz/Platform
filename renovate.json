@@ -10,7 +10,6 @@
     {
       "description": "Mark upstream major updates for migration review.",
       "matchUpdateTypes": ["major"],
-      "additionalBranchPrefix": "major-",
       "addLabels": ["upstream-major"]
     },
     {
@@ -33,6 +32,24 @@
       "enabled": true,
       "groupName": "platform catalog",
       "addLabels": ["backend"]
+    },
+    {
+      "description": "Route formatter, linter and static-analysis tool updates into individual PRs for consumer-action review.",
+      "matchManagers": ["gradle", "custom.regex"],
+      "matchFileNames": ["gradle/catalog/libs.versions.toml"],
+      "matchPackageNames": [
+        "com.google.googlejavaformat:google-java-format",
+        "com.puppycrawl.tools:checkstyle",
+        "com.diffplug.spotless:*",
+        "com.pinterest.ktlint:ktlint-cli",
+        "com.github.spotbugs:*",
+        "com.github.spotbugs.snom:*",
+        "com.google.errorprone:error_prone_core",
+        "com.uber.nullaway:nullaway",
+        "net.ltgt.errorprone:*"
+      ],
+      "groupName": null,
+      "addLabels": ["quality-tools"]
     },
     {
       "description": "Enable workspace and canon lookups before Renovate knows the update type. Group major updates by package or upstream monorepo.",

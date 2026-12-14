@@ -99,7 +99,10 @@ it exists the job only warns. Such a change calls for at least a MINOR release w
 It never deletes a branch: it lists remote branches already merged into `main` with the command that
 deletes them. `--consumers` also checks every repository in `scripts/consumers.txt` for what
 `platform-bump.yml` needs: GitHub Actions may create pull requests there, and a `PLATFORM_BUMP_TOKEN`
-secret exists (the secret is only reported; its value is yours to set).
+secret exists (the secret is only reported; its value is yours to set). A fine-grained PAT scoped to the
+consumer repository with `Contents: write`, `Pull requests: write`, and `Workflows: write` can replace a
+classic PAT for opening bump PRs; reading GitHub Packages still requires a classic PAT with `read:packages`
+when `GITHUB_TOKEN`'s `packages: read` is insufficient.
 
 ## First organization release
 
@@ -399,10 +402,11 @@ because a commit made locally never carries a `pr-title` run.
 
 Platform has one release line, `main`; there are no backport branches. So:
 
-- Only the latest MINOR receives fixes. A fix to an older release is a new release on top of `main`.
-- A consumer pin may stay at most **3 releases or 60 days** behind the latest release, whichever comes
-  first.
-- A release whose CHANGELOG section names a security fix must be adopted within **14 days**.
+- Only the latest MINOR line receives fixes. A fix to an older release is a new release on top of `main`.
+- A consumer pin stays inside the support window while it is on **the latest MINOR line**.
+- A release whose CHANGELOG section names a security fix (`### Security`) must be adopted within **14 days**.
+- `platform-doctor` (`PD033`) warns when the pin is behind the latest MINOR line, and `scripts/consumer-audit.sh`
+  reports both MINOR lag and days since the newest unadopted security release in its `Behind` column.
 
 Consumers see the window without any network call. `seniordev.settings-conventions` logs one line per build
 when its release is older than 60 days, and `platform-versions-check` prints the same line for a frontend

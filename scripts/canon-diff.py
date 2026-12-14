@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import canon_diff  # noqa: E402
 
 CATALOG = "gradle/catalog/libs.versions.toml"
+BOM = "gradle/bom/build.gradle.kts"
 CANON = "frontend/packages/versions/versions.json"
 CONTRACT = "templates/tests/fixtures/workflow-contract.txt"
 
@@ -43,13 +44,24 @@ def templates(base, head):
 def main():
     arguments = sys.argv[1:]
     output = None
+    actions_only = False
+    if "--actions-only" in arguments:
+        actions_only = True
+        arguments.remove("--actions-only")
     if "--github-output" in arguments:
         index = arguments.index("--github-output")
         output = arguments[index + 1]
         del arguments[index:index + 2]
     base, head = arguments
-    changes = canon_diff.catalog_changes(canon_diff.catalog_from_text(show(base, CATALOG)),
-                                         canon_diff.catalog_from_text(show(head, CATALOG)))
+    old_catalog = canon_diff.catalog_from_text(show(base, CATALOG))
+    new_catalog = canon_diff.catalog_from_text(show(head, CATALOG))
+    changes = canon_diff.catalog_changes(old_catalog, new_catalog)
+    changes += canon_diff.bom_changes(
+        canon_diff.bom_from_text(show(base, BOM)),
+        canon_diff.bom_from_text(show(head, BOM)),
+        old_catalog,
+        new_catalog,
+    )
     changes += canon_diff.canon_changes(canon_diff.canon_from_text(show(base, CANON)),
                                         canon_diff.canon_from_text(show(head, CANON)))
     old_contract = canon_diff.contract_from_text(show(base, CONTRACT))
@@ -61,6 +73,11 @@ def main():
     workflow_changes = canon_diff.contract_changes(old_contract, new_contract)
     lines += [f"- {change.line}" for change in workflow_changes]
     actions = [change.action for change in changes + workflow_changes if change.action]
+
+    if actions_only:
+        for action in actions:
+            print(action)
+        return
 
     for path in templates(base, head):
         lines.append(f"- template `{path}` changed: repositories that keep a copy re-copy it")

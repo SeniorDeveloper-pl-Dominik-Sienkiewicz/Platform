@@ -94,10 +94,6 @@ platform-rate-limit-starter = { group = "pl.seniordeveloper", name = "platform-r
 # --- Startery Spring Boot / Modulith (BOM-managed → BEZ wersji) ---
 boot-starter-webmvc = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc" }
 modulith-starter-core = { group = "org.springframework.modulith", name = "spring-modulith-starter-core" }
-boot-test-webmvc = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc-test" }
-
-# --- Biblioteki zarządzane BOM-ami (BEZ wersji): moduły bez Springa biorą wersję z platform(libs.platform.bom) ---
-postgresql = { group = "org.postgresql", name = "postgresql" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }

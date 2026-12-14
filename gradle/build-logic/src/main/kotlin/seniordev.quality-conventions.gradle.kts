@@ -6,8 +6,8 @@
  *   - SpotBugs — analiza statyczna (report-only do kryteriów wyjścia z docs/adr/0005-spotbugs-report-only.md)
  *   - CycloneDX — SBOM (./gradlew cyclonedxBom) jako artefakt release
  *
- * targetClasses dla PIT: `platform { mutation { targetPackages.add("pl.seniordeveloper.attestate") } }` (N-DX-15),
- * albo jak dotąd pitest { targetClasses.set(listOf("pl.seniordeveloper.attestate.*")) }; bez obu PIT bierze `<group>.*`.
+ * targetClasses dla PIT: `platform { mutation { targetPackages.add("pl.seniordeveloper.example") } }` (N-DX-15),
+ * albo jak dotąd pitest { targetClasses.set(listOf("pl.seniordeveloper.example.*")) }; bez obu PIT bierze `<group>.*`.
  * Próg siły mutacji: `platform { mutation { threshold } }` albo `platform.mutation.threshold`, ułamek 0..1; bez obu bez progu.
  *
  * SonarQube (F-13): plugin org.sonarqube żyje w KORZENIU hierarchii — tu tylko wtedy, gdy ten projekt jest rootem

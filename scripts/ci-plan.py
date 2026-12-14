@@ -75,6 +75,8 @@ def checks_for(path: str) -> set[str]:
         return {"docs", "gradle"}
     if path.startswith(".github/workflows/"):
         return {"templates", "workflows"}
+    if path == "CHANGELOG.md":
+        return {"docs", "templates"}
     if path.endswith(".md") or path.startswith(("docs/assets/", "docs/diagrams/")):
         return {"docs"}
     if path in {
@@ -94,6 +96,8 @@ def checks_for(path: str) -> set[str]:
         return {"templates", "gradle"}
     if path.startswith("gradle/"):
         return {"templates", "gradle", "backend_image", "backend_smoke"}
+    if path.endswith(".test.sh"):
+        return {"templates"}
     return set()
 
 
