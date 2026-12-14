@@ -47,6 +47,30 @@ class PlatformSonarFunctionalTest {
 	}
 
 	@Test
+	fun `fallback sonar project key logs PLAT-DEPR-001 warning while explicit key stays quiet`() {
+		val consumer = ConsumerFixture(directory, "java-library")
+		consumer.appendToBuildScript(INSPECT_SONAR)
+
+		val fallbackOutput = consumer.runner("inspectSonar").build().output
+		assertTrue(
+			fallbackOutput.contains("[PLAT-DEPR-001]") && fallbackOutput.contains("fallback project key"),
+			"implicit fallback projectKey must log a PLAT-DEPR-001 warning",
+		)
+
+		val explicitOutput =
+			consumer
+				.runner(
+					"inspectSonar",
+					properties = mapOf("sonarProjectKey" to "DominikSienkiewicz_Explicit"),
+				).build()
+				.output
+		assertFalse(
+			explicitOutput.contains("fallback project key"),
+			"explicit sonarProjectKey must not trigger the fallback key warning",
+		)
+	}
+
+	@Test
 	fun `sonar conventions outside the root fail with the fix`() {
 		val consumer = multiModuleConsumer()
 		consumer.file("a/build.gradle.kts").appendText("\napply(plugin = \"seniordev.sonar-conventions\")\n")
