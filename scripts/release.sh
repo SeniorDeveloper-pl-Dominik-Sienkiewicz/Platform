@@ -58,7 +58,7 @@ AUTO_VERSION=0
 
 # Message wydania = body commita "chore(release): platform X.Y.Z": angielski Conventional Commit.
 CONVENTIONAL='^(feat|fix|docs|chore|refactor|test|build|ci|perf|revert)(\([a-z0-9-]+\))?!?: .+'
-head -1 <<< "$MSG" | grep -Eq "$CONVENTIONAL" \
+grep -Eq "$CONVENTIONAL" <<< "${MSG%%$'\n'*}" \
   || { echo "The release message must be a Conventional Commit, e.g. \"fix: short description\" (got \"$MSG\")."; exit 1; }
 if LC_ALL=C grep -Eq 'ą|ć|ę|ł|ń|ó|ś|ź|ż|Ą|Ć|Ę|Ł|Ń|Ó|Ś|Ź|Ż' <<< "$MSG"; then # language-guard: allow
   echo "Release messages are in English; this one contains Polish characters."; exit 1
@@ -124,7 +124,7 @@ if [[ -z "$VERSION" ]]; then
     fi
   fi
 fi
-echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "The version '$VERSION' is not X.Y.Z."; exit 1; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "The version '$VERSION' is not X.Y.Z."; exit 1; }
 # Wersja niższa lub równa bieżącej wydałaby starszą linię (np. literówka 1.21.0 na 2.1.0), a tagów nie da się cofnąć.
 if [[ "$VERSION" == "$CUR" || "$(printf '%s\n%s\n' "$CUR" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
   echo "The version $VERSION must be higher than the current version $CUR; released versions only move forward."; exit 1

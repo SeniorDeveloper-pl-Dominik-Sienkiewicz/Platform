@@ -219,9 +219,9 @@ if [[ -f frontend/package.json ]]; then
   fi
   node_version=$(node --version 2>/dev/null | tr -d v)
   if [[ -z "$node_version" ]]; then
-    report FAIL PD041 "no node on PATH" "install Node 26 (frontend/.nvmrc) or at least 22.13"
-  elif [[ "$(version_key "$node_version")" < "$(version_key 22.13.0)" ]]; then
-    report FAIL PD041 "node is $node_version; Platform's packages need 22.13 or newer" "install Node 26 (frontend/.nvmrc)"
+    report FAIL PD041 "no node on PATH" "install Node 26 (frontend/.nvmrc) or at least 22.22.2"
+  elif [[ "$(version_key "$node_version")" < "$(version_key 22.22.2)" ]]; then
+    report FAIL PD041 "node is $node_version; Platform's packages need 22.22.2 or newer" "install Node 26 (frontend/.nvmrc)"
   else
     report PASS PD041 "node is $node_version"
   fi

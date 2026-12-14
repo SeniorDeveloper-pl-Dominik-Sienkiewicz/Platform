@@ -97,6 +97,13 @@ for file in "$rulesets_dir"/*.json; do
     expect "ruleset $name" "$shape" matches gh api --method PUT "repos/$repo/rulesets/$id" --input "$file"
   fi
 done
+known_rulesets=$(jq -r '.name' "$rulesets_dir"/*.json)
+while IFS=$'\t' read -r live_name live_id; do
+  [[ -n "$live_name" ]] || continue
+  if ! grep -Fxq "$live_name" <<< "$known_rulesets"; then
+    report WARN "unknown live ruleset $live_name (id $live_id)" "delete it on GitHub or add its JSON under .github/rulesets/"
+  fi
+done <<<"$existing_rulesets"
 
 while IFS= read -r branch; do
   [[ -n "$branch" && "$branch" != "$default_branch" ]] || continue

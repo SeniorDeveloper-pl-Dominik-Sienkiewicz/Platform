@@ -4,7 +4,7 @@
   "description": "Shared design tokens for Tailwind CSS v4, as a CSS-first @theme.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.22.2"
   },
   "exports": {
     "./theme.css": "./theme.css"

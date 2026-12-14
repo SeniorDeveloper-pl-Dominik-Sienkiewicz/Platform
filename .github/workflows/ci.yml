@@ -653,8 +653,8 @@ jobs:
       - name: Build and run the caller Dockerfile
         run: bash scripts/smoke-deployment-image.sh
 
-  # Dwie nogi: Node 26 (wersja Platform) i 22.13.0 — dolna granica engines.node paczek, którą konsumenci mogą
-  # uruchamiać; bez tej nogi deklarowana granica nigdy nie była wykonywana (N-REL-4).
+  # Dwie nogi: Node 26 (wersja Platform) i 22.22.2 — dolna granica engines.node paczek (jsdom 31), którą konsumenci mogą
+  # uruchamiać; bez tej nogi deklarowana granica nigdy była niewykonywana (N-REL-4).
   frontend:
     name: Frontend (Node ${{ matrix.node }}) — install + lint + typecheck + test
     needs: plan
@@ -664,7 +664,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["22.13.0", "26"]
+        node: ["22.22.2", "26"]
     defaults:
       run:
         working-directory: frontend

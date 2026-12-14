@@ -59,6 +59,13 @@ abstract class RuntimeImageCheck : DefaultTask() {
 				logger.lifecycle("platformRuntimeImageCheck: skipped — final image ${image.reference} is not a versioned JVM image")
 			}
 
+			javaMajor < toolchain && image.viaAlias -> {
+				logger.warn(
+					"[${PlatformGates.IMAGE_OLDER_JAVA}] ${dockerfile.path} runs ${image.reference} (Java $javaMajor) in its final stage " +
+						"(resolved via stage alias; will fail in a later MINOR), while seniordev.java-conventions compiles Java $toolchain bytecode.",
+				)
+			}
+
 			javaMajor < toolchain -> {
 				throw GradleException(
 					"[${PlatformGates.IMAGE_OLDER_JAVA}] ${dockerfile.path} runs ${image.reference} (Java $javaMajor) in its final stage, but " +
@@ -80,20 +87,36 @@ abstract class RuntimeImageCheck : DefaultTask() {
 data class RuntimeImage(
 	val reference: String,
 	val javaMajor: Int?,
+	val viaAlias: Boolean = false,
 ) {
 	companion object {
-		private val FROM = Regex("""^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+		private val FROM =
+			Regex(
+				"""^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?""",
+				setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
+			)
 		private val JVM_IMAGE_NAMES = listOf("temurin", "sapmachine", "openjdk", "corretto", "zulu", "liberica", "semeru")
 		private val LEADING_MAJOR = Regex("""^(\d+)""")
 
 		fun finalStage(dockerfile: String): RuntimeImage? {
-			val reference =
-				FROM
-					.findAll(dockerfile)
-					.lastOrNull()
-					?.groupValues
-					?.get(1) ?: return null
-			return RuntimeImage(reference, javaMajor(reference))
+			val matches = FROM.findAll(dockerfile).toList()
+			if (matches.isEmpty()) return null
+			val aliases = mutableMapOf<String, String>()
+			for (match in matches.dropLast(1)) {
+				val ref = match.groupValues[1]
+				val alias = match.groupValues[2]
+				if (alias.isNotEmpty()) aliases[alias.lowercase()] = ref
+			}
+			var reference = matches.last().groupValues[1]
+			var viaAlias = false
+			val visited = mutableSetOf<String>()
+			while (true) {
+				val next = aliases[reference.lowercase()] ?: break
+				if (!visited.add(reference.lowercase())) return RuntimeImage(reference, null, viaAlias = true)
+				reference = next
+				viaAlias = true
+			}
+			return RuntimeImage(reference, javaMajor(reference), viaAlias)
 		}
 
 		private fun javaMajor(reference: String): Int? {
