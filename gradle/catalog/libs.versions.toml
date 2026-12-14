@@ -40,7 +40,7 @@ ktlint = "1.8.0"                          # formater Kotlin w Spotless samego bu
 # renovate: depName=com.google.googlejavaformat:google-java-format
 googleJavaFormat = "2.0.0"              # → PlatformVersions: googleJavaFormat(...) w java-conventions. JDK 27 wymaga >= 1.35.0 (1.28: NoSuchFieldError endPositions, 1.34.1: błąd na `var`)
 # renovate: depName=com.github.spotbugs.snom:spotbugs-gradle-plugin registryUrl=https://plugins.gradle.org/m2/
-spotbugsPlugin = "6.5.9"                 # plugin Gradle; SAM SpotBugs to spotbugs
+spotbugsPlugin = "6.5.15"                 # plugin Gradle; SAM SpotBugs to spotbugs
 # renovate: depName=com.github.spotbugs:spotbugs
 spotbugs = "4.10.5"                      # → PlatformVersions: toolVersion w quality-conventions; ASM 9.11 czyta class-file 72 (kanarek JDK 28)
 # renovate: depName=com.puppycrawl.tools:checkstyle
