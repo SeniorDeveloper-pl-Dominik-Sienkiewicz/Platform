@@ -43,4 +43,22 @@ class RuntimeImageTest {
 		assertNull(RuntimeImage.finalStage("FROM eclipse-temurin:latest")?.javaMajor, "a JVM image without a versioned tag has no Java major")
 		assertNull(RuntimeImage.finalStage("# no stages here"))
 	}
+
+	@Test
+	fun `resolves multi-stage AS aliases without cycling`() {
+		val dockerfile =
+			"""
+			FROM eclipse-temurin:25-jre AS base
+			FROM base AS runtime
+			""".trimIndent()
+		assertEquals(RuntimeImage("eclipse-temurin:25-jre", 25, viaAlias = true), RuntimeImage.finalStage(dockerfile))
+
+		val cyclic =
+			"""
+			FROM a AS b
+			FROM b AS a
+			FROM a
+			""".trimIndent()
+		assertNull(RuntimeImage.finalStage(cyclic)?.javaMajor)
+	}
 }
