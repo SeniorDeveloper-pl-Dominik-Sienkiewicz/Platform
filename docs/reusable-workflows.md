@@ -173,6 +173,10 @@ Xcode and the simulator platform. The workflow installs checksum-verified SwiftL
 - Permissions: `contents: read`.
 - Set `platform-ref` to the exact tag in `uses`. The workflow checks out the iOS scripts and rules from
   that tag. `platform-bump` updates both references.
+- Runner and cost: `runner` defaults to `xcode-27`, an organisation/custom macOS runner provisioned with Xcode
+  and the iOS simulator platform. Callers without that runner pass a GitHub-hosted label (for example
+  `macos-15`). GitHub-hosted macOS runners consume minutes at roughly 10x the Linux rate on private
+  repositories, so trigger `ios-ci.yml` only on `paths: ['ios/**']` (and workflow changes).
 - Inputs: [ios-ci.yml](../.github/workflows/ios-ci.yml).
 
 ```yaml

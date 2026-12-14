@@ -35,4 +35,11 @@ include:
 `$PLATFORM_DIR/ios`. XcodeGen lets the consumer's settings override included defaults.
 The consumer owns deployment targets, targets, schemes, entitlements, signing and app-specific checks.
 
+## Runner and CI cost
+
+The reusable `ios-ci.yml` workflow defaults to `runner: xcode-27`, an organisation/custom macOS runner
+provisioned with Xcode and the iOS simulator platform. Repositories without that runner override `runner`
+with a GitHub-hosted label such as `macos-15`. Because GitHub-hosted macOS runners consume minutes at
+roughly 10x the Linux rate on private repositories, guard the caller workflow with `paths: ['ios/**']`.
+
 For GitHub Actions inputs and a caller example, see [ios-ci.yml](../docs/reusable-workflows.md#ios-ciyml).
