@@ -8,7 +8,7 @@ stops are written up in [`notes/`](notes/); how the repository is built with cod
 
 ## 1. One pin, one catalog
 
-Five product repositories consume Platform. Each pins one release in two places that move together:
+Product repositories registered in [consumers](../README.md#consumers) consume Platform. Each pins one release in two places that move together:
 the settings plugin and the version catalog. The settings plugin
 ([`seniordev.settings-conventions`](../gradle/build-logic/src/main/kotlin/seniordev.settings-conventions.settings.gradle.kts))
 adds the repositories in a fixed order (an explicit `-PplatformRepository` first, then Maven Central, then

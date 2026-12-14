@@ -49,6 +49,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   # Filtr „czy zmieniły się zależności” w jednym miejscu, zamiast kopii joba `changes` w każdym repo. Domyślnie

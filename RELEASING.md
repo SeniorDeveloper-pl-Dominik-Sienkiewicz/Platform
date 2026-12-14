@@ -5,8 +5,8 @@ only source of truth for released artifacts. A single `platformVersion` in
 `gradle/build-logic/gradle.properties` is the version of every artifact, on GitHub Packages and in
 consumers' pins alike. [`release.yml`](.github/workflows/release.yml) publishes that version and
 runs on a pushed `vX.Y.Z` tag or a dispatch at that tag. The maintainer can cut a release locally.
-For dependency updates, merging the prepared pull request approves its version and starts the same
-release workflow. The numbering and release notes follow the
+Dependency updates merge through ordinary CI and wait for the maintainer to cut a release with `./scripts/release.sh`.
+The numbering and release notes follow the
 [release and versioning contract](docs/adr/0002-release-and-versioning-contract.md).
 
 Consumers pin everything to one release and move it with `scripts/platform-bump.sh`, or on a
