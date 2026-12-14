@@ -286,7 +286,7 @@ if [[ -n "$COMPOSED_FROM" ]]; then
 else
   echo "Release notes (CHANGELOG.md):"
 fi
-printf '  %s\n' "${SECTION//$'\n'/$'\n'  }"
+printf '%s\n' "$SECTION" | sed 's/^/  /'
 if [[ "${3:-}" != "-y" ]] && [[ "${ASSUME_YES:-}" != "1" ]]; then
   read -r -p "Continue (commit, tag v$VERSION and push)? [y/N] " ans
   [[ "$ans" = "y" ]] || [[ "$ans" = "Y" ]] || { echo "Aborted."; exit 0; }

@@ -660,7 +660,7 @@ gh attestation verify platform-maven-repo-X.Y.Z.zip --bundle platform-X.Y.Z-asse
 `implementation(libs.platform.observability.starter)` replaces the `management:` block most backends
 write by hand: probes on, `health` and `info` exposed, details only when authorized, and an `application`
 tag on every metric. Keep only what differs, such as `platform.observability.prometheus=true` where a
-scraper reads `/actuator/prometheus` (BookOfStyling, Azimuth), and drop a separate
+scraper reads `/actuator/prometheus` (for example, Azimuth), and drop a separate
 `micrometer-registry-prometheus` line, which the starter brings. For the Spring Modulith actuator and
 observability modules, declare `spring-modulith-actuator` and `spring-modulith-observability` (group
 `org.springframework.modulith`) without a version: the Spring Modulith BOM manages them.

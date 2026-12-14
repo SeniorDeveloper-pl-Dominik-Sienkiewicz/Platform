@@ -28,6 +28,8 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	// Tak samo Caffeine (wersja z BOM-u Boota), którą rate-limit-starter wnosi obok Bucket4j z katalogu.
 	implementation("com.github.ben-manes.caffeine:caffeine")
+	// Sterownik PostgreSQL ma podłogę CVE w platform-bom mimo usunięcia aliasu z katalogu.
+	implementation("org.postgresql:postgresql")
 	canon.libraryAliases
 		.map { alias -> alias to canon.findLibrary(alias).get().get() }
 		.filter { (_, library) -> library.group != "pl.seniordeveloper" }

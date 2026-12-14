@@ -5,7 +5,7 @@
  * Zawiera: @custom-variant dark (class-based), @theme (brand/fonts/radius), :root/.dark (pełny zestaw
  * tokenów łącznie z popover), @theme inline (mapowanie na utilities: bg-background, rounded-*, ...),
  * @layer base (reset border/outline + body). Dzięki temu aplikacja importuje SAM preset — bez
- * lokalnej kopii bloku tokenów (patrz Attestate przed harmonizacją).
+ * lokalnej kopii bloku tokenów.
  *
  * Użycie w aplikacji (src/app/globals.css):
  *   @import "@seniordeveloper-pl-dominik-sienkiewicz/tailwind-preset/theme.css";   // tokeny PRZED tailwind
