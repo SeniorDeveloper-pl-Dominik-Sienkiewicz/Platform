@@ -13,9 +13,11 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 consumers="${CONSUMERS_FILE:-$root/scripts/consumers.txt}"
 platform_repo_pattern="${PLATFORM_REPO:-(SeniorDeveloper-pl-Dominik-Sienkiewicz|DominikSienkiewicz)/Platform}"
 
-usage() { echo "Usage: $0 [--from DIR]" >&2; }
+usage() { echo "Usage: $0 [--from DIR] [--discover]" >&2; }
 
-repos() { grep -vE '^[[:space:]]*(#|$)' "$consumers"; }
+repos() {
+  awk '!/^[[:space:]]*(#|$)/ { print $1, ($2 == "" ? "full" : $2) }' "$consumers"
+}
 
 # Pliki, z których audyt czyta: tylko one są pobierane.
 relevant() {
@@ -52,6 +54,7 @@ pin() {
   local version
   version=$(concat "$1" settings.gradle.kts | sed -nE 's/.*id\("seniordev\.settings-conventions"\)[[:space:]]+version[[:space:]]+"([^"]+)".*/\1/p' | first)
   [ -n "$version" ] || version=$(concat "$1" gradle.properties | sed -nE 's/^platformVersion[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' | first)
+  [ -n "$version" ] || version=$(workflow_uses "$1" | sed -nE 's/.*@v([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | sort -V | tail -n 1)
   echo "${version:-—}"
 }
 
@@ -165,37 +168,68 @@ else:
 PY
 }
 
+discover() {
+  local registered callers caller
+  registered=$(repos | awk '{ print $1 }')
+  callers=$(gh api --method GET \
+    "search/code?q=org:SeniorDeveloper-pl-Dominik-Sienkiewicz+SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform+path:.github/workflows&per_page=100" \
+    --jq '.items[].repository.full_name' | sort -u)
+  local found=0
+  while IFS= read -r caller; do
+    [ -n "$caller" ] || continue
+    [ "$caller" = "SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform" ] && continue
+    if ! grep -Fxq "$caller" <<< "$registered"; then
+      echo "$caller: calls a Platform workflow, missing from scripts/consumers.txt"
+      found=1
+    fi
+  done <<< "$callers"
+  if [ "$found" -eq 0 ]; then
+    echo "No unlisted Platform workflow callers found."
+  fi
+}
+
 row() {
-  local repo=$1 dir=$2 p
+  local repo=$1 kind=$2 dir=$3 p
   p=$(pin "$dir")
-  printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' \
-    "$repo" "$p" "$(behind_status "$p")" "$(wrapper "$dir")" "$(runtime_image "$dir")" \
-    "$(uses_alias "$dir" platform.test.fixtures)" "$(uses_alias "$dir" platform.observability.starter)" \
-    "$(npm_pins "$dir")" "$(workflow_refs "$dir")" "$(bump_caller "$dir")" \
-    "$(renovate_branches "$dir")"
+  if [ "$kind" = "workflow-only" ]; then
+    printf '| %s | %s | %s | %s | — | — | — | — | — | %s | %s | %s |\n' \
+      "$repo" "$kind" "$p" "$(behind_status "$p")" \
+      "$(workflow_refs "$dir")" "$(bump_caller "$dir")" "$(renovate_branches "$dir")"
+  else
+    printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' \
+      "$repo" "$kind" "$p" "$(behind_status "$p")" "$(wrapper "$dir")" "$(runtime_image "$dir")" \
+      "$(uses_alias "$dir" platform.test.fixtures)" "$(uses_alias "$dir" platform.observability.starter)" \
+      "$(npm_pins "$dir")" "$(workflow_refs "$dir")" "$(bump_caller "$dir")" \
+      "$(renovate_branches "$dir")"
+  fi
 }
 
 main() {
-  local from="" repo
+  local from="" do_discover=0 repo kind
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) [ $# -ge 2 ] || { usage; exit 2; }; from=$2; shift ;;
+      --discover) do_discover=1 ;;
       *) usage; exit 2 ;;
     esac
     shift
   done
+  if [ "$do_discover" -eq 1 ]; then
+    discover
+    return
+  fi
   # Globalne, nie local: trap EXIT działa już po wyjściu z main.
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-  echo '| Repository | Platform pin | Behind | Gradle wrapper | Runtime image | test-fixtures | observability-starter | npm packages | Workflow refs | platform-bump.yml | Renovate branches |'
-  echo '|---|---|---|---|---|---|---|---|---|---|---|'
-  while IFS= read -r repo; do
+  echo '| Repository | Kind | Platform pin | Behind | Gradle wrapper | Runtime image | test-fixtures | observability-starter | npm packages | Workflow refs | platform-bump.yml | Renovate branches |'
+  echo '|---|---|---|---|---|---|---|---|---|---|---|---|'
+  while IFS=' ' read -r repo kind; do
     if [ -n "$from" ]; then
-      row "$repo" "$from/$repo"
+      row "$repo" "$kind" "$from/$repo"
     elif fetch "$repo" "$work/$repo" 2> "$work/error"; then
-      row "$repo" "$work/$repo"
+      row "$repo" "$kind" "$work/$repo"
     else
-      printf '| %s | not readable: %s |\n' "$repo" "$(tr '\n' ' ' < "$work/error" | cut -c1-120)"
+      printf '| %s | %s | not readable: %s |\n' "$repo" "$kind" "$(tr '\n' ' ' < "$work/error" | cut -c1-120)"
     fi
   done < <(repos)
 }

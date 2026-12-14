@@ -330,6 +330,15 @@ PY
 )"
 fi
 
+if [[ -z "$CURRENT" ]] && compgen -G ".github/workflows/*.y*ml" >/dev/null; then
+  CURRENT="$(grep -hEo "(SeniorDeveloper-pl-Dominik-Sienkiewicz|DominikSienkiewicz)/Platform/\\.github/workflows/[A-Za-z0-9_.-]+\\.ya?ml@v[0-9]+\\.[0-9]+\\.[0-9]+" .github/workflows/*.y*ml 2>/dev/null \
+    | sed -E 's/.*@v//' | sort -V | tail -1 || true)"
+fi
+WORKFLOW_ONLY=false
+if [[ ! -f backend/settings.gradle.kts && "${#PROPERTY_PINS[@]}" -eq 0 && ! -f frontend/package.json && -n "$CURRENT" ]]; then
+  WORKFLOW_ONLY=true
+fi
+
 # Lista wycofanych wydań (releases/yanked.txt na main, publiczne repo): bump bez argumentu je omija, a jawny cel
 # z listy wymaga --allow-yanked. Brak listy (sieć) = głośne ostrzeżenie i bump bez niej (fail-open).
 # platform-bump:yanked
@@ -737,7 +746,7 @@ fi
 # --- Wspólny blok AGENTS.md z wydania docelowego ---
 # platform-bump:agents
 agents_template="${TARGET_LOGIC:+$TARGET_LOGIC/agents/platform-block.md}"
-if [[ -f "$agents_template" && -f "$TARGET_LOGIC/bin/sync-agents-block.py" ]]; then
+if [[ "${WORKFLOW_ONLY:-false}" != true ]] && [[ -f "$agents_template" && -f "$TARGET_LOGIC/bin/sync-agents-block.py" ]]; then
   snapshot_file AGENTS.md
   outcome=$(python3 "$TARGET_LOGIC/bin/sync-agents-block.py" "$agents_template" "$TARGET" AGENTS.md) \
     || outcome="not written (see the error above)"
