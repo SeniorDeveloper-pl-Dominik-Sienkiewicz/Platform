@@ -10,7 +10,7 @@ Every change starts in its own worktree under `.worktrees/`, on a branch named
 `<type>/<description>-YYYY-MM-DD` cut from the latest `origin/main`
 ([`worktree-new.sh`](../templates/worktree-new.sh)). Agents never commit to `main`, `release` or a
 `release/**` branch; the owner integrates with [`merge.sh`](../templates/merge.sh), which refuses on
-uncommitted work, irreplaceable ignored files, a stale `origin/main`, a protected source or a second run in
+uncommitted work, irreplaceable ignored files, a stale `origin/main`, a branch the agent has not synchronized with `main`, a protected source or a second run in
 parallel, and removes only the worktree and the branch it merged. [`worktree-status.sh`](../templates/worktree-status.sh)
 shows which worktrees are ready. Rulesets keep `main` from being deleted or force-pushed and release tags
 from moving ([RELEASING.md](../RELEASING.md#repository-settings)).
