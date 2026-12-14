@@ -138,7 +138,7 @@ jobs:
           while IFS= read -r file; do files+=("$file"); done < <(find "$cache" -path '*/pl.seniordeveloper*' \
             \( -name '*.jar' -o -name '*.toml' -o -name '*.pom' -o -name '*.module' \) \
             ! -name '*-sources.jar' ! -name '*-javadoc.jar' 2>/dev/null | sort)
-          if ! printf '%s\n' "${files[@]}" | grep -q '\.jar$'; then
+          if ! grep -q '\.jar$' < <(printf '%s\n' "${files[@]}"); then
             echo "::error title=PLAT-PROV-001::[PLAT-PROV-001] No Platform jar in the Gradle cache, so there is nothing to verify; did the build resolve Platform?"
             exit 1
           fi

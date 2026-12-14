@@ -40,6 +40,9 @@ def main():
         versions = tomllib.load(catalog_file).get("versions", {})
     with open(bom_path) as bom_file:
         components = json.load(bom_file).get("components", [])
+    if not components:
+        print("::error title=Canon CVE floors::SBOM has no components", file=sys.stderr)
+        return 1
     floor_of = {
         coordinate: (key, versions[key])
         for key, coordinates in FLOORS.items()
@@ -47,15 +50,23 @@ def main():
         for coordinate in coordinates
     }
     checked = 0
+    seen = set()
     below = []
     for component in components:
         coordinate = f"{component.get('group', '')}:{component.get('name', '')}"
         if coordinate not in floor_of:
             continue
+        seen.add(coordinate)
         key, floor = floor_of[coordinate]
         checked += 1
         if numeric(component.get("version", "0")) < numeric(floor):
             below.append(f"{coordinate} {component.get('version')} is below the floor {floor} ({key})")
+    missing = sorted(set(floor_of) - seen)
+    if missing:
+        for coordinate in missing:
+            key, floor = floor_of[coordinate]
+            print(f"::error title=Canon CVE floors::missing {coordinate} (floor {floor}, {key})")
+        return 1
     if below:
         for line in below:
             print(f"::error title=Canon CVE floors::{line}")

@@ -4,7 +4,7 @@
   "description": "Shared ESLint flat config: Next.js core-web-vitals and TypeScript.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.22.2"
   },
   "type": "module",
   "main": "index.js",

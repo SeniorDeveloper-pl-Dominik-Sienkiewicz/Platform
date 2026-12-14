@@ -450,8 +450,8 @@ reusable CI workflows install it with `setup-java` instead ([`docs/versions.md`]
 runtime image is `sapmachine:27-jre`.
 Platform supports consumers on Gradle 9.8.1 or newer. TestKit builds a consumer on that minimum with JDK 27. Platform's own wrappers run
 the catalog's version, 9.9.3, and `platform-bump` moves an older consumer wrapper up to it, never a newer one down.
-Node.js ≥ 22.13 (built with Node 26) and pnpm 12.25.1 for the frontend packages, which declare the
-Node range in `engines`. CI runs the frontend workspace on Node 22.13.0 and 26. Earlier releases
+Node.js ≥ 22.22.2 (built with Node 26) and pnpm 12.25.1 for the frontend packages, which declare the
+Node range in `engines`. CI runs the frontend workspace on Node 22.22.2 and 26. Earlier releases
 are in the [compatibility matrix](docs/compatibility.md). Every Monday `upstream-canary.yml` builds a
 starter on the current Gradle release candidate and watches for an `eclipse-temurin` image of the
 toolchain; each finding opens or updates one issue, and its next-JDK leg builds the starter on an early-access
