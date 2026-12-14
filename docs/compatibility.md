@@ -1,7 +1,7 @@
 # Compatibility matrix
 
 Which Java, Gradle, Spring and frontend versions each Platform release brings. A consumer that pins a
-release reads its row; a maintainer who bumps a toolchain, a BOM or Gradle adds one.
+release reads the newest row at or below its pin; a maintainer who bumps a toolchain, a BOM or Gradle adds one.
 
 <!-- compatibility-matrix -->
 | Platform | Released | Java toolchain | Runtime image | JDK running Gradle | Gradle minimum | Gradle tested | Spring Boot | Spring Modulith | Spring AI | Node | Next.js | pnpm (Platform) |

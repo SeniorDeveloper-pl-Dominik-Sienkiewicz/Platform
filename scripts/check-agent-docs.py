@@ -27,7 +27,7 @@ DOCS = (
         for path in glob.glob(os.path.join(root, "templates/agents/*-block.md"))
         if not path.endswith("/platform-block.md")
     )
-    + ["AGENTS.md", "docs/consumer-agents.md"]
+    + ["AGENTS.md", "CLAUDE.md", "docs/consumer-agents.md"]
     + sorted(os.path.relpath(path, root) for path in glob.glob(os.path.join(root, "docs/runbooks/*.md")))
 )
 PLATFORM_ROOTS = ("scripts/", "templates/", "docs/", "gradle/", "frontend/packages/", ".github/workflows/")

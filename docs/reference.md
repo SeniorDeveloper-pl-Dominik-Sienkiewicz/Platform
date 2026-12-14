@@ -60,7 +60,7 @@ Source: [`seniordev.java-conventions.gradle.kts`](../gradle/build-logic/src/main
 |---|---|---|---|
 | Java toolchain | — | `platform.toolchain.override` | Java 27 |
 | javac warnings | — | `platform.javac.werror` | `-Xlint:all` without `processing` and `serial`, as warnings |
-| `spotlessCheck` | yes | none | google-java-format 1.36.1, unused imports removed |
+| `spotlessCheck` | yes | none | google-java-format from the catalog (2.0.0), unused imports removed |
 | `checkstyleMain`, `checkstyleTest` | yes | `@SuppressWarnings("checkstyle:<checkname>")` on a declaration, with the check name in lower case | Platform rules, `maxWarnings = 0` |
 | `jacocoTestReport`, `jacocoTestCoverageVerification` | yes | `coverageMinimum` | 0.00, coverage of `test` and `integrationTest` together |
 | `platformCoverageDataCheck` | yes | `coverageMinimum` | fails when the threshold is above 0 and no test produced JaCoCo data |
