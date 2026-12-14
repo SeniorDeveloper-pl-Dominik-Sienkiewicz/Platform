@@ -74,7 +74,7 @@ overrides it in one place, with the condition for removing it. Guard: `canon-cve
 
 [`templates/merge.sh`](../templates/merge.sh) integrates a feature branch from its worktree and cleans up
 only what a rebuild recreates: it refuses on uncommitted or irreplaceable ignored files, on a stale
-`origin/main`, on a protected branch and on a second run in parallel, and deletes the branch only if its tip
+`origin/main`, on a branch that does not yet contain `main`'s tip, on a protected branch and on a second run in parallel, and deletes the branch only if its tip
 did not move. [`worktree-new.sh`](../templates/worktree-new.sh) and
 [`worktree-status.sh`](../templates/worktree-status.sh) cover the start of the same lifecycle.
 

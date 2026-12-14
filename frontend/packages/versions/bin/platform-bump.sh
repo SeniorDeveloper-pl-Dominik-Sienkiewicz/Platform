@@ -764,7 +764,7 @@ fi
 #     metadane modułu ze swojego magazynu i w ogóle nie dotyka pliku `.module`, więc jego checksum
 #     NIE trafia do verification-metadata.xml — mimo że flaga zapisu jest włączona. Efekt: lokalnie
 #     build zielony, a CI (zimny cache) pobiera `.module` i failuje `Dependency verification failed`.
-#     Realny przypadek: junit-bom 5.14.4 zapisany tylko jako `.pom` (BookOfStyling/SkillSprintPlus,
+#     Realny przypadek: junit-bom 5.14.4 zapisany tylko jako `.pom` (SkillSprintPlus,
 #     bump 1.5.4 -> 1.5.22). Kosztem jest jedno pełne przeliczenie na bump — bumpy są rzadkie.
 #   NIGDY z --dry-run: Gradle odkłada wtedy wynik do verification-metadata.dryrun.xml, prawdziwego
 #     pliku nie rusza i kończy się BUILD SUCCESSFUL — cicha awaria wyglądająca na sukces.

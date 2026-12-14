@@ -1,4 +1,4 @@
-// Bazowa konfiguracja Vitest (jsdom + React + setup Testing Library), przeniesiona z Attestate.
+// Bazowa konfiguracja Vitest (jsdom + React + setup Testing Library).
 // Konsument dokłada własny alias "@" przez mergeConfig (ścieżka src jest per-repo):
 //
 //   import { defineConfig, mergeConfig } from "vitest/config";

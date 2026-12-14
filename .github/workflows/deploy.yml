@@ -33,7 +33,7 @@ on:
         type: number
         default: 30
       app-name:
-        description: "Image name prefix, e.g. skillsprintplus or bookofstyling."
+        description: "Image name prefix, e.g. my-app or skillsprintplus."
         type: string
         required: true
       has-worker:

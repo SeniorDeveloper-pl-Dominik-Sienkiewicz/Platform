@@ -9,7 +9,7 @@ import pl.seniordeveloper.gradle.PlatformVersions
  * Wspólny "kręgosłup" backendu Spring Modulith dla repo konsumentów (scripts/consumers.txt):
  *   - import BOM-u Platform (Boot / Modulith / JUnit + podłogi CVE, domyślnie też Spring AI) przez dependency-management
  *   - wspólne zależności TESTOWE (modulith-test, Testcontainers, ArchUnit, junit-launcher)
- *   - TAKSONOMIA TESTÓW (z Attestate): szybki `test` ‖ wolny `integrationTest` ‖ świadomy `modelTest` (poza check)
+ *   - TAKSONOMIA TESTÓW: szybki `test` ‖ wolny `integrationTest` ‖ świadomy `modelTest` (poza check)
  *
  * Świadomie NIE dodaje zależności biznesowych (security, jOOQ, resilience4j, modele AI) — te są
  * per-repo i deklaruje je konsument przez `libs` albo własny katalog `appLibs`.
