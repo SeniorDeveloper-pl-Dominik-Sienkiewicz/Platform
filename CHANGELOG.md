@@ -23,6 +23,50 @@ section below.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-14
+
+### Consumer action required
+
+- Replace PlatformPostgresContainer with PlatformSharedPostgresContainer in tests. (460d062)
+- Remove seniordev.sonar-conventions if applied, and set platform { sonar { projectKey.set("...") } } or -PsonarProjectKey=... explicitly if your repository runs SonarQube analysis. (460d062)
+- Platform's npm packages and PD041 now require Node >= 22.22.2 (for jsdom 31). Ensure local dev and CI run Node 22.22.2+ (or Node 26, the default). (a72da95)
+- re-copy scripts/merge.sh from templates/merge.sh, and replace any --force or -f with --discard-worktree-changes (manual). (d75b52a)
+- Replace libs.boot.test.webmvc with testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test") and libs.postgresql with runtimeOnly("org.postgresql:postgresql") in any build that uses those aliases. Resolve both without a version through the Spring Boot or Platform BOM. (c99793d)
+
+### Added
+
+- remove PlatformPostgresContainer and make SonarQube opt-in (06fc9b8)
+- harden floor, runtime-image, ruleset, shell, and Node floor guards (f0f430d)
+- surface SpotBugs counts and deprecate implicit Sonar (e0592ed)
+- report template drift and support declared forks (4449266)
+- add consumer kinds, workflow-only bump, and caller discovery (729f7b3)
+- align contracts and add support-window visibility (e26f4b3)
+- harden release checks, add consumer-impact detector, and fix CodeQL #30 (d7da8a4)
+
+### Changed
+
+- apply remaining review hardening and hygiene fixes (5cf4fa5)
+- update gradle to v9.9.4 (9f08992)
+- update frontend canon (1a16937)
+- slim merge.sh for branches the agent already synchronized (fbca325)
+- simplify dependency ownership and clean up legacy references (b2e2b09)
+- list HybridAthleteApp, the renamed Training repository (cf5a68c)
+- update dependency renovate to v45.3.3 (9ae0810)
+- update github/codeql-action action to v4.39.6 (8b79e9c)
+- update dependency renovate to v45 (a3ba9c2)
+- update frontend canon (84b4b5e)
+- update frontend canon to v16.5.1 (6a2e053)
+- update dependency renovate to v44.264.1 (e5dec80)
+- update dependency renovate to v44.263.1 (9aceac7)
+- update pnpm to v12.27.0 (f9e519d)
+
+### Fixed
+
+- match matrix Frontend job names in full-CI pre-check (cc34cf8)
+- fix Unreleased guard condition and disable Python bytecode writes (94e459b)
+- define uncleared_detector_actions before calling it (aa1a6cd)
+- include Jackson 2 and OpenTelemetry floor coordinates in SBOM (aadca58)
+
 ## [2.8.1] - 2026-12-09
 
 ### Consumer action required
