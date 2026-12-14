@@ -123,13 +123,13 @@ buildable on a laptop.
 ### PLAT-FE-002
 
 **Cause:** a dependency or an `overrides` entry declared at a version other than the canon's.
-**Fix:** `npx platform-versions-check --fix` rewrites it offline; then `npm install --package-lock-only`.
+**Fix:** `npx --no platform-versions-check --fix` rewrites it offline; then `npm install --package-lock-only`.
 
 ### PLAT-FE-003
 
 **Cause:** the `@seniordeveloper-pl-dominik-sienkiewicz/*` packages are not all pinned at one exact version, the release of the
 installed `@seniordeveloper-pl-dominik-sienkiewicz/versions`.
-**Fix:** `npx platform-versions-check --fix`, or `scripts/platform-bump.sh <version>`.
+**Fix:** `npx --no platform-versions-check --fix`, or `scripts/platform-bump.sh <version>`.
 
 ## CI
 

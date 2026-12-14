@@ -17,7 +17,7 @@ agent needs to change a consumer without breaking a Platform gate; the procedure
   If the review justifies a shared version, [add a JVM library](runbooks/add-jvm-library.md) or
   [add a frontend dependency](runbooks/add-frontend-dependency.md).
 - Frontend: a package of the canon is exact and equal to the canon of the installed `@seniordeveloper-pl-dominik-sienkiewicz/versions`,
-  `overrides` included; `npx platform-versions-check --fix` rewrites that drift offline and leaves your own packages
+  `overrides` included; `npx --no platform-versions-check --fix` rewrites that drift offline and leaves your own packages
   alone.
 - An override above a BOM or a transitive pin is a last resort with its removal condition
   ([ADR-0008](adr/0008-overrides-are-a-last-resort.md)); a CVE in a transitive npm package is fixed first with

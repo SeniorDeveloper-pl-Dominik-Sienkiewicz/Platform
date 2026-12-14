@@ -8,7 +8,7 @@
 3. Bump: `scripts/platform-bump.sh` (or `scripts/platform-bump.sh X.Y.Z` for a specific release). Without
    `frontend/`, the stub runs the bin of the release assets.
 4. Run the gate: `AI_AGENT=1 bash scripts/agent-gradle.sh lint`, and in `frontend/` `npm ci` and
-   `npx platform-versions-check`.
+   `npx --no platform-versions-check`.
 5. For template drift, `platform-bump` runs `platform-templates-check` automatically and appends a
    `Template drift` section to its `--report` / bump PR body (always advisory, exit 0). You can also run
    `frontend/node_modules/.bin/platform-templates-check` from the root. To mark an intentional local

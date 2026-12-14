@@ -552,6 +552,30 @@ jobs:
             echo "migrate=$migrate"; echo "worker=$worker"; echo "warn-images=$warn_images"
             echo "service-digests=${service_digests[*]-}"; } | tee -a "$GITHUB_OUTPUT"
           # <<< image-digests
+      # Ostrzeżenie o wygasłych lub nieśledzonych wyjątkach .grype.yaml (ADR-0019 warn-first; fail w kolejnym MINORze).
+      - name: Check .grype.yaml exception expiry (warn-only)
+        if: ${{ inputs.scan-images }}
+        run: |
+          ruby -rdate -rpsych -e '
+            exit unless File.exist?(".grype.yaml")
+            lines = File.readlines(".grype.yaml")
+            today = Time.now.utc.to_date
+            root = Psych.parse_stream(lines.join).children.first&.root
+            exit unless root.is_a?(Psych::Nodes::Mapping)
+            root.children.each_slice(2) do |k, v|
+              next unless k.value == "ignore" && v.is_a?(Psych::Nodes::Sequence)
+              v.children.each do |rule|
+                line = rule.start_line
+                comment = line.positive? ? lines[line - 1] : ""
+                expiry = comment[/^\s*#\s*expires:\s*(\d{4}-\d{2}-\d{2})(?:\s*;|\s*$)/, 1]
+                if expiry.nil?
+                  puts "::warning file=.grype.yaml,line=#{line + 1}::Grype exception lacks # expires: YYYY-MM-DD (will fail in a later MINOR)"
+                elsif (Date.iso8601(expiry) < today rescue true)
+                  puts "::warning file=.grype.yaml,line=#{line + 1}::Grype exception expired on #{expiry} (will fail in a later MINOR)"
+                end
+              end
+            end
+          '
       # ---- Opt-in gate: skan obrazów PO push, PRZED podpisem. Fail Grype albo Trivy => job pada => job sign nie
       #      podpisze obrazu, więc Kyverno go nie wpuści, choć leży w GHCR.
       #      Base-image OS CVE, tylko fixowalne. Snyk (druga opinia) biegnie w osobnym jobie snyk-advisory.

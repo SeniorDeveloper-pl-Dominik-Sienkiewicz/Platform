@@ -30,10 +30,11 @@ allprojects {
 			api(platform("io.opentelemetry:opentelemetry-bom:${libs.versions.openTelemetry.get()}")) {
 				because("CVE-2026-118259: align OpenTelemetry API and SDK until Spring Boot manages the patched release")
 			}
+			// JUnit przed Bootem: przy imporcie POM-u przez io.spring.dependency-management wygrywa pierwszy BOM.
+			api(platform(libs.junit.bom))
 			api(platform(libs.spring.boot.bom))
 			api(platform(libs.spring.modulith.bom))
 			if (legacyBom) api(platform(libs.spring.ai.bom))
-			api(platform(libs.junit.bom))
 
 			constraints {
 				api("org.postgresql:postgresql:${libs.versions.postgresqlJdbc.get()}") {

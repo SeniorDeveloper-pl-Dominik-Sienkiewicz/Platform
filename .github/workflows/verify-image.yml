@@ -99,6 +99,29 @@ jobs:
             echo "::error::The digest must identify a single runnable image manifest."
             exit 1
           fi
+      # Ostrzeżenie o wygasłych lub nieśledzonych wyjątkach .grype.yaml (ADR-0019 warn-first; fail w kolejnym MINORze).
+      - name: Check .grype.yaml exception expiry (warn-only)
+        run: |
+          ruby -rdate -rpsych -e '
+            exit unless File.exist?(".grype.yaml")
+            lines = File.readlines(".grype.yaml")
+            today = Time.now.utc.to_date
+            root = Psych.parse_stream(lines.join).children.first&.root
+            exit unless root.is_a?(Psych::Nodes::Mapping)
+            root.children.each_slice(2) do |k, v|
+              next unless k.value == "ignore" && v.is_a?(Psych::Nodes::Sequence)
+              v.children.each do |rule|
+                line = rule.start_line
+                comment = line.positive? ? lines[line - 1] : ""
+                expiry = comment[/^\s*#\s*expires:\s*(\d{4}-\d{2}-\d{2})(?:\s*;|\s*$)/, 1]
+                if expiry.nil?
+                  puts "::warning file=.grype.yaml,line=#{line + 1}::Grype exception lacks # expires: YYYY-MM-DD (will fail in a later MINOR)"
+                elsif (Date.iso8601(expiry) < today rescue true)
+                  puts "::warning file=.grype.yaml,line=#{line + 1}::Grype exception expired on #{expiry} (will fail in a later MINOR)"
+                end
+              end
+            end
+          '
       - name: Grype scan
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
