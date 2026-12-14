@@ -704,6 +704,48 @@ walk(d.get("overrides",{}), "overrides", None, to_canon)
 json.dump(d,open(p,"w"),indent=2,ensure_ascii=False); open(p,"a").write("\n")
 print("Frontend canon:", *changed, sep="\n  ") if changed else print("Frontend canon: no changes")
 PY
+    while IFS= read -r pkg; do
+      [[ -n "$pkg" ]] || continue
+      if ( cd frontend && GITHUB_TOKEN="$TOKEN" npm pack "@$TARGET_SCOPE/$pkg@$TARGET" --pack-destination "$TMPD" >/dev/null 2>"$TMPD/pack-$pkg.err" ); then
+        verify_provenance "$TMPD/$TARGET_SCOPE-$pkg-$TARGET.tgz"
+      elif [[ "${TARGET%%.*}" -lt 2 ]] && grep -qE 'E404|ETARGET' "$TMPD/pack-$pkg.err"; then
+        echo "WARNING: @$TARGET_SCOPE/$pkg@$TARGET is not published, so its provenance was not verified."
+      else
+        echo "ERROR: npm pack @$TARGET_SCOPE/$pkg@$TARGET failed, so its provenance could not be verified:" >&2
+        cat "$TMPD/pack-$pkg.err" >&2
+        echo "Fix the error above and run the bump again." >&2
+        rm -rf "$TMPD"
+        exit 1
+      fi
+    done < <(python3 - "$TARGET_SCOPE" "$PLATFORM_NPM_PACKAGES" <<'PY'
+import json, sys
+
+scope = f"@{sys.argv[1]}/"
+allowed = set(sys.argv[2].split()) - {"versions"}
+d = json.load(open("frontend/package.json"))
+found = set()
+
+def walk(node, parent):
+    for k, v in node.items():
+        name = parent if k == "." else k
+        if isinstance(v, dict):
+            walk(v, name)
+        elif isinstance(v, str) and name and name.startswith(scope):
+            short = name[len(scope):]
+            if short in allowed:
+                found.add(short)
+
+for sec in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+    for k in d.get(sec, {}):
+        if k.startswith(scope):
+            short = k[len(scope):]
+            if short in allowed:
+                found.add(short)
+walk(d.get("overrides", {}), None)
+for pkg in sorted(found):
+    print(pkg)
+PY
+    )
   elif [[ "${TARGET%%.*}" -lt 2 ]] && grep -qE 'E404|ETARGET' "$TMPD/pack.err"; then
     echo "WARNING: @$TARGET_SCOPE/versions@$TARGET is not published, so the frontend canon was not applied."
   else
