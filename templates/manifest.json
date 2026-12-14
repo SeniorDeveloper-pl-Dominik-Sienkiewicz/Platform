@@ -6,7 +6,7 @@
     { "source": "agent-gradle.sh", "target": "scripts/agent-gradle.sh" },
     { "source": "worktree-new.sh", "target": "scripts/worktree-new.sh", "optional": true },
     { "source": "worktree-status.sh", "target": "scripts/worktree-status.sh", "optional": true },
-    { "source": "bump-version.sh", "target": "scripts/bump-version.sh" },
+    { "source": "bump-version.sh", "target": "scripts/bump-version.sh", "optional": true },
     { "source": ".editorconfig", "target": ".editorconfig" }
   ]
 }

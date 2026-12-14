@@ -9,9 +9,11 @@
    `frontend/`, the stub runs the bin of the release assets.
 4. Run the gate: `AI_AGENT=1 bash scripts/agent-gradle.sh lint`, and in `frontend/` `npm ci` and
    `npx platform-versions-check`.
-5. For template drift, run `frontend/node_modules/.bin/platform-templates-check` from the root after
-   installing the target packages. In a backend-only project run the packaged `bin/templates-check.mjs`
-   from the verified release assets using `node` with the repository as the working directory.
+5. For template drift, `platform-bump` runs `platform-templates-check` automatically and appends a
+   `Template drift` section to its `--report` / bump PR body (always advisory, exit 0). You can also run
+   `frontend/node_modules/.bin/platform-templates-check` from the root. To mark an intentional local
+   modification as `FORKED` instead of `DRIFT`, declare its target path and reason in
+   `.platform-template-forks.json` at the repository root (for example `{ ".editorconfig": "Keep custom SQL indent" }`).
 6. For a repository with legacy generated stack tables, move any project text out of those sections.
    Remove only each matched `platform-agents-backend` or `platform-agents-frontend` marker pair and
    the generated text inside it, including a backend block in root `AGENTS.md`. Keep the root
