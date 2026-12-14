@@ -228,7 +228,7 @@ The reusable `backend-ci.yml` and `deploy.yml` install the toolchain JDK with
 `org.gradle.java.installations.paths` in the Gradle user home. Gradle itself runs on the
 `java-version` JDK, which is the same Java 27 since 1.8.0: Platform builds and tests `build-logic` with Gradle on
 JDK 27 and supports no other JDK for Gradle ([ADR-0034](adr/0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)).
-Gradle 9.9.3 embeds Kotlin 2.4.21. Platform targets JVM 26 bytecode for its Kotlin and Java build logic
+Gradle 9.9.4 embeds Kotlin 2.4.21. Platform targets JVM 26 bytecode for its Kotlin and Java build logic
 to preserve compatibility with the minimum consumer Gradle.
 
 Foojay is bypassed on CI on purpose. On 2026-09-25 it indexed Temurin 27 for Linux only as the
