@@ -96,6 +96,36 @@ planned_head="$(git rev-parse HEAD)"
 
 CUR="$(grep -E '^platformVersion=' "$PROP" | cut -d= -f2 | tr -d ' ')"
 
+# Wykryte przez canon-diff.py akcje konsumenta, z odfiltrowaniem tych wyciszonych przez Consumer-Action-Reviewed.
+uncleared_detector_actions() {
+  local base="$1" head="$2"
+  python3 - "$base" "$head" <<'PY'
+import subprocess, sys
+
+base, head = sys.argv[1:3]
+actions = subprocess.check_output(
+    ["python3", "scripts/canon-diff.py", "--actions-only", base, head],
+    text=True,
+).splitlines()
+if not actions:
+    sys.exit(0)
+markers_raw = subprocess.check_output(
+    ["bash", "scripts/release-notes.sh", "--markers", f"{base}..{head}"],
+    text=True,
+).splitlines()
+reviewed = [
+    line.split("\x1f", 3)[3].strip().lower()
+    for line in markers_raw
+    if len(line.split("\x1f")) >= 4 and line.split("\x1f")[2] == "reviewed"
+]
+for action in actions:
+    low = action.lower()
+    if any(token and token in low for token in reviewed):
+        continue
+    print(f"  canon-diff: {action}")
+PY
+}
+
 # Tylko tryb bezargumentowy dobiera MINOR z historii lub przygotowanej sekcji.
 NEWEST="$(awk '/^## \[[0-9]+\.[0-9]+\.[0-9]+\] - / { print substr($2, 2, length($2) - 2); exit }' CHANGELOG.md)"
 if [[ -z "$VERSION" ]]; then
@@ -224,36 +254,6 @@ fi
 # w temacie albo stopka "BREAKING CHANGE:"/"BREAKING-CHANGE:" na dowolnym commicie, także merge commicie merge.sh.
 # Znaczniki czyta scripts/release-notes.sh --markers, to samo źródło co złożona sekcja. Bez taga poprzedniego
 # wydania nie ma zakresu.
-# Wykryte przez canon-diff.py akcje konsumenta, z odfiltrowaniem tych wyciszonych przez Consumer-Action-Reviewed.
-uncleared_detector_actions() {
-  local base="$1" head="$2"
-  python3 - "$base" "$head" <<'PY'
-import subprocess, sys
-
-base, head = sys.argv[1:3]
-actions = subprocess.check_output(
-    ["python3", "scripts/canon-diff.py", "--actions-only", base, head],
-    text=True,
-).splitlines()
-if not actions:
-    sys.exit(0)
-markers_raw = subprocess.check_output(
-    ["bash", "scripts/release-notes.sh", "--markers", f"{base}..{head}"],
-    text=True,
-).splitlines()
-reviewed = [
-    line.split("\x1f", 3)[3].strip().lower()
-    for line in markers_raw
-    if len(line.split("\x1f")) >= 4 and line.split("\x1f")[2] == "reviewed"
-]
-for action in actions:
-    low = action.lower()
-    if any(token and token in low for token in reviewed):
-        continue
-    print(f"  canon-diff: {action}")
-PY
-}
-
 history_reasons() {
   bash scripts/release-notes.sh --markers "$1" | awk -v FS=$'\037' '
     $3 == "trailer" { print "  " $1 " " $2 " (Consumer-Action: " $4 ")" }
