@@ -12,7 +12,7 @@ class PetController {
 
   @GetMapping("/{id}")
   String pet(@PathVariable String id) {
-    return id;
+    return "pet";
   }
 
   @PostMapping

@@ -114,11 +114,12 @@ if [[ -z "$VERSION" ]]; then
       exit 0
     fi
     next_minor="$MA.$((MI + 1)).0"
-    markers="$(bash scripts/release-notes.sh --markers "$previous..HEAD")"
+    markers="$(bash scripts/release-notes.sh --markers "$previous..HEAD" | awk -v FS=$'\037' '$3 != "reviewed"')"
+    detector_actions="$(uncleared_detector_actions "$previous" HEAD)"
     # Gotowa sekcja następnego PATCH/MINOR przechodzi dalej do wspólnych bramek wydania.
     if [[ "$NEWEST" == "$next_minor" ]]; then
       VERSION="$NEWEST"
-    elif [[ "$NEWEST" != "$VERSION" && -n "$markers" ]]; then
+    elif [[ "$NEWEST" != "$VERSION" && ( -n "$markers" || -n "$detector_actions" ) ]]; then
       VERSION="$next_minor"
     fi
   fi
@@ -202,6 +203,15 @@ ACTION="$(bash scripts/changelog-section.sh --consumer-action "$VERSION" "$CHANG
   echo "The $VERSION section of CHANGELOG.md has no \"### Consumer action required\" subsection; write \"None.\" when nothing is required."
   exit 1
 }
+if [[ -z "$COMPOSED_FROM" ]] && awk '
+  /^## \[Unreleased\][[:space:]]*$/ { inside = 1; next }
+  inside && /^## / { exit 0 }
+  inside && /[^[:space:]]/ { exit 4 }
+' CHANGELOG.md; then :; else
+  echo "CHANGELOG.md has a hand-written \"## [$VERSION]\" section, but \"## [Unreleased]\" still has entries."
+  echo "Fold those entries into \"## [$VERSION]\" before releasing."
+  exit 1
+fi
 
 # Numeracja (decyzja 2): akcja konsumenta = MINOR w linii 1.x; feat/breaking wymaga jawnej wersji.
 IFS='.' read -r VMA VMI _ <<< "$VERSION"
@@ -214,11 +224,43 @@ fi
 # w temacie albo stopka "BREAKING CHANGE:"/"BREAKING-CHANGE:" na dowolnym commicie, także merge commicie merge.sh.
 # Znaczniki czyta scripts/release-notes.sh --markers, to samo źródło co złożona sekcja. Bez taga poprzedniego
 # wydania nie ma zakresu.
+# Wykryte przez canon-diff.py akcje konsumenta, z odfiltrowaniem tych wyciszonych przez Consumer-Action-Reviewed.
+uncleared_detector_actions() {
+  local base="$1" head="$2"
+  python3 - "$base" "$head" <<'PY'
+import subprocess, sys
+
+base, head = sys.argv[1:3]
+actions = subprocess.check_output(
+    ["python3", "scripts/canon-diff.py", "--actions-only", base, head],
+    text=True,
+).splitlines()
+if not actions:
+    sys.exit(0)
+markers_raw = subprocess.check_output(
+    ["bash", "scripts/release-notes.sh", "--markers", f"{base}..{head}"],
+    text=True,
+).splitlines()
+reviewed = [
+    line.split("\x1f", 3)[3].strip().lower()
+    for line in markers_raw
+    if len(line.split("\x1f")) >= 4 and line.split("\x1f")[2] == "reviewed"
+]
+for action in actions:
+    low = action.lower()
+    if any(token and token in low for token in reviewed):
+        continue
+    print(f"  canon-diff: {action}")
+PY
+}
+
 history_reasons() {
   bash scripts/release-notes.sh --markers "$1" | awk -v FS=$'\037' '
     $3 == "trailer" { print "  " $1 " " $2 " (Consumer-Action: " $4 ")" }
     $3 == "footer" { print "  " $1 " " $2 " (BREAKING CHANGE footer)" }
     $3 == "bang" { print "  " $1 " " $2 " (\"!\" marks a breaking change)" }'
+  local base="${1%..*}" head="${1#*..}"
+  uncleared_detector_actions "$base" "$head"
 }
 if git rev-parse -q --verify "refs/tags/v$CUR" >/dev/null; then
   REASONS="$(history_reasons "v$CUR..HEAD")"
@@ -247,7 +289,7 @@ if [[ "${VERSION%.*}" == "${CUR%.*}" ]] && ! [[ "$ACTION" =~ ^None\.?$ ]]; then
 fi
 
 require_green_main_ci() {
-  local sha="$1" origin repo run run_sha branch event status conclusion url
+  local sha="$1" origin repo runs_json full_run_url
   if ! command -v gh > /dev/null; then
     echo "GitHub CLI (gh) is required to verify CI on main at $sha." >&2
     return 1
@@ -265,19 +307,48 @@ require_green_main_ci() {
   repo=${repo%/}
   repo=${repo%.git}
 
-  if ! run=$(gh run list --repo "github.com/$repo" --workflow ci.yml --branch main --event push \
-    --commit "$sha" --limit 1 --json headSha,headBranch,event,status,conclusion,url \
-    --jq '.[0] // empty | [.headSha,.headBranch,.event,.status,.conclusion,.url] | join("|")'); then
+  if ! runs_json=$(gh run list --repo "github.com/$repo" --workflow ci.yml --branch main \
+    --commit "$sha" --limit 10 --json databaseId,headSha,headBranch,status,conclusion,url); then
     echo "Could not check CI on main at $sha. Check GitHub CLI authentication and try again." >&2
     return 1
   fi
 
-  IFS='|' read -r run_sha branch event status conclusion url <<< "$run"
-  if [[ "$run_sha" != "$sha" || "$branch" != main || "$event" != push || "$status" != completed || "$conclusion" != success ]]; then
-    echo "Release requires successful CI on main at $sha (status: ${status:-missing}, conclusion: ${conclusion:-none})." >&2
-    if [[ -n "$url" ]]; then printf '%s\n' "$url" >&2; fi
+  full_run_url=$(python3 - "$repo" "$sha" "$runs_json" <<'PY'
+import json, subprocess, sys
+
+repo, sha, runs_raw = sys.argv[1:4]
+runs = json.loads(runs_raw)
+required = {
+    "Gradle — build-logic",
+    "Gradle — libraries",
+    "Frontend",
+    "Documentation — links, generated sections and contracts",
+}
+for run in runs:
+    if (
+        run.get("headSha") != sha
+        or run.get("headBranch") != "main"
+        or run.get("status") != "completed"
+        or run.get("conclusion") != "success"
+    ):
+        continue
+    run_id = run["databaseId"]
+    jobs_out = subprocess.check_output(
+        ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs", "--jq", ".jobs"],
+        text=True,
+    )
+    jobs = {job["name"]: job.get("conclusion") for job in json.loads(jobs_out)}
+    if all(jobs.get(name) == "success" for name in required):
+        print(run.get("url", "ok"))
+        sys.exit(0)
+sys.exit(1)
+PY
+  ) || {
+    echo "Release requires a successful FULL CI run on main at $sha." >&2
+    echo "Dispatch one with: gh workflow run ci.yml --ref main -f full=true" >&2
     return 1
-  fi
+  }
+  [[ -n "$full_run_url" ]]
 }
 
 echo "Plan: $CUR -> $VERSION   branch: $BR   commit: \"chore(release): platform $VERSION\""
@@ -327,6 +398,16 @@ if [[ -f "$MATRIX" ]]; then
     git add -- "$MATRIX"
   fi
 fi
+
+# Lokalne testy plików wydania przed commitem i wypchnięciem taga.
+bash scripts/changelog-section.sh "$VERSION" CHANGELOG.md > /dev/null
+bash scripts/changelog-section.sh --consumer-action "$VERSION" CHANGELOG.md > /dev/null
+python3 scripts/check-doc-links.py
+bash scripts/docs-gen.sh --check
+python3 scripts/check-agent-docs.py
+python3 scripts/renovate-preset.py --check
+node --test frontend/packages/versions/test/canon.test.mjs frontend/packages/versions/test/self-canon.test.mjs
+
 git commit -m "chore(release): platform $VERSION" -m "$MSG"
 # --cleanup=verbatim: domyślne "strip" wycina linie zaczynające się od '#', czyli nagłówki Markdown sekcji.
 TAG_MESSAGE="$WORK_DIR/tag-message"

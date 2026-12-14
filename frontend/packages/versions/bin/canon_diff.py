@@ -223,14 +223,54 @@ def _version_users(catalog, version_key):
     return users
 
 
-def _toolchain_action(section, key, after):
+FORMATTER_LINTER_TOOLS = {"googleJavaFormat", "checkstyle", "spotless", "ktlint"}
+ANALYSER_TOOLS = {"spotbugs", "spotbugsPlugin", "errorprone", "nullaway", "errorpronePlugin"}
+MAJOR_TOOLS = {"gradle", "pitest", "pitestTool", "jacoco", "cyclonedx", "sonarqube"}
+
+
+def _major_of(value):
+    match = re.match(r"^(\d+)", str(value))
+    return int(match.group(1)) if match else None
+
+
+def _is_patch_bump(before, after):
+    m_before = re.match(r"^(\d+)\.(\d+)\.(\d+)(.*)$", str(before))
+    m_after = re.match(r"^(\d+)\.(\d+)\.(\d+)(.*)$", str(after))
+    if not m_before or not m_after:
+        return False
+    return (m_before.group(1), m_before.group(2)) == (m_after.group(1), m_after.group(2)) and int(
+        m_after.group(3)
+    ) > int(m_before.group(3))
+
+
+def _toolchain_action(section, key, before, after):
     # Toolchain to akcja konsumenta (ADR-0002, pkt 4): platformRuntimeImageCheck failuje na starszym runtime.
-    if section != "versions" or key != "java":
+    if section != "versions":
         return None
-    return (
-        f"the toolchain moves to Java {describe(after)}: run CI and the final Dockerfile `FROM` on Java {describe(after)}, "
-        "or `platformRuntimeImageCheck` fails (PLAT-IMG-001)"
-    )
+    if key == "java":
+        return (
+            f"the toolchain moves to Java {describe(after)}: run CI and the final Dockerfile `FROM` on Java {describe(after)}, "
+            "or `platformRuntimeImageCheck` fails (PLAT-IMG-001)"
+        )
+    name = alias(section, key)
+    if key in FORMATTER_LINTER_TOOLS:
+        return (
+            f"formatter/linter `{name}` moved {describe(before)} → {describe(after)}: "
+            "run `./gradlew format` and fix any Checkstyle findings"
+        )
+    if key in ANALYSER_TOOLS:
+        return (
+            f"static analyser `{name}` moved {describe(before)} → {describe(after)}: "
+            "review new findings in `./gradlew check`"
+        )
+    if key in MAJOR_TOOLS:
+        old_major, new_major = _major_of(describe(before)), _major_of(describe(after))
+        if old_major is not None and new_major is not None and new_major > old_major:
+            return (
+                f"tool `{name}` moved to major {describe(after)}: "
+                "review build configuration and test results after bumping"
+            )
+    return None
 
 
 # --- Zmiany --------------------------------------------------------------------------------------------------
@@ -251,7 +291,7 @@ def catalog_changes(old, new):
                 )
             elif before != after:
                 line = f"catalog `{name}`: {describe(before)} → {describe(after)}"
-                changes.append(Change("catalog", key, line, _toolchain_action(section, key, after), users))
+                changes.append(Change("catalog", key, line, _toolchain_action(section, key, before, after), users))
     return changes
 
 
@@ -327,4 +367,98 @@ def contract_changes(old, new):
                 )
             elif now < was:
                 add(f"`{workflow}` no longer needs `{scope}` at its former level")
+    return changes
+
+
+def bom_from_text(text):
+    """Parsuje importy platform() i constrainty api(...) z gradle/bom/build.gradle.kts."""
+    if not text:
+        return {"imports": {}, "constraints": {}}
+    imports = {}
+    constraints = {}
+    in_constraints = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            continue
+        if stripped.startswith("constraints {"):
+            in_constraints = True
+            continue
+        if in_constraints and stripped == "}":
+            in_constraints = False
+            continue
+        m_plat_alias = re.search(r"api\(platform\((libs\.[A-Za-z0-9_.]+)\)\)", stripped)
+        if m_plat_alias:
+            ref = m_plat_alias.group(1)
+            imports[ref] = ("alias", ref)
+            continue
+        m_plat_coord = re.search(r'api\(platform\("([^":]+:[^":]+):([^"]+)"\)\)', stripped)
+        if m_plat_coord:
+            coord, ver = m_plat_coord.group(1), m_plat_coord.group(2)
+            imports[coord] = ("expr", ver)
+            continue
+        if in_constraints:
+            m_coord = re.search(r'api\("([^":]+:[^":]+):([^"]+)"\)', stripped)
+            if m_coord:
+                coord, ver = m_coord.group(1), m_coord.group(2)
+                if "$artifact" in coord:
+                    continue
+                constraints[coord] = ("expr", ver)
+                continue
+            m_alias = re.search(r"api\((libs\.[A-Za-z0-9_.]+)\)", stripped)
+            if m_alias:
+                ref = m_alias.group(1)
+                constraints[ref] = ("alias", ref)
+    return {"imports": imports, "constraints": constraints}
+
+
+def _resolve_bom_version(entry, catalog):
+    kind, raw = entry
+    if kind == "alias":
+        # np. libs.spring.boot.bom -> libraries["spring-boot-bom"] -> version.ref
+        key = raw.removeprefix("libs.").replace(".", "-")
+        lib = catalog.get("libraries", {}).get(key)
+        if isinstance(lib, dict):
+            ver = lib.get("version")
+            if isinstance(ver, dict) and "ref" in ver:
+                return str(catalog.get("versions", {}).get(ver["ref"], ver["ref"]))
+            if ver is not None:
+                return str(ver)
+        return raw
+    m = re.search(r"\$\{libs\.versions\.([A-Za-z0-9_]+)\.get\(\)\}", raw)
+    if m:
+        vkey = m.group(1)
+        return str(catalog.get("versions", {}).get(vkey, vkey))
+    return raw
+
+
+def bom_changes(old_bom, new_bom, old_catalog, new_catalog):
+    changes = []
+    for section, label in (("imports", "BOM import"), ("constraints", "BOM constraint")):
+        old_map = old_bom.get(section, {})
+        new_map = new_bom.get(section, {})
+        for key in sorted(set(old_map) | set(new_map)):
+            before, after = old_map.get(key), new_map.get(key)
+            if before is None:
+                ver = _resolve_bom_version(after, new_catalog)
+                changes.append(Change("bom", key, f"{label} `{key}` added: {ver}"))
+            elif after is None:
+                changes.append(
+                    Change(
+                        "bom",
+                        key,
+                        f"{label} `{key}` removed",
+                        f"{label} `{key}` was removed from `platform-bom`; verify builds that relied on it",
+                    )
+                )
+            else:
+                v_before = _resolve_bom_version(before, old_catalog)
+                v_after = _resolve_bom_version(after, new_catalog)
+                if v_before != v_after:
+                    action = None
+                    if section == "imports" and not _is_patch_bump(v_before, v_after):
+                        m_old, m_new = _major_of(v_before), _major_of(v_after)
+                        if m_old is not None and m_new is not None and m_new > m_old:
+                            action = f"{label} `{key}` moved to major {v_after}: review compatibility"
+                    changes.append(Change("bom", key, f"{label} `{key}`: {v_before} → {v_after}", action))
     return changes
