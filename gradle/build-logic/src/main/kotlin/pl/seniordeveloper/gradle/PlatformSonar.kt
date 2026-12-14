@@ -18,10 +18,17 @@ object PlatformSonar {
 		val extra = project.extensions.extraProperties
 		if (extra.has(CONFIGURED)) return
 		extra.set(CONFIGURED, true)
-		val projectKey =
+		val explicitKey =
 			settings.sonar.projectKey
 				.orElse(project.providers.gradleProperty("sonarProjectKey"))
-				.orElse("DominikSienkiewicz_${project.rootProject.name}")
+		if (!explicitKey.isPresent) {
+			project.logger.warn(
+				"[PLAT-DEPR-001] SonarQube analysis uses the implicit fallback project key " +
+					"'DominikSienkiewicz_${project.rootProject.name}'. Set platform { sonar { projectKey.set(\"...\") } } " +
+					"or -PsonarProjectKey=... explicitly; implicit Sonar activation will be removed in a later MINOR.",
+			)
+		}
+		val projectKey = explicitKey.orElse("DominikSienkiewicz_${project.rootProject.name}")
 		project.extensions.configure(SonarExtension::class.java) {
 			properties {
 				property("sonar.host.url", "https://sonarcloud.io")
