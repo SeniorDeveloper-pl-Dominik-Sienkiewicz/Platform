@@ -1,8 +1,8 @@
 packages:
   - "packages/*"
 allowBuilds:
-  msw: false
   sharp: false
+  # Natywny resolver używany przez eslint-import-resolver-typescript.
   unrs-resolver: true
 # Wersja ze słabszym poświadczeniem pochodzenia niż wcześniej wydane wersje paczki nie instaluje się
 # (ERR_PNPM_LOCKFILE_RESOLUTION_VERIFICATION, TRUST_DOWNGRADE); procedura: docs/security-scanning.md.

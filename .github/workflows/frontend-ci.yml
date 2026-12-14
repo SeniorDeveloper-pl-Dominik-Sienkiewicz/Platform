@@ -138,7 +138,7 @@ jobs:
           if (process.env.REQUIRE_E2E === 'true') required.push('test:e2e');
           const missing = required.filter(name => typeof scripts[name] !== 'string' || !scripts[name].trim());
           if (missing.length) {
-            console.error(`Missing required scripts: ${missing.join(', ')}`);
+            console.error(`::error title=PLAT-CI-001::[PLAT-CI-001] Missing required scripts: ${missing.join(', ')}`);
             process.exit(1);
           }
           NODE

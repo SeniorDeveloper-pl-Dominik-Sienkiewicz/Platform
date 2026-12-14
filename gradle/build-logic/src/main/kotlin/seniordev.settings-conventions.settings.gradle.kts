@@ -20,6 +20,7 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.util.GradleVersion
 import pl.seniordeveloper.gradle.PlatformDoctor
+import pl.seniordeveloper.gradle.PlatformExtension
 import pl.seniordeveloper.gradle.PlatformStaleness
 import pl.seniordeveloper.gradle.PlatformVersions
 import java.time.LocalDate
@@ -85,7 +86,7 @@ dependencyResolutionManagement {
 			}
 		exclusiveContent {
 			forRepositories(*listOfNotNull(local, gitHubPackages).toTypedArray())
-			filter { includeGroupByRegex("""pl\.seniordeveloper(\..+)?""") }
+			filter { includeGroup("pl.seniordeveloper") }
 		}
 	}
 }
@@ -108,7 +109,16 @@ gradle.rootProject {
 				?.requiredVersion,
 		)
 		platformVersionProperty.set(project.providers.gradleProperty("platformVersion"))
-		coverageMinimum.set(project.providers.gradleProperty("coverageMinimum"))
+		val configuredMinimum =
+			project.extensions
+				.findByType(PlatformExtension::class.java)
+				?.coverage
+				?.minimum
+				?.map { it.toPlainString() }
+		coverageMinimum.set(
+			configuredMinimum?.orElse(project.providers.gradleProperty("coverageMinimum"))
+				?: project.providers.gradleProperty("coverageMinimum"),
+		)
 		toolchainLanguageVersion.set(
 			project.extensions
 				.findByType(JavaPluginExtension::class.java)

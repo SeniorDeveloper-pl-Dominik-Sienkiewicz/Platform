@@ -36,6 +36,11 @@ function readCanonVersion() {
     return null;
   }
 }
+const unknownArgs = process.argv.slice(2).filter((arg) => arg !== "--fix");
+if (unknownArgs.length > 0) {
+  console.error(`platform-versions-check: unknown argument "${unknownArgs[0]}" (supported: --fix)`);
+  process.exit(2);
+}
 const fix = process.argv.includes("--fix");
 const manifestPath = join(process.cwd(), "package.json");
 const manifestText = readFileSync(manifestPath, "utf8");
