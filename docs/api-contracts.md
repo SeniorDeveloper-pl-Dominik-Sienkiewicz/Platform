@@ -1,7 +1,8 @@
 # API contracts: contract-first OpenAPI
 
-> **Incubating.** No consumer has adopted the kit yet. Azimuth's `OpenApiPathCoverageTest` and
-> `check-openapi-generated.mjs` are the patterns it generalises.
+> **Partially adopted.** `@seniordeveloper-pl-dominik-sienkiewicz/openapi` is adopted in HybridAthleteApp;
+> the full three-layer kit (`AbstractOpenApiContractTest` + `api-contract.yml`) still generalises
+> Azimuth's `OpenApiPathCoverageTest` and `check-openapi-generated.mjs`.
 
 Every HTTP API between a backend and a frontend is described by one hand-written OpenAPI spec that is
 committed to the repository. The spec is the contract: the backend is tested against it, the frontend
