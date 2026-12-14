@@ -5,35 +5,24 @@ import org.sonarqube.gradle.SonarExtension
 
 /**
  * Ustawienia całej analizy SonarQube Cloud w korzeniu hierarchii (F-13, zasada 8): host, organizacja i projectKey
- * raz, w projekcie, który zaaplikował org.sonarqube, a `sonar` czeka na raport JaCoCo każdego projektu. Woła je
- * seniordev.quality-conventions w jednomodułowym roocie i seniordev.sonar-conventions w wielomodułowym.
+ * raz, w projekcie root, który zaaplikował org.sonarqube (opt-in przez `platform { sonar { projectKey } }` lub `-PsonarProjectKey=...`),
+ * a `sonar` czeka na raport JaCoCo każdego projektu. Woła je `seniordev.quality-conventions`.
  */
 object PlatformSonar {
 	private const val CONFIGURED = "platformSonarConfigured"
 
 	fun configureAnalysis(
 		project: Project,
-		settings: PlatformExtension,
+		projectKey: String,
 	) {
 		val extra = project.extensions.extraProperties
 		if (extra.has(CONFIGURED)) return
 		extra.set(CONFIGURED, true)
-		val explicitKey =
-			settings.sonar.projectKey
-				.orElse(project.providers.gradleProperty("sonarProjectKey"))
-		if (!explicitKey.isPresent) {
-			project.logger.warn(
-				"[PLAT-DEPR-001] SonarQube analysis uses the implicit fallback project key " +
-					"'DominikSienkiewicz_${project.rootProject.name}'. Set platform { sonar { projectKey.set(\"...\") } } " +
-					"or -PsonarProjectKey=... explicitly; implicit Sonar activation will be removed in a later MINOR.",
-			)
-		}
-		val projectKey = explicitKey.orElse("DominikSienkiewicz_${project.rootProject.name}")
 		project.extensions.configure(SonarExtension::class.java) {
 			properties {
 				property("sonar.host.url", "https://sonarcloud.io")
 				property("sonar.organization", "dominiksienkiewicz")
-				property("sonar.projectKey", projectKey.get())
+				property("sonar.projectKey", projectKey)
 			}
 		}
 		// `sonar` czyta ŚWIEŻE raporty pokrycia (JaCoCo z java-conventions) wszystkich projektów; nazwy tasków

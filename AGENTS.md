@@ -10,7 +10,7 @@ consumer's `AGENTS.md`.
 
 | Path | What it is |
 |---|---|
-| `gradle/build-logic/` | the convention plugins `seniordev.{java,quality,spring-modulith,sonar,nullness}-conventions` and the settings plugin `seniordev.settings-conventions` |
+| `gradle/build-logic/` | the convention plugins `seniordev.{java,quality,spring-modulith,nullness}-conventions` and the settings plugin `seniordev.settings-conventions` |
 | `gradle/catalog/` | the published version catalog `pl.seniordeveloper:platform-catalog`, the single source of JVM versions |
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom`: the Spring BOM imports, CVE floors and compatibility overrides |
 | `gradle/test-fixtures/`, `gradle/observability-starter/`, `gradle/rate-limit-starter/` | the test fixtures and the observability and rate-limit Spring Boot starters |

@@ -10,9 +10,8 @@
  * albo jak dotąd pitest { targetClasses.set(listOf("pl.seniordeveloper.example.*")) }; bez obu PIT bierze `<group>.*`.
  * Próg siły mutacji: `platform { mutation { threshold } }` albo `platform.mutation.threshold`, ułamek 0..1; bez obu bez progu.
  *
- * SonarQube (F-13): plugin org.sonarqube żyje w KORZENIU hierarchii — tu tylko wtedy, gdy ten projekt jest rootem
- * (konsument jednomodułowy). Wielomodułowy root aplikuje seniordev.sonar-conventions, a moduły dopisują do analizy
- * własny raport JaCoCo przez rozszerzenie `sonar`, które root nadaje wszystkim projektom.
+ * SonarQube (F-13): plugin org.sonarqube żyje w KORZENIU hierarchii jako opt-in (`platform { sonar { projectKey } }` lub `-PsonarProjectKey=...`);
+ * moduły wielomodułowego buildu dopisują do analizy własny raport JaCoCo przez rozszerzenie `sonar`, jeśli root aktywował analizę.
  */
 
 import com.github.spotbugs.snom.SpotBugsTask
@@ -125,19 +124,30 @@ tasks.withType<SpotBugsTask>().configureEach {
 	dependsOn(extractSpotbugsConfig)
 }
 
-// ===== SonarCloud =====
-// Wspólna konfiguracja SonarCloud (sonarcloud.io) — repo nie deklarują inline id("org.sonarqube") ani bloku sonar{}
-// (zasada 8). Wersja pluginu z gradle/catalog (zależność build-logic). Ustawienia całej analizy (host, organizacja,
-// projectKey) i zależność `sonar` → raporty JaCoCo: PlatformSonar.
-if (project.path == ":") {
-	pluginManager.apply("org.sonarqube")
-	PlatformSonar.configureAnalysis(project, platformSettings)
-}
-
-// Raport pokrycia tego modułu idzie do analizy u roota: w jednomodułowym buildzie to ten sam projekt, w wielomodułowym
-// rozszerzenie `sonar` istnieje, gdy root zaaplikował seniordev.sonar-conventions. Bez niego moduł nie ma analizy
-// (dawniej miał osobny `:<moduł>:sonar` z tym samym projectKey, czyli siedem częściowych analiz — F-13).
+// ===== SonarCloud (opt-in) =====
+// Wspólna konfiguracja SonarCloud (sonarcloud.io) — aktywowana wyłącznie, gdy konsument jawnie poda klucz projektu
+// przez `platform { sonar { projectKey.set("...") } }` lub `-PsonarProjectKey=...`.
 val moduleCoverageReport = layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml")
-extensions.findByType<SonarExtension>()?.properties {
-	property("sonar.coverage.jacoco.xmlReportPaths", moduleCoverageReport.get().asFile.path)
+if (project.path == ":") {
+	project.afterEvaluate {
+		val explicitKey =
+			platformSettings.sonar.projectKey
+				.orElse(project.providers.gradleProperty("sonarProjectKey"))
+				.orNull
+				?.trim()
+				?.takeIf { it.isNotEmpty() }
+		if (explicitKey != null) {
+			pluginManager.apply("org.sonarqube")
+			PlatformSonar.configureAnalysis(project, explicitKey)
+			extensions.findByType<SonarExtension>()?.properties {
+				property("sonar.coverage.jacoco.xmlReportPaths", moduleCoverageReport.get().asFile.path)
+			}
+		}
+	}
+} else {
+	project.afterEvaluate {
+		extensions.findByType<SonarExtension>()?.properties {
+			property("sonar.coverage.jacoco.xmlReportPaths", moduleCoverageReport.get().asFile.path)
+		}
+	}
 }

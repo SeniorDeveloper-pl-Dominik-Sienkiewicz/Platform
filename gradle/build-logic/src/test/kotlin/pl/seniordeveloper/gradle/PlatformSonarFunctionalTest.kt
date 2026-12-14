@@ -1,100 +1,59 @@
 package pl.seniordeveloper.gradle
 
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** F-13: jedna analiza SonarQube w korzeniu, także wielomodułowego buildu. */
+/** Opt-in analiza SonarQube: aktywowana wyłącznie z jawnym kluczem projektu. */
 class PlatformSonarFunctionalTest {
 	@TempDir
 	lateinit var directory: Path
 
 	@Test
-	fun `a single-module consumer keeps its root sonar task and project key`() {
+	fun `sonar is not applied when no project key is configured`() {
 		val consumer = ConsumerFixture(directory, "java-library")
-		consumer.appendToBuildScript(INSPECT_SONAR)
 
-		val plan = consumer.runner("sonar", "--dry-run").build().output
-		assertTrue(plan.contains(":jacocoTestReport SKIPPED") && plan.contains(":sonar SKIPPED"), "sonar must follow the coverage report")
-		val properties = consumer.runner("inspectSonar").build().output
-		assertTrue(properties.contains("SONAR:sonar.projectKey=DominikSienkiewicz_java-library"), "the project key must keep today's default")
-	}
-
-	@Test
-	fun `a multi-module root runs one analysis over every module`() {
-		val consumer = multiModuleConsumer()
-
-		val plan = consumer.runner("sonar", "--dry-run").build().output
-		assertTrue(plan.contains(":sonar SKIPPED"), "the root must own the analysis")
-		listOf("a", "b").forEach { module ->
-			assertTrue(plan.contains(":$module:jacocoTestReport SKIPPED"), "sonar must wait for the coverage report of :$module")
-			assertFalse(plan.contains(":$module:sonar SKIPPED"), ":$module must not run its own partial analysis")
-		}
-		val properties = consumer.runner("inspectSonar", properties = mapOf("sonarProjectKey" to "DominikSienkiewicz_Example")).build().output
-		assertTrue(properties.contains("SONAR:sonar.projectKey=DominikSienkiewicz_Example"))
-		listOf("a", "b").forEach { module ->
-			assertTrue(
-				properties.lineSequence().any {
-					it.startsWith("SONAR::$module.sonar.coverage.jacoco.xmlReportPaths=") &&
-						it.endsWith("jacocoTestReport.xml")
-				},
-				":$module must add its own JaCoCo report to the analysis",
-			)
-		}
-	}
-
-	@Test
-	fun `fallback sonar project key logs PLAT-DEPR-001 warning while explicit key stays quiet`() {
-		val consumer = ConsumerFixture(directory, "java-library")
-		consumer.appendToBuildScript(INSPECT_SONAR)
-
-		val fallbackOutput = consumer.runner("inspectSonar").build().output
+		val result = consumer.runner("sonar", "--dry-run").buildAndFail()
 		assertTrue(
-			fallbackOutput.contains("[PLAT-DEPR-001]") && fallbackOutput.contains("fallback project key"),
-			"implicit fallback projectKey must log a PLAT-DEPR-001 warning",
-		)
-
-		val explicitOutput =
-			consumer
-				.runner(
-					"inspectSonar",
-					properties = mapOf("sonarProjectKey" to "DominikSienkiewicz_Explicit"),
-				).build()
-				.output
-		assertFalse(
-			explicitOutput.contains("fallback project key"),
-			"explicit sonarProjectKey must not trigger the fallback key warning",
+			result.output.contains("Task 'sonar' not found"),
+			"sonar task must not be registered without an explicit project key",
 		)
 	}
 
 	@Test
-	fun `sonar conventions outside the root fail with the fix`() {
-		val consumer = multiModuleConsumer()
-		consumer.file("a/build.gradle.kts").appendText("\napply(plugin = \"seniordev.sonar-conventions\")\n")
+	fun `explicit sonarProjectKey property enables root sonar task and coverage wiring`() {
+		val consumer = ConsumerFixture(directory, "java-library")
+		consumer.appendToBuildScript(INSPECT_SONAR)
 
-		val result = consumer.runner("help").buildAndFail()
-		assertTrue(result.output.contains("seniordev.sonar-conventions belongs in the root project of the build, but :a applies it"))
+		val plan = consumer.runner("sonar", "--dry-run", properties = mapOf("sonarProjectKey" to "DominikSienkiewicz_Explicit")).build().output
+		assertTrue(plan.contains(":jacocoTestReport SKIPPED") && plan.contains(":sonar SKIPPED"), "sonar must follow the coverage report")
+		val properties = consumer.runner("inspectSonar", properties = mapOf("sonarProjectKey" to "DominikSienkiewicz_Explicit")).build().output
+		assertTrue(properties.contains("SONAR:sonar.projectKey=DominikSienkiewicz_Explicit"))
+		assertTrue(properties.contains("jacocoTestReport.xml"))
 	}
 
-	private fun multiModuleConsumer(): ConsumerFixture {
+	@Test
+	fun `platform sonar dsl projectKey enables sonar task`() {
 		val consumer = ConsumerFixture(directory, "java-library")
-		val module = consumer.file("build.gradle.kts").readText()
-		listOf("a", "b").forEach { name ->
-			consumer.file(name).mkdirs()
-			consumer.file("src").copyRecursively(consumer.file("$name/src"))
-			consumer.file("$name/build.gradle.kts").writeText(module)
-		}
-		consumer.file("src").deleteRecursively()
-		consumer.file("build.gradle.kts").writeText("plugins {\n\tbase\n\tid(\"seniordev.sonar-conventions\")\n}\n\n$INSPECT_SONAR\n")
-		consumer.file("settings.gradle.kts").appendText("\ninclude(\"a\", \"b\")\n")
-		return consumer
+		consumer.appendToBuildScript(
+			"""
+			platform {
+			    sonar {
+			        projectKey.set("DominikSienkiewicz_Dsl")
+			    }
+			}
+			$INSPECT_SONAR
+			""".trimIndent(),
+		)
+
+		val properties = consumer.runner("inspectSonar").build().output
+		assertTrue(properties.contains("SONAR:sonar.projectKey=DominikSienkiewicz_Dsl"))
+		assertFalse(properties.contains("fallback project key"))
 	}
 
 	private companion object {
-		// Właściwości, które SonarScanner dostałby od roota, bez wysyłania analizy.
 		val INSPECT_SONAR =
 			"""
 			tasks.register("inspectSonar") {

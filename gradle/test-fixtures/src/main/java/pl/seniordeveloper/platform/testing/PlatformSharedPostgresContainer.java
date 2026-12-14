@@ -9,9 +9,8 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * Jeden PostgreSQL z pgvector na całą JVM, wspólny dla wszystkich kontekstów Springa w cache
- * testów. {@link PlatformPostgresContainer} jest beanem per kontekst, więc każda odrębna sygnatura
- * kontekstu startuje własny kontener — u konsumenta 19 sygnatur dało 20 kontenerów i OOM runnera
- * CI.
+ * testów. Gdyby kontener był beanem per kontekst, każda odrębna sygnatura kontekstu startowałaby
+ * własny kontener — u konsumenta 19 sygnatur dało 20 kontenerów i OOM runnera CI.
  *
  * <p>Kontener celowo NIE jest beanem: Spring Boot zamyka kontener-bean przy zamknięciu kontekstu
  * (także z {@code destroyMethod = ""}), a cache kontekstów zamyka je przy wyrzucaniu, więc wspólny
