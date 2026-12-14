@@ -25,6 +25,10 @@ on:
         description: "Run the Playwright end-to-end tests (`npm run test:e2e`) after the build."
         type: boolean
         default: false
+      verify-provenance:
+        description: "Verify the artifact attestation of every Platform npm package resolved by npm ci against Platform's release.yml."
+        type: boolean
+        default: false
     secrets:
       gpr_token:
         description: "Token for GitHub Packages npm (@seniordeveloper-pl-dominik-sienkiewicz/*). Without it the caller's automatic GITHUB_TOKEN is used, which needs packages: read and access to Platform's packages."
@@ -64,6 +68,63 @@ jobs:
       - run: npm ci --ignore-scripts
         env:
           GITHUB_TOKEN: ${{ secrets.gpr_token || secrets.GITHUB_TOKEN }}
+
+      # Weryfikacja provenance przed uruchomieniem jakichkolwiek skryptów npm (lint/test/build/guard),
+      # żeby kod z niezweryfikowanego tarballa nigdy się nie wykonał.
+      - name: Verify Platform npm provenance
+        if: ${{ inputs.verify-provenance }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.gpr_token || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          packages=$(node --input-type=module <<'NODE'
+          import { existsSync, readdirSync, readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const found = [];
+          for (const scope of ['@seniordeveloper-pl-dominik-sienkiewicz', '@dominiksienkiewicz']) {
+            const scopeDir = join('node_modules', scope);
+            if (!existsSync(scopeDir)) continue;
+            for (const entry of readdirSync(scopeDir, { withFileTypes: true })) {
+              if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+              const manifestPath = join(scopeDir, entry.name, 'package.json');
+              if (!existsSync(manifestPath)) continue;
+              const pkg = JSON.parse(readFileSync(manifestPath, 'utf8'));
+              if (pkg.name && pkg.version) found.push(`${pkg.name} ${pkg.version}`);
+            }
+          }
+          for (const line of found.sort()) console.log(line);
+          NODE
+          )
+          if [ -z "$packages" ]; then
+            echo "::notice::No Platform npm packages are installed, so provenance verification is skipped"
+            exit 0
+          fi
+          tmp_dir="$RUNNER_TEMP/platform-npm-provenance"
+          mkdir -p "$tmp_dir"
+          while read -r name version; do
+            [ -n "$name" ] || continue
+            major="${version%%.*}"
+            minor_patch="${version#*.}"
+            minor="${minor_patch%%.*}"
+            if [ "$major" -lt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -lt 6 ]; }; then
+              echo "::notice::Platform ${version} predates release attestations of 1.6.0, so ${name}@${version} is not verified"
+              continue
+            fi
+            if [ "$major" -ge 2 ]; then
+              signer="SeniorDeveloper-pl-Dominik-Sienkiewicz"
+            else
+              signer="DominikSienkiewicz"
+            fi
+            tgz=$(npm pack "${name}@${version}" --pack-destination "$tmp_dir" | tail -n 1)
+            if ! gh attestation verify "$tmp_dir/$tgz" \
+              --repo "$signer/Platform" \
+              --source-ref "refs/tags/v$version" \
+              --signer-workflow "$signer/Platform/.github/workflows/release.yml"; then
+              echo "::error title=PLAT-PROV-001::[PLAT-PROV-001] Provenance verification failed for ${name}@${version}"
+              exit 1
+            fi
+          done <<< "$packages"
 
       - name: Require standard scripts
         if: ${{ inputs.strict }}

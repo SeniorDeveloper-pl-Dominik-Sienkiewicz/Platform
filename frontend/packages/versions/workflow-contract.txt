@@ -65,6 +65,7 @@ frontend-ci.yml input working-directory type=string default=frontend
 frontend-ci.yml input node-version type=string default="26"
 frontend-ci.yml input strict type=boolean default=false
 frontend-ci.yml input run-e2e type=boolean default=false
+frontend-ci.yml input verify-provenance type=boolean default=false
 frontend-ci.yml secret gpr_token required=false
 frontend-ci.yml permissions contents: read
 frontend-ci.yml permissions packages: read

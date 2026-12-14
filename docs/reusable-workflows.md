@@ -159,6 +159,7 @@ Inputs:
 | `node-version` | string | `26` | Node.js version for install, lint, test and build. |
 | `strict` | boolean | `false` | Require the Platform guard and the lint, typecheck, test, build and format:check scripts, run format:check, and check the OpenAPI types when package.json configures platform.openapi. |
 | `run-e2e` | boolean | `false` | Run the Playwright end-to-end tests (`npm run test:e2e`) after the build. |
+| `verify-provenance` | boolean | `false` | Verify the artifact attestation of every Platform npm package resolved by npm ci against Platform's release.yml. |
 <!-- /docs-gen -->
 
 ## ios-ci.yml

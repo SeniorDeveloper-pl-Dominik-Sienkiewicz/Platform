@@ -2,7 +2,7 @@
 // for the workspace root and every package, so Platform tests its packages on the canon versions.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,7 @@ const packagesDir = join(frontendDir, "packages");
 const manifestDirs = [
   frontendDir,
   ...readdirSync(packagesDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && existsSync(join(packagesDir, entry.name, "package.json")))
     .map((entry) => join(packagesDir, entry.name)),
 ];
 

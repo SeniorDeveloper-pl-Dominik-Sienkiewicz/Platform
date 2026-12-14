@@ -66,7 +66,7 @@ An accepted finding is a decision with an owner and an end date, not a silenced 
 
 OpenSSF Scorecard's Vulnerabilities check runs osv-scanner over every lockfile of the repository and
 counts each advisory, fixed or not. Platform records an accepted advisory for it in an `osv-scanner.toml`
-next to the lockfile, for example [`frontend/osv-scanner.toml`](../frontend/osv-scanner.toml): one
+next to the lockfile, for example `frontend/osv-scanner.toml`: one
 `[[IgnoredVulns]]` entry per ID with `ignoreUntil` and `reason`. osv-scanner stops honouring the entry
 after that date, so the advisory counts again until it is fixed or renewed.
 
