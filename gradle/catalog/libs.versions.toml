@@ -34,7 +34,7 @@ springAi = "2.1.0"                       # → PlatformVersions: springAiVersion
 junit = "6.1.3"                          # → PlatformVersions: baseline JUnit w java-conventions (Boot 4.2.0 zarządza 6.1.3 przez platform-bom)
 archunit = "1.5.1"                       # → PlatformVersions: wersja z spring-modulith-core 2.2.0 dla aliasu libs.archunit.junit5 i archunit-junit5 w spring-modulith-conventions
 jooq = "3.21.9"                          # lustro jooq.version z BOM-u Boota: tylko dla pluginu generatora jooq-codegen (pluginów żaden BOM nie zarządza); bump wyłącznie razem z Bootem, rozjazd wywala PlatformBomImportFunctionalTest
-spotless = "8.9.0"
+spotless = "8.12.0"
 # renovate: depName=com.pinterest.ktlint:ktlint-cli
 ktlint = "1.8.0"                          # formater Kotlin w Spotless samego build-logic (D-14); konsumenci go nie dostają
 # renovate: depName=com.google.googlejavaformat:google-java-format
@@ -44,7 +44,7 @@ spotbugsPlugin = "6.5.15"                 # plugin Gradle; SAM SpotBugs to spotb
 # renovate: depName=com.github.spotbugs:spotbugs
 spotbugs = "4.10.5"                      # → PlatformVersions: toolVersion w quality-conventions; ASM 9.11 czyta class-file 72 (kanarek JDK 28)
 # renovate: depName=com.puppycrawl.tools:checkstyle
-checkstyle = "14.4.0"                   # → PlatformVersions: toolVersion w java-conventions (guard configów czyta stąd)
+checkstyle = "14.5.0"                   # → PlatformVersions: toolVersion w java-conventions (guard configów czyta stąd)
 pitest = "1.19.0"                        # plugin Gradle info.solidsoft.pitest; SAM PIT to pitestTool
 # testRetry >= 1.6.6: wcześniejsze mają ASM bez class-file 71 (JDK 27) i failują task testów z NullPointerException.
 testRetry = "1.6.6"                      # plugin Gradle org.gradle.test-retry: java-conventions stosuje go tylko z -Pplatform.test.retry=detect (N-REL-13)
