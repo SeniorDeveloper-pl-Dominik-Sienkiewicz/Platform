@@ -49,23 +49,23 @@ pitest = "1.19.0"                        # plugin Gradle info.solidsoft.pitest; 
 # testRetry >= 1.6.6: wcześniejsze mają ASM bez class-file 71 (JDK 27) i failują task testów z NullPointerException.
 testRetry = "1.6.6"                      # plugin Gradle org.gradle.test-retry: java-conventions stosuje go tylko z -Pplatform.test.retry=detect (N-REL-13)
 # renovate: depName=org.pitest:pitest
-pitestTool = "1.30.0"                    # → PlatformVersions: pitestVersion w quality-conventions. Class-file 71 (JDK 27) wymaga >= 1.30.0 (1.25.3: ASM 9.9.1)
+pitestTool = "1.30.2"                    # → PlatformVersions: pitestVersion w quality-conventions. Class-file 71 (JDK 27) wymaga >= 1.30.0 (1.25.3: ASM 9.9.1)
 # renovate: depName=org.pitest:pitest-junit5-plugin
 pitestJunit5 = "1.2.3"                   # → PlatformVersions: junit5PluginVersion w quality-conventions
-cyclonedx = "3.5.1"
+cyclonedx = "3.6.1"
 # renovate: depName=com.fasterxml.jackson:jackson-bom
 jackson2Tooling = "2.22.4"               # CVE-2026-110879 w jackson-databind na classpath pluginów. Zdejmij, gdy CycloneDX przyniesie >= 2.22.4.
 # renovate: depName=org.jacoco:org.jacoco.agent
 jacoco = "0.8.16"                        # → PlatformVersions: toolVersion w java-conventions; Java 27 oficjalnie, Java 28 eksperymentalnie
 # renovate: depName=org.gradle.toolchains:foojay-resolver registryUrl=https://plugins.gradle.org/m2/
 foojayResolver = "1.0.0"
-sonarqube = "7.5.0.8588"                 # marker pluginu na classpath build-logic; aplikowany w quality-conventions. >= 7.5: skaner 4.2.1 zacieniowany z bcprov 1.85.2 (CVE w 1.84)
+sonarqube = "7.6.0.18749"                 # marker pluginu na classpath build-logic; aplikowany w quality-conventions. >= 7.5: skaner 4.2.1 zacieniowany z bcprov 1.85.2 (CVE w 1.84)
 # seniordev.nullness-conventions (N-CAP-11, opt-in): Error Prone + NullAway w trybie JSpecify. Error Prone wpina się
 # w wewnętrzne API javac, więc bump toolchainu sprawdza TestKit PlatformNullnessFunctionalTest.
 errorprone = "2.50.0"                    # → PlatformVersions: error_prone_core w nullness-conventions
 nullaway = "0.14.4"                      # → PlatformVersions: nullaway w nullness-conventions
 errorpronePlugin = "5.1.1"               # plugin Gradle net.ltgt.errorprone na classpath build-logic
-jspecify = "1.0.0"                       # adnotacje @NullMarked/@Nullable dla modułów spoza Springa (Spring 7 ma je tranzytywnie)
+jspecify = "1.0.1"                       # adnotacje @NullMarked/@Nullable dla modułów spoza Springa (Spring 7 ma je tranzytywnie)
 bucket4j = "8.23.0"                      # kubełki tokenów w pamięci dla platform-rate-limit-starter (artefakt bucket4j_jdk17-core)
 
 [libraries]
