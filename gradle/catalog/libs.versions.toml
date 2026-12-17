@@ -64,7 +64,7 @@ sonarqube = "7.6.0.18749"                 # marker pluginu na classpath build-lo
 # w wewnętrzne API javac, więc bump toolchainu sprawdza TestKit PlatformNullnessFunctionalTest.
 errorprone = "2.50.0"                    # → PlatformVersions: error_prone_core w nullness-conventions
 nullaway = "0.14.4"                      # → PlatformVersions: nullaway w nullness-conventions
-errorpronePlugin = "5.1.1"               # plugin Gradle net.ltgt.errorprone na classpath build-logic
+errorpronePlugin = "5.2.0"               # plugin Gradle net.ltgt.errorprone na classpath build-logic
 jspecify = "1.0.1"                       # adnotacje @NullMarked/@Nullable dla modułów spoza Springa (Spring 7 ma je tranzytywnie)
 bucket4j = "8.23.0"                      # kubełki tokenów w pamięci dla platform-rate-limit-starter (artefakt bucket4j_jdk17-core)
 
