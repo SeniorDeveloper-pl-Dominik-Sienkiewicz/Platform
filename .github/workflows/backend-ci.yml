@@ -36,13 +36,17 @@ on:
         type: string
         default: ""
       red-proof:
-        description: "On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix must add or change a test class that fails on the parent. Requires full pull request history."
+        description: "On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix that changes src/main under working-directory must add or change a test class that fails on the parent; a fix outside it is skipped. Requires full pull request history."
         type: boolean
         default: false
       red-proof-tasks:
         description: "Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`."
         type: string
         default: "test"
+      test-weakening:
+        description: "On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in the JVM, JavaScript, TypeScript, Python and Swift tests of the whole repository. It never fails the run."
+        type: boolean
+        default: true
       gradle-cache-disabled:
         description: "When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs."
         type: boolean
@@ -422,6 +426,7 @@ jobs:
           # >>> red-proof
           set -euo pipefail
           top=$(git rev-parse --show-toplevel)
+          prefix=$(git rev-parse --show-prefix)
           log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/red-proof.log"
           summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
           read -r -a tasks <<< "${RED_PROOF_TASKS:-test}"
@@ -437,6 +442,16 @@ jobs:
             [[ "$subject" =~ ^fix(\([^\)]*\))?!?: ]] || continue
             fixes=$((fixes + 1))
             short=$(git rev-parse --short "$commit")
+            # Poprawka iOS, frontendu albo samego testu nie zmienia kodu, który ten build przywraca, więc nie ma czego
+            # dowodzić. --no-renames: plik przeniesiony z src/main też jest zmianą produkcji.
+            production=0
+            restorable=0
+            while IFS= read -r path; do
+              case "$path" in
+                "$prefix"src/main/* | "$prefix"*/src/main/*) production=1; restorable=1 ;;
+                .github/workflows/*) restorable=1 ;;
+              esac
+            done < <(git diff-tree --no-commit-id --name-only -r --no-renames "$commit")
             classes=()
             while IFS= read -r path; do
               [[ "$path" =~ $source_file ]] || continue
@@ -444,6 +459,11 @@ jobs:
               name="${BASH_REMATCH[4]}"
               if [[ "$source_set" != main && "$name" =~ $test_name ]]; then classes+=("${name//\//.}"); fi
             done < <(git diff-tree --no-commit-id --name-only -r --diff-filter=AM "$commit")
+            if [ "$restorable" -eq 0 ] || { [ "$production" -eq 0 ] && [ "${#classes[@]}" -eq 0 ]; }; then
+              echo "red-proof: $short \"$subject\" changes no production code of this build, nothing to prove"
+              printf "| \`%s\` | none | no production change |\n" "$short" >> "$summary"
+              continue
+            fi
             if [ "${#classes[@]}" -eq 0 ]; then
               echo "::error title=PLAT-RED-001::[PLAT-RED-001] $short \"$subject\" adds or changes no test class, so nothing proves the bug it fixes"
               printf "| \`%s\` | none | PLAT-RED-001 |\n" "$short" >> "$summary"
@@ -494,3 +514,9 @@ jobs:
           [ "$fixes" -gt 0 ] || echo "red-proof: no fix: commit between ${BASE_SHA:0:7} and ${HEAD_SHA:0:7}, nothing to prove"
           exit "$failed"
           # <<< red-proof
+
+  # Osłabione testy całego repo; repo bez backend-ci.yml woła ten workflow samo.
+  test-weakening:
+    name: Weakened tests
+    if: ${{ inputs.test-weakening && github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/test-weakening.yml

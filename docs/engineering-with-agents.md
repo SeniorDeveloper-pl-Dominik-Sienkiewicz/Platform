@@ -10,7 +10,7 @@ Every change starts in its own worktree under `.worktrees/`, on a branch named
 `<type>/<description>-YYYY-MM-DD` cut from the latest `origin/main`
 ([`worktree-new.sh`](../templates/worktree-new.sh)). Agents never commit to `main`, `release` or a
 `release/**` branch; the owner integrates with [`merge.sh`](../templates/merge.sh), which refuses on
-uncommitted work, irreplaceable ignored files, a stale `origin/main`, a branch the agent has not synchronized with `main`, a protected source or a second run in
+uncommitted work, irreplaceable ignored files, a stale `origin/main`, a branch the agent has not synchronized with `main`, a branch whose GitHub checks failed or are unfinished, a protected source or a second run in
 parallel, and removes only the worktree and the branch it merged. [`worktree-status.sh`](../templates/worktree-status.sh)
 shows which worktrees are ready. Rulesets keep `main` from being deleted or force-pushed and release tags
 from moving ([RELEASING.md](../RELEASING.md#repository-settings)).
@@ -38,7 +38,10 @@ An agent learns a rule fastest from a gate that fails with the fix:
 
 Every bug fix starts with a test that reproduces the bug and would fail on the unfixed code, then the
 smallest fix. An existing test is never weakened or deleted to make a build pass; when a contract really
-changes, the owner approves the change to its test. The [incident notes](notes/) show the pattern: each
+changes, the owner approves the change to its test. Three gates check the tests themselves: `red-proof` runs the test
+of each `fix:` commit against the code it fixes, `test-weakening` reports removed, changed and disabled tests on
+the pull request, and the scheduled [`mutation.yml`](reusable-workflows.md#mutationyml) shows the changes of the
+domain no test notices. The [incident notes](notes/) show the pattern: each
 names the guard that now prevents the problem from coming back.
 
 ## Human review and a clean history

@@ -2,6 +2,12 @@
 
 <!-- The goal of the change in a few sentences. Link the issue or ADR if it is architectural. -->
 
+## Requirements and their tests
+
+| Requirement | Test that proves it |
+|---|---|
+| <!-- an observable behaviour, boundary values included --> | <!-- Class.method, or "not covered" and why --> |
+
 ## Checklist
 - [ ] `./gradlew check` (backend) and `npm run lint && npm test` (frontend) pass locally
 - [ ] The README of every changed directory is updated

@@ -12,10 +12,18 @@ Read the shared stack in the release's [JVM catalog](https://github.com/SeniorDe
 - A library the frame does not know belongs to this repository: Gradle `appLibs` (`backend/gradle/app.versions.toml`),
   frontend an exact version in `package.json`. A library a Spring or Platform BOM manages takes no version.
 - Gate failures carry a code such as `[PLAT-DEP-002]` with a link; follow the fix it names.
+- Rate-limit login, registration, one-time codes and costly endpoints with the opt-in, in-memory
+  `libs.platform.rate.limit.starter` (per instance; rules and examples in the release's
+  [reference](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/v{{VERSION}}/docs/reference.md#rate-limit-starter-incubating)).
 - Run Gradle through `AI_AGENT=1 bash scripts/agent-gradle.sh <tasks>`. The default gate is `lint` and `format`;
   run tests only when asked.
 - Write the test before the code: run only that test (`--tests <Class>`) to see it red in its assertion, then
   green; run whole suites only when asked. A bug fix starts with a test that reproduces it, in one `fix:` commit.
+- Size the process to the risk: a local fix needs its test; a new dependency, integration, migration or API change
+  needs a short spec the owner approves before the code (module boundaries, new dependencies, rejected options and
+  exact boundary values, such as "from 50" or "above 50").
+- Never remove, disable or loosen a test to make a change pass; `PLAT-TEST-001` reports it on the pull request. The
+  pull request maps each requirement to the test that proves it.
 - Test an unreleased Platform change only with `-PplatformRepository` (Decision 6), never with a copied config.
 - Pin reusable workflows to exact tags. `verify-image.yml` supports the independent `@deploy-vX.Y.Z` channel;
   other workflows use `@vX.Y.Z`. Never use `@v1` or `secrets: inherit`.

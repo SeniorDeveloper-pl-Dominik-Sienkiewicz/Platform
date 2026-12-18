@@ -76,6 +76,11 @@ Read the shared stack in the release's [JVM catalog](https://github.com/SeniorDe
   run tests only when asked.
 - Write the test before the code: run only that test (`--tests <Class>`) to see it red in its assertion, then
   green; run whole suites only when asked. A bug fix starts with a test that reproduces it, in one `fix:` commit.
+- Size the process to the risk: a local fix needs its test; a new dependency, integration, migration or API change
+  needs a short spec the owner approves before the code (module boundaries, new dependencies, rejected options and
+  exact boundary values, such as "from 50" or "above 50").
+- Never remove, disable or loosen a test to make a change pass; `PLAT-TEST-001` reports it on the pull request. The
+  pull request maps each requirement to the test that proves it.
 - Test an unreleased Platform change only with `-PplatformRepository` (Decision 6), never with a copied config.
 - Pin reusable workflows to exact tags. `verify-image.yml` supports the independent `@deploy-vX.Y.Z` channel;
   other workflows use `@vX.Y.Z`. Never use `@v1` or `secrets: inherit`.

@@ -499,7 +499,8 @@ JaCoCo data, so a module without tests cannot pass the gate by being skipped.
 
 ## Mutation threshold
 
-`pitest` is not part of `check`; run it on demand or in a CI job of its own. Without a threshold it reports the
+`pitest` is not part of `check`; run it on demand or on a schedule with the reusable
+[`mutation.yml`](reusable-workflows.md#mutationyml). Without a threshold it reports the
 mutation score and passes, as before. `platform.mutation.threshold=0.60` in `gradle.properties`, or the typed
 `platform { mutation { threshold.set("0.60".toBigDecimal()) } }`, which wins over the property, makes `pitest`
 fail below that score. It is a decimal between 0 and 1, rounded up to a whole percent for PIT; any other value
@@ -511,6 +512,7 @@ The [rule sheet for agents](consumer-agents.md#rules) asks for tests written bef
 observed by running only the test being written, and a regression test first for every bug fix
 ([runbooks](runbooks/tdd-feature.md)). `red-proof: true` on `backend-ci.yml` makes the pull request prove that
 each `fix:` commit's test fails on the parent's production code ([reusable workflows](reusable-workflows.md#red-proof)).
+Every pull request is also warned about tests it removes, changes or disables ([PLAT-TEST-001](gates.md#plat-test-001)).
 
 ## Agent resource profile
 

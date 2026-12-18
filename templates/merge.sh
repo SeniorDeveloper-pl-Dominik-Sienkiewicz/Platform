@@ -14,7 +14,8 @@
 #
 # Given a local feature branch, this script operates on the primary working tree:
 #   1. validates both branches, the worktrees and the freshness of origin/<target>,
-#   2. checks that <branch> already contains the tip of <target>,
+#   2. checks that <branch> already contains the tip of <target> and that no GitHub check of
+#      its tip failed or is still running,
 #   3. merges <branch> into <target> (default: main) with --no-ff,
 #   4. removes the feature worktree,
 #   5. atomically deletes the feature branch if its tip did not move.
@@ -22,8 +23,11 @@
 # It refuses before merging when the primary working tree is dirty, the source worktree
 # holds files that are not regenerable build output, the target is not a local branch,
 # origin/<target> is ahead or diverged, the branch does not contain the target's tip (ask
-# the agent to sync it), another merge helper is running, or the source is protected
-# (main/master/develop/release/**).
+# the agent to sync it), a GitHub check of the branch's tip failed or is unfinished, another
+# merge helper is running, or the source is protected (main/master/develop/release/**).
+#
+# The GitHub checks are read with gh. When they cannot be read (no gh, no sign-in, a tip that is
+# not pushed) or the tip has none (no pull request), the script warns and continues.
 #
 # Regenerable build output (build/, node_modules/, .gradle/, .kotlin/, … — see
 # REGENERABLE_IGNORED_RE) is removed with the worktree and reported. Every other ignored
@@ -38,9 +42,11 @@
 #   --into <target>                 local target branch (default: main)
 #   --discard-worktree-changes      discard uncommitted, untracked, and ignored source files
 #                                   after a successful merge
-#   --offline                       skip fetch and origin/<target> freshness validation
+#   --offline                       skip fetch, origin/<target> freshness and GitHub check validation
+#   --ignore-ci                     merge although a check failed or is unfinished
 #   --dry-run                       validate and print the planned actions without changing HEAD,
-#                                   local branches, the index, or worktrees (fetch may still run)
+#                                   local branches, the index, or worktrees (fetch may still run);
+#                                   unfinished checks are reported, not refused
 #   --                              treat all remaining arguments as positional
 #   -h, --help                      show this header
 #
@@ -58,6 +64,8 @@ set -euo pipefail
 TARGET="main"
 DISCARD_WORKTREE_CHANGES=0
 OFFLINE=0
+IGNORE_CI=0
+CI_PENDING=0
 DRY_RUN=0
 BRANCH=""
 MESSAGE=""
@@ -105,7 +113,7 @@ OK_MARK="$(mark "✓" 32 "$STDOUT_COLOUR")"
 FAIL_MARK="$(mark "✗" 31 "$STDERR_COLOUR")"
 
 usage() {
-  echo "usage: merge.sh <branch> <message> [--into <target>] [--discard-worktree-changes] [--offline] [--dry-run]" >&2
+  echo "usage: merge.sh <branch> <message> [--into <target>] [--discard-worktree-changes] [--offline] [--ignore-ci] [--dry-run]" >&2
 }
 
 usage_error() {
@@ -119,6 +127,40 @@ die() {
   exit 1
 }
 
+# Reads the latest GitHub check runs of the branch's tip. An unreadable answer only warns: the
+# check must not stop a merge in a repository without Actions or on a machine without gh.
+validate_ci() {
+  local runs failed pending
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "warning: gh is not installed; the CI of '$BRANCH' was not checked" >&2
+    return 0
+  fi
+  if ! runs="$(gh api --paginate "repos/{owner}/{repo}/commits/$SOURCE_OID/check-runs?per_page=100" \
+    --jq '.check_runs[] | "\(if .status == "completed" then .conclusion else "unfinished" end)\t\(.name)"' 2>/dev/null)"; then
+    echo "warning: cannot read the GitHub checks of $SOURCE_OID (not pushed, or gh is not signed in); the CI of '$BRANCH' was not checked" >&2
+    return 0
+  fi
+  if [ -z "$runs" ]; then
+    echo "warning: GitHub has no checks for the tip of '$BRANCH'; CI that runs on pull requests needs one" >&2
+    return 0
+  fi
+  failed="$(printf '%s\n' "$runs" | grep -Ev '^(success|neutral|skipped|unfinished)'$'\t' || true)"
+  pending="$(printf '%s\n' "$runs" | grep '^unfinished'$'\t' || true)"
+  if [ -n "$failed" ]; then
+    echo "failed GitHub checks of '$BRANCH':" >&2
+    printf '%s\n' "$failed" | sed 's/^/   /' >&2
+    die "CI of '$BRANCH' is red; fix it, or explicitly use --ignore-ci"
+  fi
+  if [ -n "$pending" ]; then
+    echo "unfinished GitHub checks of '$BRANCH':" >&2
+    printf '%s\n' "$pending" | sed 's/^/   /' >&2
+    [ "$DRY_RUN" -eq 1 ] || die "CI of '$BRANCH' has not finished; wait for it, or explicitly use --ignore-ci"
+    CI_PENDING=1
+    return 0
+  fi
+  echo ">> every GitHub check of '$BRANCH' passed"
+}
+
 cleanup_lock() {
   if [ "$LOCK_HELD" -eq 1 ]; then
     rmdir "$LOCK_DIR" 2>/dev/null || true
@@ -130,6 +172,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
       --discard-worktree-changes) DISCARD_WORKTREE_CHANGES=1; shift; continue ;;
       --offline) OFFLINE=1; shift; continue ;;
+      --ignore-ci) IGNORE_CI=1; shift; continue ;;
       --dry-run) DRY_RUN=1; shift; continue ;;
       --into)
         [ $# -ge 2 ] || usage_error "--into needs a branch name"
@@ -289,6 +332,10 @@ if ! git merge-base --is-ancestor "$TARGET_REF" "$SOURCE_REF"; then
   die "'$BRANCH' does not contain the tip of '$TARGET'; ask the agent to merge '$TARGET' into the branch, re-run the checks and push, then run this again"
 fi
 
+if [ "$OFFLINE" -eq 0 ] && [ "$IGNORE_CI" -eq 0 ]; then
+  validate_ci
+fi
+
 if [ "$DRY_RUN" -eq 1 ]; then
   TARGET_OID="$(git rev-parse --verify "$TARGET_REF^{commit}")"
   COMMIT_COUNT="$(git rev-list --count "$TARGET_REF..$SOURCE_REF")"
@@ -303,7 +350,11 @@ if [ "$DRY_RUN" -eq 1 ]; then
   else
     echo "   cleanup:  remove clean source worktree, then delete unchanged source ref"
   fi
-  echo "$OK_MARK dry run passed; the merge will succeed as planned"
+  if [ "$CI_PENDING" -eq 1 ]; then
+    echo "$OK_MARK dry run passed; the merge will succeed once the unfinished checks pass"
+  else
+    echo "$OK_MARK dry run passed; the merge will succeed as planned"
+  fi
   exit 0
 fi
 

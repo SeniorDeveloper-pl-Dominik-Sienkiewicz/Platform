@@ -22,6 +22,7 @@ backend-ci.yml input verify-provenance type=boolean default=false
 backend-ci.yml input lint-task type=string default=""
 backend-ci.yml input red-proof type=boolean default=false
 backend-ci.yml input red-proof-tasks type=string default="test"
+backend-ci.yml input test-weakening type=boolean default=true
 backend-ci.yml input gradle-cache-disabled type=boolean default=false
 backend-ci.yml secret gpr_token required=false
 backend-ci.yml permissions contents: read
@@ -80,6 +81,14 @@ ios-ci.yml input runner type=string default=xcode-27
 ios-ci.yml input developer-dir type=string default=""
 ios-ci.yml input timeout-minutes type=number default=30
 ios-ci.yml permissions contents: read
+mutation.yml input timeout-minutes type=number default=60
+mutation.yml input working-directory type=string default=backend
+mutation.yml input java-version type=string default="27"
+mutation.yml input gradle-task type=string default="pitest"
+mutation.yml input fail-on-threshold type=boolean default=false
+mutation.yml secret gpr_token required=false
+mutation.yml permissions contents: read
+mutation.yml permissions packages: read
 platform-bump.yml input timeout-minutes type=number default=30
 platform-bump.yml input version type=string default=""
 platform-bump.yml input java-version type=string default="27"
@@ -140,6 +149,8 @@ semgrep.yml input timeout-minutes type=number default=10
 semgrep.yml input config type=string default="p/default p/secrets p/java p/javascript p/typescript p/dockerfile p/github-actions"
 semgrep.yml input semgrep-version type=string default="1.168.0"
 semgrep.yml permissions contents: read
+test-weakening.yml input timeout-minutes type=number default=5
+test-weakening.yml permissions contents: read
 verify-image.yml input image type=string required=true
 verify-image.yml input scan-severity type=string default=high
 verify-image.yml input timeout-minutes type=number default=30
