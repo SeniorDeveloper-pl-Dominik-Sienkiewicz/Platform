@@ -66,11 +66,11 @@ jobs:
 
           @main
           struct SmokeApp: App {
-              var body: some Scene {
-                  WindowGroup {
-                      Text("Smoke")
-                  }
+            var body: some Scene {
+              WindowGroup {
+                Text("Smoke")
               }
+            }
           }
           SWIFT
           cat <<'YAML' > "$smoke/project.yml"
