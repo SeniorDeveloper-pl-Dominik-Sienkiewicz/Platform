@@ -23,6 +23,34 @@ section below.
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-19
+
+### Consumer action required
+
+- None required. `backend-ci.yml` adds the warning-only job `test-weakening` to pull requests; set `test-weakening: false` to turn it off. `red-proof: true` and a weekly caller of `mutation.yml` are opt-in. (5bc88c1)
+- Copy `templates/merge.sh` to `scripts/merge.sh` (manual). (ec154ec)
+
+### Added
+
+- add test verification gates (ed3425e)
+
+### Changed
+
+- update github-actions (1dac7bc)
+- update dependency net.ltgt.errorprone to v5.2.0 (b78870a)
+- update dependency tools.jackson:jackson-bom to v3.1.10 (8a94743)
+- update dependency com.fasterxml.jackson:jackson-bom to v2.21.10 (cf15eb7)
+- update dependency com.diffplug.spotless to v8.12.0 (1762dd6)
+- update dependency com.puppycrawl.tools:checkstyle to v14.5.0 (f1a9702)
+- update dependency com.github.spotbugs.snom:spotbugs-gradle-plugin to v6.5.15 (6eaf2c2)
+
+### Fixed
+
+- align iOS smoke fixture with two-space Swift indentation (884e7db)
+- update frontend canon (8afc75d)
+- update platform catalog (159cf63)
+- update dependency com.uber.nullaway:nullaway to v0.14.4 (a29e5cb)
+
 ## [2.10.0] - 2026-12-14
 
 ### Consumer action required
