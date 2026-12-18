@@ -66,7 +66,7 @@ After 2.0.0 is published, existing consumers can [move from 1.x](docs/consuming.
 | `frontend/packages/prettier-config/` | `@seniordeveloper-pl-dominik-sienkiewicz/prettier-config` — Prettier with the Tailwind class sorter | GitHub Packages (npm) |
 | `frontend/packages/versions/` | `@seniordeveloper-pl-dominik-sienkiewicz/versions` — the frontend version canon, the `platform-versions-check` guard that `frontend-ci` runs in strict mode, the `platform-bump` bin, the `platform-templates-check` drift report, `platform-workflows-check`, which holds callers to the reusable workflow contract, and `platform-doctor`, which diagnoses a repository against Platform's preconditions | GitHub Packages (npm) |
 | `frontend/packages/openapi/` | `@seniordeveloper-pl-dominik-sienkiewicz/openapi` — `platform-openapi-gen` and `platform-openapi-check`: TypeScript types generated from the committed OpenAPI spec | GitHub Packages (npm) |
-| `.github/workflows/` | thirteen reusable workflows, listed [below](#reusable-workflows) | exact `@vX.Y.Z` pins and an independent `@deploy-vX.Y.Z` pin for `verify-image.yml` |
+| `.github/workflows/` | fourteen reusable workflows, listed [below](#reusable-workflows) | exact `@vX.Y.Z` pins and an independent `@deploy-vX.Y.Z` pin for `verify-image.yml` |
 | `default.json` | shared Renovate preset: it updates what the application owns (its Gradle and npm dependencies, pinned exactly, GitHub Actions and Docker images) and leaves the frame and every Platform pin to `platform-bump`; `scripts/renovate-preset.py` generates those rules from the catalog and the frontend canon | `extends: github>SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform` |
 | `templates/` | canonical files every repository keeps a copy of: the JVM starters, `.editorconfig`, `.sdkmanrc`, the `.gitignore` set, `Dockerfile.backend`, `npmrc`, `grype.yaml`, the scripts `merge.sh`, `platform-bump.sh` (stub), `bump-version.sh` and `agent-gradle.sh`, and the GitHub files; each one is listed in [templates/README.md](templates/README.md) | copied; `platform-templates-check` reports drift |
 | `releases/yanked.txt` | releases `platform-bump` no longer offers, with the reason and the replacement ([runbook](docs/runbooks/rollback.md)) | read from `main` by `platform-bump` |
@@ -85,7 +85,7 @@ flowchart LR
         preset["default.json<br/>Renovate preset"]
         gradleSrc["gradle/*<br/>plugins, catalog, BOM,<br/>test-fixtures, observability and rate-limit starters"]
         npmSrc["frontend/packages/*<br/>seven npm packages"]
-        workflows[".github/workflows<br/>thirteen reusable workflows"]
+        workflows[".github/workflows<br/>fourteen reusable workflows"]
         mobileSrc["ios/ and android/<br/>build and lint checks"]
         templates["templates/<br/>canonical files"]
     end
@@ -159,6 +159,7 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 |---|---|
 | `backend-ci.yml` | runs the Gradle tasks of a Spring backend (default `build`) on the platform toolchain |
 | `frontend-ci.yml` | installs, lints, type-checks, tests and builds a frontend, with optional E2E using the caller's Playwright version. Strict mode requires the standard scripts and version guard, and checks configured OpenAPI types. |
+| `mutation.yml` | runs PIT mutation tests on a schedule and lists the mutants no test noticed; a score below the threshold warns, or fails when the caller asks |
 | `ios-ci.yml` | runs SwiftLint and Swift format in strict mode, generates the Xcode project and builds or tests an unsigned simulator scheme |
 | `android-ci.yml` | runs Android Lint with warnings treated as errors and assembles the selected variant with the consumer’s Gradle wrapper on a configurable JDK (default 17) |
 | `api-contract.yml` | fails a pull request that breaks the committed OpenAPI spec (oasdiff), unless it carries the `api-breaking` label; see [docs/api-contracts.md](docs/api-contracts.md) |
@@ -325,7 +326,7 @@ use. The logos only identify the services.
 |---|---|---|---|---|
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub Packages" height="20"> | GitHub Packages | Registry of every Maven artifact and npm package of a release; it refuses anonymous reads, so consumers resolve them with a classic PAT with `read:packages` | Maven repository `https://maven.pkg.github.com/seniordeveloper-pl-dominik-sienkiewicz/Platform`, npm registry `https://npm.pkg.github.com`, the Packages REST API for the released versions | Published by `release.yml` on every `vX.Y.Z` tag |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub Releases" height="20"> | GitHub Releases | The notes of each release, and its credential-free assets: the offline Maven repository, the npm tarballs, `SHA256SUMS` and the attestation bundle; `platform-bump` takes the target release's bin from them | `gh release` in `release.yml`; the Releases REST API and HTTPS downloads in `platform-bump` | Every release; assets since 1.6.0 |
-| <img src="https://cdn.simpleicons.org/githubactions" alt="GitHub Actions" height="20"> | GitHub Actions | Platform's own CI, release, scans and canary, and the thirteen reusable workflows consumers call | `workflow_call`; `uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/<name>.yml@vX.Y.Z` | On |
+| <img src="https://cdn.simpleicons.org/githubactions" alt="GitHub Actions" height="20"> | GitHub Actions | Platform's own CI, release, scans and canary, and the fourteen reusable workflows consumers call | `workflow_call`; `uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/<name>.yml@vX.Y.Z` | On |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub Container Registry" height="20"> | GitHub Container Registry | The images `deploy.yml` builds and pushes and `container-scan.yml` scans; cosign stores their signatures next to them | `docker/login-action` and `docker/build-push-action` on `ghcr.io` | In consumers that call `deploy.yml` or `promote.yml` |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub" height="20"> | GitOps repository | `promote.yml` commits the new image tags with `scripts/promote-image.sh`, for a cluster that Argo CD syncs | GitHub App token from `actions/create-github-app-token`, `git push` | In consumers that call `promote.yml` |
 | <img src="https://cdn.simpleicons.org/github/181717/ffffff" alt="GitHub code scanning" height="20"> | GitHub code scanning (CodeQL) | SAST of Platform's own code; the alerts appear in Code scanning | `github/codeql-action` in `codeql.yml` | Platform only: pushes, pull requests and Mondays |

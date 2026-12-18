@@ -30,8 +30,8 @@ the branch is green. The fix lands as one `fix:` commit that holds the regressio
 8. When the repository calls backend-ci with `red-proof: true`, the `red-proof` job of its pull request runs the
    test classes this commit added or changed against the production code of the parent commit (the tests of the
    commit, `src/main` of its parent) and requires them to fail
-   ([reusable workflows](../reusable-workflows.md#red-proof)). A `fix:` commit without a test class fails
-   it with [PLAT-RED-001](../gates.md#plat-red-001), a test that passes on the parent with
+   ([reusable workflows](../reusable-workflows.md#red-proof)). A `fix:` commit that changes
+   `src/main` without a test class fails it with [PLAT-RED-001](../gates.md#plat-red-001), a test that passes on the parent with
    [PLAT-RED-002](../gates.md#plat-red-002), and a test that does not compile or run there with
    [PLAT-RED-003](../gates.md#plat-red-003).
 9. Run whole suites, integration tests and coverage only when the user asks for them.

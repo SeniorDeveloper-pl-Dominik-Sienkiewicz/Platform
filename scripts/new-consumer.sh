@@ -124,6 +124,7 @@ jobs:
     uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/backend-ci.yml@v$version
     with:
       working-directory: backend
+      red-proof: true
     secrets:
       gpr_token: \${{ secrets.GPR_TOKEN }}
 YML

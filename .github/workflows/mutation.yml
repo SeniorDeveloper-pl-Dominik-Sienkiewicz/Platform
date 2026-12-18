@@ -1,0 +1,137 @@
+name: Mutation testing (reusable)
+
+# Testy mutacyjne PIT z seniordev.quality-conventions. PIT stoi poza `check`, więc bez osobnego wywołania próg z
+# `platform.mutation.threshold` niczego nie sprawdza. Każdy mutant to osobny przebieg testów: wołaj z harmonogramu,
+# nie z PR-a. Zakres (pakiety domeny) ustala build konsumenta przez `platform { mutation { targetPackages } }`.
+# Kontrakt callera: docs/reusable-workflows.md.
+on:
+  workflow_call:
+    inputs:
+      timeout-minutes:
+        description: "Minutes before the job is cancelled; GitHub's default is 360. Raise it for a larger set of target packages."
+        type: number
+        default: 60
+      working-directory:
+        description: "Directory of the Gradle build, relative to the repository root."
+        type: string
+        default: backend
+      java-version:
+        description: "JDK that runs Gradle and the toolchain of the build."
+        type: string
+        default: "27"
+      gradle-task:
+        description: "Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing."
+        type: string
+        default: "pitest"
+      fail-on-threshold:
+        description: "Fail the run when the mutation score is below the threshold of the build; false reports it as a warning (PLAT-MUT-002)."
+        type: boolean
+        default: false
+    secrets:
+      gpr_token:
+        description: "Classic PAT with read:packages for Platform's GitHub Packages. Without it the caller's automatic GITHUB_TOKEN is used, which needs packages: read and access to Platform's packages."
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  mutation:
+    name: PIT mutation testing
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: jdk
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Toolchain z setup-java, nie z Foojay (jak w backend-ci.yml).
+      - name: Expose the toolchain JDK to Gradle
+        env:
+          TOOLCHAIN_JDK: ${{ steps.jdk.outputs.path }}
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+          echo "org.gradle.java.installations.paths=$TOOLCHAIN_JDK" >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+
+      # PIT zapisuje raport, zanim odrzuci wynik poniżej progu. Każda inna porażka (kompilacja, testy czerwone przed
+      # mutacją) failuje zawsze, bo wtedy wyniku nie ma.
+      - name: Run PIT
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          GRADLE_TASK: ${{ inputs.gradle-task }}
+          FAIL_ON_THRESHOLD: ${{ inputs.fail-on-threshold }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.gpr_token || secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          read -r -a gradle_tasks <<< "$GRADLE_TASK"
+          log="$RUNNER_TEMP/pitest.log"
+          status=0
+          ./gradlew "${gradle_tasks[@]}" --no-daemon --stacktrace 2>&1 | tee "$log" || status=$?
+          [ "$status" -ne 0 ] || exit 0
+          score=$(grep -Eom1 'Mutation score of [0-9]+ is below threshold of [0-9]+' "$log") || exit "$status"
+          if [ "$FAIL_ON_THRESHOLD" = true ]; then
+            echo "::error title=PLAT-MUT-002::[PLAT-MUT-002] $score"
+            exit "$status"
+          fi
+          echo "::warning title=PLAT-MUT-002::[PLAT-MUT-002] $score"
+
+      - name: Summarise the mutants
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          # >>> mutation-summary
+          import glob, os
+          import xml.etree.ElementTree as ET
+          from collections import Counter
+
+          LIMIT = 50
+          DETECTED = {"KILLED", "TIMED_OUT", "MEMORY_ERROR", "RUN_ERROR"}
+          detected, total, survivors = Counter(), Counter(), []
+          reports = sorted(glob.glob("**/build/reports/pitest/**/mutations.xml", recursive=True))
+          for report in reports:
+              for mutation in ET.parse(report).getroot().iter("mutation"):
+                  name = mutation.findtext("mutatedClass", "")
+                  package = name.rpartition(".")[0]
+                  total[package] += 1
+                  if mutation.get("status") in DETECTED:
+                      detected[package] += 1
+                  else:
+                      where = f"{name}.{mutation.findtext('mutatedMethod', '')}:{mutation.findtext('lineNumber', '')}"
+                      survivors.append((where, mutation.findtext("description", ""), mutation.get("status")))
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("## Mutation testing\n\n")
+              if not total:
+                  out.write("No PIT report with mutants; read the log of the Gradle step.\n")
+              else:
+                  out.write("| Package | Detected | Mutants | Score |\n|---|---|---|---|\n")
+                  for package in sorted(total):
+                      out.write(f"| `{package}` | {detected[package]} | {total[package]} | {100 * detected[package] // total[package]}% |\n")
+                  if survivors:
+                      out.write("\nA survivor is a change of the code that no test noticed:\n\n| Where | Change | Status |\n|---|---|---|\n")
+                      for where, change, status in survivors[:LIMIT]:
+                          cell = change.replace("|", "\\|")
+                          out.write(f"| `{where}` | {cell} | {status} |\n")
+                      if len(survivors) > LIMIT:
+                          out.write(f"\n{len(survivors) - LIMIT} more in the report artifact.\n")
+          # <<< mutation-summary
+          PY
+
+      - name: Upload the PIT report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-${{ github.run_id }}
+          path: ${{ inputs.working-directory }}/**/build/reports/pitest/
+          if-no-files-found: ignore
+          retention-days: 30

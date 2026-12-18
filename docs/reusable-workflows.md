@@ -1,6 +1,6 @@
 # Reusable workflows: the caller contract
 
-Platform ships 13 reusable workflows. This page lists what a caller must provide to each: the
+Platform ships 14 reusable workflows. This page lists what a caller must provide to each: the
 `permissions` it grants, the secrets and variables it passes, and a snippet to copy. Inputs, their
 types and defaults are described in the workflow files themselves (every input has a
 `description:`); this page links to them instead of repeating them.
@@ -76,8 +76,9 @@ Inputs:
 | `gradle-task` | string | `build` | Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing. The step sets PLATFORM_TEST_RETRY=detect, so a flaky test is retried once and still fails the build; -Pplatform.test.retry=off here turns that off. |
 | `verify-provenance` | boolean | `false` | Verify the artifact attestation of every Platform jar and catalog TOML the build resolved (pl.seniordeveloper in the Gradle cache), and of the POM and module metadata (platform-bom among them) from 2.1.1 on, against Platform's release.yml; Platform 1.6.0 and newer attest their jars and catalog. |
 | `lint-task` | string | empty | Optional Gradle task arguments run as a first step before gradle-task, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests; empty skips the step. |
-| `red-proof` | boolean | `false` | On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix must add or change a test class that fails on the parent. Requires full pull request history. |
+| `red-proof` | boolean | `false` | On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix that changes src/main under working-directory must add or change a test class that fails on the parent; a fix outside it is skipped. Requires full pull request history. |
 | `red-proof-tasks` | string | `test` | Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`. |
+| `test-weakening` | boolean | `true` | On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in Java, Kotlin, Groovy, JavaScript and TypeScript sources of the whole repository. It never fails the run. |
 | `gradle-cache-disabled` | boolean | `false` | When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs. |
 <!-- /docs-gen -->
 
@@ -86,7 +87,8 @@ Inputs:
 With `red-proof: true`, a pull request also runs the job `red-proof`, which proves that each `fix:` commit of the
 pull request reproduces its bug ([fix a bug test-first](runbooks/tdd-bugfix.md)). The branch is green in every
 commit, so the red of a regression test is visible only against the code it fixes. For each commit between the
-pull request's base and head whose subject starts with `fix:` (`fix(scope):` and `fix!:` included), the job:
+pull request's base and head whose subject starts with `fix:` (`fix(scope):` and `fix!:` included) the job skips a commit
+that changes nothing it could restore (a fix of the frontend, a mobile app or a test alone), and otherwise:
 
 1. takes the test classes the commit added or changed: source files under `src/<set>/{java,kotlin,groovy}/` of
    any source set but `main`, named `…Test`, `…Tests`, `…IT`, `…ITCase` or `…Spec`, the class name read from the
@@ -98,7 +100,8 @@ pull request's base and head whose subject starts with `fix:` (`fix(scope):` and
    `--continue` and `-Pplatform.test.retry=off`;
 4. reads the JUnit XML reports of those classes: at least one must report a failure or an error.
 
-It fails with [PLAT-RED-001](gates.md#plat-red-001) on a `fix:` commit without a test class,
+It fails with [PLAT-RED-001](gates.md#plat-red-001) on a `fix:` commit that changes
+`src/main` under `working-directory` without a test class,
 [PLAT-RED-002](gates.md#plat-red-002) when its tests pass on the parent and
 [PLAT-RED-003](gates.md#plat-red-003) when none of them ran there, for example because the test does not
 compile against the parent. The job summary lists each class with its result on the parent. Commits of other
@@ -117,6 +120,54 @@ jobs:
     secrets:
       gpr_token: ${{ secrets.GPR_TOKEN }}
 ```
+
+### Weakened tests
+
+On a pull request the job `test-weakening` compares the test sources of the whole repository (Java, Kotlin, Groovy,
+JavaScript and TypeScript) with the base and warns with [PLAT-TEST-001](gates.md#plat-test-001) about removed tests,
+changed assertions and disabled tests. A green suite cannot show that a test was changed to agree with the code; the
+list in the job summary tells the reviewer where to look. It never fails the run and needs no permission or secret
+beyond the `build` job's. `test-weakening: false` turns it off.
+
+## mutation.yml
+
+Runs PIT from `seniordev.quality-conventions` and lists the mutants no test noticed, per package, in the job summary.
+The full report is the artifact `mutation-report-<run id>` (30 days). Each mutant is a run of its tests, so call it
+weekly and not on pull requests, and limit it to the domain with `platform { mutation { targetPackages } }`
+([the platform block](reference.md#the-platform-block)). A score below `platform.mutation.threshold` is a warning,
+[PLAT-MUT-002](gates.md#plat-mut-002), until the caller sets `fail-on-threshold: true`; a build that does not compile
+or whose tests fail before the mutation always fails the run.
+
+- Permissions: `contents: read`, `packages: read`.
+- Secret `gpr_token` (optional): as in [backend-ci.yml](#backend-ciyml).
+- Inputs: [mutation.yml](../.github/workflows/mutation.yml).
+
+```yaml
+on:
+  schedule:
+    - cron: "0 4 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+jobs:
+  mutation:
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/mutation.yml@vX.Y.Z
+    secrets:
+      gpr_token: ${{ secrets.GPR_TOKEN }}
+```
+
+Inputs:
+
+<!-- docs-gen:inputs mutation.yml -->
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `timeout-minutes` | number | `60` | Minutes before the job is cancelled; GitHub's default is 360. Raise it for a larger set of target packages. |
+| `working-directory` | string | `backend` | Directory of the Gradle build, relative to the repository root. |
+| `java-version` | string | `27` | JDK that runs Gradle and the toolchain of the build. |
+| `gradle-task` | string | `pitest` | Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing. |
+| `fail-on-threshold` | boolean | `false` | Fail the run when the mutation score is below the threshold of the build; false reports it as a warning (PLAT-MUT-002). |
+<!-- /docs-gen -->
 
 ## frontend-ci.yml
 

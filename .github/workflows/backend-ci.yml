@@ -36,13 +36,17 @@ on:
         type: string
         default: ""
       red-proof:
-        description: "On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix must add or change a test class that fails on the parent. Requires full pull request history."
+        description: "On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix that changes src/main under working-directory must add or change a test class that fails on the parent; a fix outside it is skipped. Requires full pull request history."
         type: boolean
         default: false
       red-proof-tasks:
         description: "Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`."
         type: string
         default: "test"
+      test-weakening:
+        description: "On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in Java, Kotlin, Groovy, JavaScript and TypeScript sources of the whole repository. It never fails the run."
+        type: boolean
+        default: true
       gradle-cache-disabled:
         description: "When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs."
         type: boolean
@@ -422,6 +426,7 @@ jobs:
           # >>> red-proof
           set -euo pipefail
           top=$(git rev-parse --show-toplevel)
+          prefix=$(git rev-parse --show-prefix)
           log="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/red-proof.log"
           summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
           read -r -a tasks <<< "${RED_PROOF_TASKS:-test}"
@@ -437,6 +442,16 @@ jobs:
             [[ "$subject" =~ ^fix(\([^\)]*\))?!?: ]] || continue
             fixes=$((fixes + 1))
             short=$(git rev-parse --short "$commit")
+            # Poprawka iOS, frontendu albo samego testu nie zmienia kodu, który ten build przywraca, więc nie ma czego
+            # dowodzić. --no-renames: plik przeniesiony z src/main też jest zmianą produkcji.
+            production=0
+            restorable=0
+            while IFS= read -r path; do
+              case "$path" in
+                "$prefix"src/main/* | "$prefix"*/src/main/*) production=1; restorable=1 ;;
+                .github/workflows/*) restorable=1 ;;
+              esac
+            done < <(git diff-tree --no-commit-id --name-only -r --no-renames "$commit")
             classes=()
             while IFS= read -r path; do
               [[ "$path" =~ $source_file ]] || continue
@@ -444,6 +459,11 @@ jobs:
               name="${BASH_REMATCH[4]}"
               if [[ "$source_set" != main && "$name" =~ $test_name ]]; then classes+=("${name//\//.}"); fi
             done < <(git diff-tree --no-commit-id --name-only -r --diff-filter=AM "$commit")
+            if [ "$restorable" -eq 0 ] || { [ "$production" -eq 0 ] && [ "${#classes[@]}" -eq 0 ]; }; then
+              echo "red-proof: $short \"$subject\" changes no production code of this build, nothing to prove"
+              printf "| \`%s\` | none | no production change |\n" "$short" >> "$summary"
+              continue
+            fi
             if [ "${#classes[@]}" -eq 0 ]; then
               echo "::error title=PLAT-RED-001::[PLAT-RED-001] $short \"$subject\" adds or changes no test class, so nothing proves the bug it fixes"
               printf "| \`%s\` | none | PLAT-RED-001 |\n" "$short" >> "$summary"
@@ -494,3 +514,98 @@ jobs:
           [ "$fixes" -gt 0 ] || echo "red-proof: no fix: commit between ${BASE_SHA:0:7} and ${HEAD_SHA:0:7}, nothing to prove"
           exit "$failed"
           # <<< red-proof
+
+  # Osłabione testy: agent potrafi dopasować test do błędnego kodu, a suite zostaje zielona. Porównanie tekstowe
+  # testów z bazą PR-a; tylko ostrzeżenie (ADR-0019), bo zmiana oczekiwań bywa zamierzona i ocenia ją człowiek.
+  test-weakening:
+    name: Weakened tests
+    if: ${{ inputs.test-weakening && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Report removed, changed and disabled tests
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          # >>> test-weakening
+          import os, re, subprocess
+          from collections import Counter
+
+          LIMIT = 10
+          TEST_FILE = re.compile(r"(^|/)src/(?!main/)[^/]+/(java|kotlin|groovy)/.+\.(java|kt|groovy)$|\.(test|spec)\.[cm]?[jt]sx?$")
+          JVM_TEST = re.compile(r"@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|Property|ArchTest)\b")
+          JVM_METHOD = re.compile(r"\bfun\s+(?:`([^`]+)`|(\w+))\s*\(|\b(\w+)\s*\([^()]*\)\s*(?:throws [\w.,\s]+)?\{|\bArchRule\s+(\w+)")
+          JS_TEST = re.compile(r"\b(?:it|test)(?:\.\w+)*\(\s*(['\"`])(.+?)\1")
+          ASSERTION = re.compile(r"\b(?:assert\w*|expect\w*|verify\w*|fail)\s*\(|\bassert\b")
+          DISABLED = re.compile(r"@(?:Disabled\w*|Ignore)\b|\b(?:it|test|describe)\.(?:skip|only|todo|fixme)\b|\bx(?:it|describe)\(")
+
+          def git(*arguments):
+              return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True, errors="replace").stdout
+
+          def escape(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          def facts(text, jvm):
+              tests = Counter()
+              if jvm:
+                  for annotation in JVM_TEST.finditer(text):
+                      method = JVM_METHOD.search(text, annotation.end())
+                      if method:
+                          tests[next(filter(None, method.groups()))] += 1
+              else:
+                  tests.update(match.group(2) for match in JS_TEST.finditer(text))
+              lines = [" ".join(line.split()) for line in text.splitlines()]
+              return (
+                  tests,
+                  Counter(line for line in lines if ASSERTION.search(line)),
+                  Counter(match.group(0).rstrip("(") for match in DISABLED.finditer(text)),
+              )
+
+          base = git("merge-base", os.environ["BASE_SHA"], os.environ["HEAD_SHA"]).strip()
+          head = os.environ["HEAD_SHA"]
+          before, after = {}, {}
+          for revision, side, kind in ((base, before, "D"), (head, after, "A")):
+              # Bez wykrywania zmian nazw: test przeniesiony do innego pliku zgadza się po sumie wszystkich plików.
+              names = git("diff", "--name-only", "-z", "--no-renames", f"--diff-filter=M{kind}", base, head).split("\0")
+              for path in filter(TEST_FILE.search, names):
+                  side[path] = facts(git("show", f"{revision}:{path}"), path.endswith((".java", ".kt", ".groovy")))
+
+          def total(side, index):
+              return sum((entry[index] for entry in side.values()), Counter())
+
+          def missing(index, left, right):
+              gone = total(left, index) - total(right, index)
+              for path, entry in left.items():
+                  for item in entry[index]:
+                      if gone[item] > 0:
+                          gone[item] -= 1
+                          yield path, item
+
+          findings = [(path, "test removed or renamed", test) for path, test in missing(0, before, after)]
+          findings += [(path, "assertion removed or changed", line) for path, line in missing(1, before, after)]
+          findings += [(path, "test disabled or narrowed", marker) for path, marker in missing(2, after, before)]
+
+          for path, kind, detail in findings[:LIMIT]:
+              location = f"file={escape(path)}," if path in after else ""
+              print(f"::warning {location}title=PLAT-TEST-001::[PLAT-TEST-001] {escape(f'{kind}: {detail} ({path})')}")
+          if len(findings) > LIMIT:
+              print(f"::warning title=PLAT-TEST-001::[PLAT-TEST-001] {len(findings) - LIMIT} more; see the job summary")
+          if not findings:
+              print("test-weakening: no test of the base is removed, changed or disabled")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary and findings:
+              with open(summary, "a", encoding="utf-8") as out:
+                  out.write("## Weakened tests\n\nCheck that each change follows an approved change of behaviour.\n\n| What | Detail | File |\n|---|---|---|\n")
+                  for path, kind, detail in findings:
+                      cell = detail.replace("|", "\\|").replace("`", "'")
+                      out.write(f"| {kind} | `{cell}` | `{path}` |\n")
+          # <<< test-weakening
+          PY

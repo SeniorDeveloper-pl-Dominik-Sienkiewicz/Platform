@@ -84,6 +84,13 @@ the build passes. A canon BOM at another version still fails PLAT-DEP-002.
 **Example:** `platform.mutation.threshold=60` or `platform.mutation.threshold=0,6`.
 **Fix:** write a fraction, such as `platform.mutation.threshold=0.60`.
 
+### PLAT-MUT-002
+
+**Cause:** `mutation.yml` ran PIT and the mutation score is below `platform.mutation.threshold`. It warns;
+with `fail-on-threshold: true` it fails the run.
+**Fix:** read the survivors in the job summary or the report artifact. Add a test that fails on the change a
+survivor names, usually a boundary value or an unchecked result; do not lower the threshold to pass.
+
 ### PLAT-BOM-001
 
 **Cause:** `platform.bom.springAi` is set to something other than `true` or `false`
@@ -172,8 +179,8 @@ the file did not come from a Platform release; resolve it again from GitHub Pack
 
 ### PLAT-RED-001
 
-**Cause:** with `red-proof: true`, `backend-ci.yml` found a `fix:` commit in the pull request that adds or changes
-no test class, so nothing proves that it fixes a bug.
+**Cause:** with `red-proof: true`, `backend-ci.yml` found a `fix:` commit in the pull request that changes `src/main`
+under `working-directory` and adds or changes no test class, so nothing proves that it fixes a bug.
 **Fix:** add the regression test to the same commit ([fix a bug test-first](runbooks/tdd-bugfix.md)); a change
 that fixes no reported behaviour takes another type, such as `refactor:` or `chore:`.
 
@@ -190,6 +197,16 @@ it red before the fix.
 the context does not start, or `red-proof-tasks` does not name the task that holds the class.
 **Fix:** read the end of the Gradle log in the job; write the test against the API of the parent, or add the task
 to `red-proof-tasks`.
+
+### PLAT-TEST-001
+
+**Cause:** compared with its base, the pull request removes or renames a test, removes or changes an assertion, or
+disables or narrows a test (`@Disabled`, `@Ignore`, `.skip`, `.only`, `.todo`, `.fixme`). `backend-ci.yml` compares the text of
+the changed test files of the whole repository. It is a warning and never fails the run.
+**Fix:** check that each change follows an approved change of behaviour. If the test was changed to agree with the
+code, restore it and fix the code. `test-weakening: false` turns the job off.
+**Limit:** a moved test is matched by its name and an assertion by its line without whitespace, so a rename or an
+assertion wrapped over more lines is reported too, and a weaker mock or test setup is not.
 
 ## Deprecations
 
