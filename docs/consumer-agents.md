@@ -44,6 +44,12 @@ Run whole suites only when asked; `lint` and `format` are the default gate. A fa
   reproduces it and stays in the suite. One commit per behaviour keeps the branch green, and its body names the
   test that was red and why ([build a feature test-first](runbooks/tdd-feature.md),
   [fix a bug test-first](runbooks/tdd-bugfix.md)).
+- The process follows the risk. A local fix needs its regression test and nothing more. A new dependency, integration,
+  migration or API change starts with a short spec the owner approves before the code: the module boundaries it
+  touches, the new dependencies, the rejected options and why, and exact boundary values ("from 50" and "above 50"
+  are different rules). The pull request then maps each requirement to the test that proves it.
+- A test is never removed, disabled or loosened to make a change pass. The pull request warns about each case with
+  [PLAT-TEST-001](gates.md#plat-test-001); a changed expectation needs an approved change of behaviour.
 - Reusable workflows are called at an exact `@vX.Y.Z`, which `scripts/platform-bump.sh` moves.
   `verify-image.yml` also supports the independently pinned `@deploy-vX.Y.Z` channel. Never use `@v1` and
   never `secrets: inherit`. Grant each workflow the permissions [reusable-workflows.md](reusable-workflows.md) lists.
