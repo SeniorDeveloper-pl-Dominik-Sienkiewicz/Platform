@@ -1,6 +1,6 @@
 # Reusable workflows: the caller contract
 
-Platform ships 14 reusable workflows. This page lists what a caller must provide to each: the
+Platform ships 15 reusable workflows. This page lists what a caller must provide to each: the
 `permissions` it grants, the secrets and variables it passes, and a snippet to copy. Inputs, their
 types and defaults are described in the workflow files themselves (every input has a
 `description:`); this page links to them instead of repeating them.
@@ -78,7 +78,7 @@ Inputs:
 | `lint-task` | string | empty | Optional Gradle task arguments run as a first step before gradle-task, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests; empty skips the step. |
 | `red-proof` | boolean | `false` | On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix that changes src/main under working-directory must add or change a test class that fails on the parent; a fix outside it is skipped. Requires full pull request history. |
 | `red-proof-tasks` | string | `test` | Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`. |
-| `test-weakening` | boolean | `true` | On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in Java, Kotlin, Groovy, JavaScript and TypeScript sources of the whole repository. It never fails the run. |
+| `test-weakening` | boolean | `true` | On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in the JVM, JavaScript, TypeScript, Python and Swift tests of the whole repository. It never fails the run. |
 | `gradle-cache-disabled` | boolean | `false` | When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs. |
 <!-- /docs-gen -->
 
@@ -123,11 +123,37 @@ jobs:
 
 ### Weakened tests
 
-On a pull request the job `test-weakening` compares the test sources of the whole repository (Java, Kotlin, Groovy,
-JavaScript and TypeScript) with the base and warns with [PLAT-TEST-001](gates.md#plat-test-001) about removed tests,
-changed assertions and disabled tests. A green suite cannot show that a test was changed to agree with the code; the
-list in the job summary tells the reviewer where to look. It never fails the run and needs no permission or secret
-beyond the `build` job's. `test-weakening: false` turns it off.
+On a pull request the job `test-weakening` calls [test-weakening.yml](#test-weakeningyml) for the whole repository.
+`test-weakening: false` turns it off.
+
+## test-weakening.yml
+
+Compares the tests of a pull request with its base and warns with [PLAT-TEST-001](gates.md#plat-test-001) about
+removed tests, changed assertions and disabled tests, in JVM (Java, Kotlin, Groovy), JavaScript, TypeScript, Python
+and Swift sources. A green suite cannot show that a test was changed to agree with the code; the list in the job
+summary tells the reviewer where to look. It never fails the run. [backend-ci.yml](#backend-ciyml) runs it for its
+callers; a repository without a Platform backend calls it directly, on `pull_request`.
+
+- Permissions: `contents: read`.
+- Inputs: [test-weakening.yml](../.github/workflows/test-weakening.yml).
+
+```yaml
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test-weakening:
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/test-weakening.yml@vX.Y.Z
+```
+
+Inputs:
+
+<!-- docs-gen:inputs test-weakening.yml -->
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `timeout-minutes` | number | `5` | Minutes before the job is cancelled; GitHub's default is 360. |
+<!-- /docs-gen -->
 
 ## mutation.yml
 

@@ -44,7 +44,7 @@ on:
         type: string
         default: "test"
       test-weakening:
-        description: "On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in Java, Kotlin, Groovy, JavaScript and TypeScript sources of the whole repository. It never fails the run."
+        description: "On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in the JVM, JavaScript, TypeScript, Python and Swift tests of the whole repository. It never fails the run."
         type: boolean
         default: true
       gradle-cache-disabled:
@@ -515,97 +515,8 @@ jobs:
           exit "$failed"
           # <<< red-proof
 
-  # Osłabione testy: agent potrafi dopasować test do błędnego kodu, a suite zostaje zielona. Porównanie tekstowe
-  # testów z bazą PR-a; tylko ostrzeżenie (ADR-0019), bo zmiana oczekiwań bywa zamierzona i ocenia ją człowiek.
+  # Osłabione testy całego repo; repo bez backend-ci.yml woła ten workflow samo.
   test-weakening:
     name: Weakened tests
     if: ${{ inputs.test-weakening && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Report removed, changed and disabled tests
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          python3 - <<'PY'
-          # >>> test-weakening
-          import os, re, subprocess
-          from collections import Counter
-
-          LIMIT = 10
-          TEST_FILE = re.compile(r"(^|/)src/(?!main/)[^/]+/(java|kotlin|groovy)/.+\.(java|kt|groovy)$|\.(test|spec)\.[cm]?[jt]sx?$")
-          JVM_TEST = re.compile(r"@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|Property|ArchTest)\b")
-          JVM_METHOD = re.compile(r"\bfun\s+(?:`([^`]+)`|(\w+))\s*\(|\b(\w+)\s*\([^()]*\)\s*(?:throws [\w.,\s]+)?\{|\bArchRule\s+(\w+)")
-          JS_TEST = re.compile(r"\b(?:it|test)(?:\.\w+)*\(\s*(['\"`])(.+?)\1")
-          ASSERTION = re.compile(r"\b(?:assert\w*|expect\w*|verify\w*|fail)\s*\(|\bassert\b")
-          DISABLED = re.compile(r"@(?:Disabled\w*|Ignore)\b|\b(?:it|test|describe)\.(?:skip|only|todo|fixme)\b|\bx(?:it|describe)\(")
-
-          def git(*arguments):
-              return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True, errors="replace").stdout
-
-          def escape(text):
-              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-
-          def facts(text, jvm):
-              tests = Counter()
-              if jvm:
-                  for annotation in JVM_TEST.finditer(text):
-                      method = JVM_METHOD.search(text, annotation.end())
-                      if method:
-                          tests[next(filter(None, method.groups()))] += 1
-              else:
-                  tests.update(match.group(2) for match in JS_TEST.finditer(text))
-              lines = [" ".join(line.split()) for line in text.splitlines()]
-              return (
-                  tests,
-                  Counter(line for line in lines if ASSERTION.search(line)),
-                  Counter(match.group(0).rstrip("(") for match in DISABLED.finditer(text)),
-              )
-
-          base = git("merge-base", os.environ["BASE_SHA"], os.environ["HEAD_SHA"]).strip()
-          head = os.environ["HEAD_SHA"]
-          before, after = {}, {}
-          for revision, side, kind in ((base, before, "D"), (head, after, "A")):
-              # Bez wykrywania zmian nazw: test przeniesiony do innego pliku zgadza się po sumie wszystkich plików.
-              names = git("diff", "--name-only", "-z", "--no-renames", f"--diff-filter=M{kind}", base, head).split("\0")
-              for path in filter(TEST_FILE.search, names):
-                  side[path] = facts(git("show", f"{revision}:{path}"), path.endswith((".java", ".kt", ".groovy")))
-
-          def total(side, index):
-              return sum((entry[index] for entry in side.values()), Counter())
-
-          def missing(index, left, right):
-              gone = total(left, index) - total(right, index)
-              for path, entry in left.items():
-                  for item in entry[index]:
-                      if gone[item] > 0:
-                          gone[item] -= 1
-                          yield path, item
-
-          findings = [(path, "test removed or renamed", test) for path, test in missing(0, before, after)]
-          findings += [(path, "assertion removed or changed", line) for path, line in missing(1, before, after)]
-          findings += [(path, "test disabled or narrowed", marker) for path, marker in missing(2, after, before)]
-
-          for path, kind, detail in findings[:LIMIT]:
-              location = f"file={escape(path)}," if path in after else ""
-              print(f"::warning {location}title=PLAT-TEST-001::[PLAT-TEST-001] {escape(f'{kind}: {detail} ({path})')}")
-          if len(findings) > LIMIT:
-              print(f"::warning title=PLAT-TEST-001::[PLAT-TEST-001] {len(findings) - LIMIT} more; see the job summary")
-          if not findings:
-              print("test-weakening: no test of the base is removed, changed or disabled")
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary and findings:
-              with open(summary, "a", encoding="utf-8") as out:
-                  out.write("## Weakened tests\n\nCheck that each change follows an approved change of behaviour.\n\n| What | Detail | File |\n|---|---|---|\n")
-                  for path, kind, detail in findings:
-                      cell = detail.replace("|", "\\|").replace("`", "'")
-                      out.write(f"| {kind} | `{cell}` | `{path}` |\n")
-          # <<< test-weakening
-          PY
+    uses: ./.github/workflows/test-weakening.yml

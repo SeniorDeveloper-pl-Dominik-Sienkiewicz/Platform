@@ -201,10 +201,10 @@ to `red-proof-tasks`.
 ### PLAT-TEST-001
 
 **Cause:** compared with its base, the pull request removes or renames a test, removes or changes an assertion, or
-disables or narrows a test (`@Disabled`, `@Ignore`, `.skip`, `.only`, `.todo`, `.fixme`). `backend-ci.yml` compares the text of
-the changed test files of the whole repository. It is a warning and never fails the run.
+disables or narrows a test (`@Disabled`, `.skip`, `.only`, `pytest.mark.skip`, `XCTSkip` and the like). `test-weakening.yml`, which
+`backend-ci.yml` calls, compares the text of the changed test files of the whole repository. It is a warning and never fails the run.
 **Fix:** check that each change follows an approved change of behaviour. If the test was changed to agree with the
-code, restore it and fix the code. `test-weakening: false` turns the job off.
+code, restore it and fix the code. `test-weakening: false` on `backend-ci.yml` turns the job off.
 **Limit:** a moved test is matched by its name and an assertion by its line without whitespace, so a rename or an
 assertion wrapped over more lines is reported too, and a weaker mock or test setup is not.
 

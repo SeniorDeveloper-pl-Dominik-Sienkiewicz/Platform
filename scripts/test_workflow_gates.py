@@ -160,7 +160,7 @@ class TestWeakeningTest(GateTest):
     def report(self, files: dict[str, str | None]) -> str:
         head = self.repository.commit("feat: change", files)
         result = subprocess.run(
-            [sys.executable, "-I", "-c", block("backend-ci.yml", "test-weakening")],
+            [sys.executable, "-I", "-c", block("test-weakening.yml", "test-weakening")],
             cwd=self.repository.root,
             env=self.environment(self.base, head),
             capture_output=True,
@@ -196,6 +196,22 @@ class TestWeakeningTest(GateTest):
 
     def test_skipped_typescript_test_is_reported(self) -> None:
         self.assertIn("it.skip", self.report({"web/price.test.ts": "it.skip('adds', () => {\n  expect(add(1)).toBe(2);\n});\n"}))
+
+    def test_python_tests_are_compared(self) -> None:
+        source = "def test_total():\n    assert total(1) == 2\n\n\ndef test_empty():\n    with pytest.raises(ValueError):\n        total()\n"
+        self.base = self.repository.commit("feat: python", {"tests/test_total.py": source})
+        weaker = "@pytest.mark.skip\ndef test_total():\n    assert total(1) == 2\n"
+        output = self.report({"tests/test_total.py": weaker})
+        self.assertIn("test_empty", output)
+        self.assertIn("pytest.raises", output)
+        self.assertIn("pytest.mark.skip", output)
+
+    def test_swift_tests_are_compared(self) -> None:
+        source = "func testTotal() {\n  XCTAssertEqual(total(1), 2)\n}\n@Test func empty() {\n  #expect(total() == 0)\n}\n"
+        self.base = self.repository.commit("feat: swift", {"AppTests/TotalTests.swift": source})
+        output = self.report({"AppTests/TotalTests.swift": "func testTotal() throws {\n  throw XCTSkip()\n}\n"})
+        for expected in ("empty", "XCTAssertEqual(total(1), 2)", "#expect(total() == 0)", "XCTSkip"):
+            self.assertIn(expected, output)
 
     def test_production_code_is_ignored(self) -> None:
         self.assertNotIn("PLAT-TEST-001", self.report({"backend/src/main/java/app/Price.java": "class Price { void assertValid() {} }"}))
