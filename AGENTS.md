@@ -42,7 +42,8 @@ consumer's `AGENTS.md`.
 - Platform maintenance commands live in `scripts/`.
 - Gate: `./gradlew lint` and `./gradlew format` in the module you touched, `shellcheck` and `actionlint`
   for scripts and workflows; tests only when asked. A gate failure names its code (`docs/gates.md`).
-- Every bug fix starts with a regression test; an existing test changes only with the owner's approval.
+- Every bug fix starts with a regression test; an existing test changes only with the owner's approval. Add a test
+  only for a rule or a named cost of failure ([what deserves a test](docs/engineering-with-agents.md#what-deserves-a-test)).
 - Releases: run `./scripts/release.sh` on a clean, synchronized `main`. Use `./scripts/release.sh "<conventional commit>" X.Y.Z` for an explicit version. See
   `RELEASING.md` and `docs/runbooks/cut-release.md`.
 - Work in a worktree under `.worktrees/` on `<type>/<description>-YYYY-MM-DD`; the owner integrates with
@@ -76,6 +77,10 @@ Read the shared stack in the release's [JVM catalog](https://github.com/SeniorDe
   run tests only when asked.
 - Write the test before the code: run only that test (`--tests <Class>`) to see it red in its assertion, then
   green; run whole suites only when asked. A bug fix starts with a test that reproduces it, in one `fix:` commit.
+- Test a business rule, calculation, boundary or what a user can do; test a technical concern only with a named cost
+  of failure (security, data loss, money, concurrency, an external contract, a bug that happened). Never test styling,
+  the text of source or configuration files, framework wiring, getters, plain forwarding or the same generic 400 on
+  every endpoint. One rule has one test, at the lowest level that proves it; a change without a rule needs no new test.
 - Size the process to the risk: a local fix needs its test; a new dependency, integration, migration or API change
   needs a short spec the owner approves before the code (module boundaries, new dependencies, rejected options and
   exact boundary values, such as "from 50" or "above 50").
