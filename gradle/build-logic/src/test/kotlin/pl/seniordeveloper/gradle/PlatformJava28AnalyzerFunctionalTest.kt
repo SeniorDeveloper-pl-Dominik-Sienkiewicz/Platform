@@ -26,12 +26,6 @@ class PlatformJava28AnalyzerFunctionalTest {
 			    val classpath = configurations.named("jacocoAnt")
 			    doLast { println("JACOCO_CLASSPATH:" + classpath.get().asPath) }
 			}
-			tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
-			    reports.create("xml") {
-			        required.set(true)
-			        outputLocation.set(layout.buildDirectory.file("reports/spotbugs/main.xml"))
-			    }
-			}
 			""".trimIndent(),
 		)
 		val compiled = consumer.runner("classes", "jacocoClasspath", "--no-configuration-cache").build()

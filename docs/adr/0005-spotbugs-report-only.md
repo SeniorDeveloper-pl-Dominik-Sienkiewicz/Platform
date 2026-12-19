@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-10-18
+Accepted — 2026-10-18. Amended 2026-12-19: the report leaves `check` and runs weekly.
 
 ## Context
 
@@ -31,12 +31,20 @@ entry, per [ADR-0002](0002-release-and-versioning-contract.md). A consumer may o
 with `platform { staticAnalysis { failOnBugs.set(true) } }`, the typed knob of the conventions; the older
 `spotbugs { ignoreFailures.set(false) }` still works.
 
+While it is report-only, SpotBugs is not part of `check`. The task `spotbugs` runs it on every source
+set, and consumers call the reusable workflow `spotbugs.yml` weekly. A SpotBugs task that fails the
+build (`failOnBugs`, or `ignoreFailures = false`) stays on `check`. The reason is cost: in one consumer's
+CI the report took up to 11 of the 28 minutes of the backend job and could not stop a change.
+
 ## Consequences
 
 - (+) The exit is measurable, and its first half is checked automatically.
 - (+) A future toolchain move that breaks SpotBugs shows up in Platform's build, before any
   consumer bumps.
-- (−) Until criterion 2 holds, SpotBugs findings are advisory and can accumulate.
+- (+) A pull request does not wait for a report that cannot fail it.
+- (−) Until criterion 2 holds, SpotBugs findings are advisory and can accumulate, and a new one shows up
+  within a week instead of on the pull request.
+- (−) A consumer without a caller of `spotbugs.yml` gets no report.
 
 ## Revisit when
 

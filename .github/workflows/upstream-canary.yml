@@ -140,7 +140,7 @@ jobs:
           app="$RUNNER_TEMP/java-library"
           cp -R templates/jvm/java-library "$app"
           cd "$app"
-          ./gradlew --no-daemon build -PplatformRepository="file://$repo" -Pplatform.toolchain.override="$NEXT" \
+          ./gradlew --no-daemon build spotbugs -PplatformRepository="file://$repo" -Pplatform.toolchain.override="$NEXT" \
             --init-script "$init" -PcanaryCheckstyleJava="$CANON" 2>&1 \
             | tee "$BUILD_LOG"
           # <<< next-jdk-starter-build

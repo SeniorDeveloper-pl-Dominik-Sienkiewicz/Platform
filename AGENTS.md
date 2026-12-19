@@ -31,7 +31,7 @@ consumer's `AGENTS.md`.
    the packages of the canon in consumers.
 3. A convention plugin adds no business dependency (security, jOOQ, AI models); consumers declare those.
 4. `seniordev.spring-modulith-conventions` does not apply the Spring Boot plugin.
-5. SpotBugs stays report-only until both criteria of `docs/adr/0005-spotbugs-report-only.md` hold.
+5. SpotBugs stays report-only and outside `check` until both criteria of `docs/adr/0005-spotbugs-report-only.md` hold.
 6. Sonar lives in `seniordev.quality-conventions` and runs from the root project only.
 7. Overrides above a BOM are a last resort, each with its removal condition (`docs/adr/0008-overrides-are-a-last-resort.md`).
 8. After changing what a Platform module resolves, run `scripts/write-verification-metadata.sh`.

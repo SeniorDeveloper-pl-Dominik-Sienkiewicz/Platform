@@ -19,7 +19,7 @@ class PlatformConsumerFunctionalTest {
 	@Test
 	fun `published conventions run the consumer CI build on a pure Java consumer`() {
 		val consumer = ConsumerFixture(directory, "java-library")
-		val result = consumer.runner("lint", "build", "cyclonedxBom", "pitest").build()
+		val result = consumer.runner("lint", "build", "spotbugs", "cyclonedxBom", "pitest").build()
 
 		assertSucceeded(result, ":lint", ":test", ":pitest", *CONSUMER_GATES)
 		assertAnalyzersReadTheBytecode(result)
@@ -52,7 +52,7 @@ class PlatformConsumerFunctionalTest {
 		buildScript.writeText("import java.time.Duration\n\n" + buildScript.readText())
 		consumer.appendToBuildScript(SMOKE_START_BOOT_JAR)
 
-		val result = consumer.runner("lint", "build", "cyclonedxBom", "smokeStartBootJar").build()
+		val result = consumer.runner("lint", "build", "spotbugs", "cyclonedxBom", "smokeStartBootJar").build()
 
 		assertSucceeded(result, ":lint", ":test", ":integrationTest", ":bootJar", ":smokeStartBootJar", *CONSUMER_GATES)
 		assertAnalyzersReadTheBytecode(result)
@@ -162,7 +162,7 @@ class PlatformConsumerFunctionalTest {
 	private companion object {
 		val EXECUTED = setOf(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE, TaskOutcome.FROM_CACHE)
 
-		/** Bramki, które `build` konsumenta uruchamia w backend-ci.yml, plus SBOM ze security-scan.yml. */
+		/** Bramki `build` konsumenta z backend-ci.yml, raport ze spotbugs.yml i SBOM ze security-scan.yml. */
 		val CONSUMER_GATES =
 			arrayOf(
 				":platformDependencyCheck",
