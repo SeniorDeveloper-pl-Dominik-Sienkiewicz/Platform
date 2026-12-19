@@ -44,6 +44,29 @@ the pull request, and the scheduled [`mutation.yml`](reusable-workflows.md#mutat
 domain no test notices. The [incident notes](notes/) show the pattern: each
 names the guard that now prevents the problem from coming back.
 
+## What deserves a test
+
+Test-first does not mean a test for every class, method or line. A test pays for itself only when it fails because
+something that matters broke, so name the rule before writing it.
+
+| Write a test for | Do not write a test for |
+|---|---|
+| a business rule, calculation, threshold, boundary value or state transition | CSS classes, colours, layout, DOM structure, wording that carries no rule |
+| what a user sees or can do because of that rule | the text or structure of source, configuration or documentation, when a compiler, linter, schema or architecture rule can hold it |
+| security, privacy, data loss, money, concurrency | the framework, the language or a constant: wiring, getters, records, annotations, internal null guards |
+| the contract with an external system, a database or a published API | plain forwarding: a mock returns a value and the test expects it back |
+| a bug that happened | the same generic failure on every endpoint; prove it once, where the shared handling lives |
+
+One rule has one test, at the lowest level that can prove it. A higher level covers only what the lower one cannot,
+such as the wiring of the main path. Cases that differ only in data are one parameterized test. A missed coverage
+threshold is a reason to find the untested rule, not to add tests that execute lines. A change without such a rule
+(a rename, styling, a dependency bump) needs no new test.
+
+In a library such as Platform the published behaviour is the business rule: what a gate accepts and refuses, what a
+script writes, what a plugin configures for a consumer.
+
+These rules govern new tests. Existing ones are removed only with the owner's approval, as a change of its own.
+
 ## Human review and a clean history
 
 The owner reviews every change before it reaches `main`, and decisions with real trade-offs are put to the

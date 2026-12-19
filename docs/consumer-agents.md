@@ -44,6 +44,9 @@ Run whole suites only when asked; `lint` and `format` are the default gate. A fa
   reproduces it and stays in the suite. One commit per behaviour keeps the branch green, and its body names the
   test that was red and why ([build a feature test-first](runbooks/tdd-feature.md),
   [fix a bug test-first](runbooks/tdd-bugfix.md)).
+- A test protects a business rule, or a technical concern with a named cost of failure. Styling, source text,
+  framework wiring, plain forwarding and repeated generic validation get none
+  ([what deserves a test](engineering-with-agents.md#what-deserves-a-test)).
 - The process follows the risk. A local fix needs its regression test and nothing more. A new dependency, integration,
   migration or API change starts with a short spec the owner approves before the code: the module boundaries it
   touches, the new dependencies, the rejected options and why, and exact boundary values ("from 50" and "above 50"
