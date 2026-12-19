@@ -299,7 +299,10 @@ class-file major 72. `PlatformJava28AnalyzerFunctionalTest` compiles the Java-li
 regular toolchain and changes its class-file major to 72, then checks JaCoCo instrumentation and
 analysis with the consumer's isolated tool classpath and runs SpotBugs against that class. It catches
 the parser regression without requiring an EA JDK in the normal suite; it does not establish runtime
-or preview-feature compatibility. The canary remains the check of the actual EA toolchain.
+or preview-feature compatibility. The canary remains the check of the actual EA toolchain. It scans
+the starter build log for both `Unsupported class file major version` and
+`java.lang.UnsupportedClassVersionError`, including failures reported by report-only tools. A missing
+or empty build log after a successful build also fails the canary.
 
 One exception keeps the canary measuring Platform rather than a known Gradle defect: Checkstyle runs on
 the canon toolchain there. Java 28-ea+24 rejects the `ReflectionFactory` call with which Gradle 9.8.2 rebuilds the

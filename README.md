@@ -458,8 +458,8 @@ Node range in `engines`. CI runs the frontend workspace on Node 22.22.2 and 26. 
 are in the [compatibility matrix](docs/compatibility.md). Every Monday `upstream-canary.yml` builds a
 starter on the current Gradle release candidate and watches for an `eclipse-temurin` image of the
 toolchain; each finding opens or updates one issue, and its next-JDK leg builds the starter on an early-access
-toolchain and fails when a tool cannot read its bytecode, report-only SpotBugs included. The catalog pins
-JaCoCo 0.8.16 (Java 27 support and experimental Java 28 support) and SpotBugs 4.10.5 (ASM 9.11).
+toolchain and fails when a tool cannot read its bytecode, report-only SpotBugs included, or when a successful
+build log is missing or empty. The catalog pins JaCoCo 0.8.16 (Java 27 support and experimental Java 28 support) and SpotBugs 4.10.5 (ASM 9.11).
 `PlatformJava28AnalyzerFunctionalTest` checks instrumentation and analysis of class-file major 72 on
 the regular JDK 27 test host; the canary checks the actual early-access toolchain.
 

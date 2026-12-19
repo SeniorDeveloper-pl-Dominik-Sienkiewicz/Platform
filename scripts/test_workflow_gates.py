@@ -244,5 +244,64 @@ class MutationSummaryTest(GateTest):
         self.assertIn("No PIT report", self.summarise())
 
 
+class NextJdkBytecodeTest(unittest.TestCase):
+    def scan(self, log: str | None, build: str = "success") -> tuple[subprocess.CompletedProcess[str], str]:
+        with tempfile.TemporaryDirectory() as directory:
+            build_log = Path(directory) / "build.log"
+            output = Path(directory) / "output"
+            output.touch()
+            if log is not None:
+                build_log.write_text(log, encoding="utf-8")
+            result = subprocess.run(
+                ["bash", "-c", block("upstream-canary.yml", "scan-unread-bytecode")],
+                env=os.environ | {
+                    "BUILD_LOG": str(build_log),
+                    "GITHUB_OUTPUT": str(output),
+                    "NEXT": "28",
+                    "BUILD": build,
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            return result, output.read_text(encoding="utf-8")
+
+    def test_incompatible_bytecode_fails_and_identifies_tools(self) -> None:
+        for diagnostic in (
+            "java.lang.IllegalArgumentException: Unsupported class file major version 72",
+            "java.lang.UnsupportedClassVersionError: Example has been compiled by a more recent "
+            "version of the Java Runtime (class file version 72.0)",
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                result, output = self.scan(
+                    f"{diagnostic}\n    at org.jacoco.core.instr.Instrumenter.instrument(Instrumenter.java:1)\n"
+                    f"{diagnostic}\n    at edu.umd.cs.findbugs.FindBugs2.execute(FindBugs2.java:1)\n"
+                    f"{diagnostic}\n    at example.OtherTool.read(OtherTool.java:1)\n"
+                    "BUILD SUCCESSFUL\n"
+                )
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("tools=JaCoCo, SpotBugs, an unidentified tool\n", output)
+
+    def test_missing_or_empty_log_fails_after_successful_build(self) -> None:
+        for log in (None, ""):
+            with self.subTest(log=log):
+                result, output = self.scan(log)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("log_missing=true\n", output)
+                self.assertIn("build log", result.stdout)
+
+    def test_missing_or_empty_log_after_failed_build_leaves_original_failure(self) -> None:
+        for log in (None, ""):
+            with self.subTest(log=log):
+                result, output = self.scan(log, build="failure")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn("log_missing=true", output)
+
+    def test_clean_build_log_passes(self) -> None:
+        result, output = self.scan("BUILD SUCCESSFUL\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("tools=\n", output)
+
+
 if __name__ == "__main__":
     unittest.main()
