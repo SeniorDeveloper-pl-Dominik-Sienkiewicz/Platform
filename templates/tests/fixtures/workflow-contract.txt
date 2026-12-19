@@ -149,6 +149,13 @@ semgrep.yml input timeout-minutes type=number default=10
 semgrep.yml input config type=string default="p/default p/secrets p/java p/javascript p/typescript p/dockerfile p/github-actions"
 semgrep.yml input semgrep-version type=string default="1.168.0"
 semgrep.yml permissions contents: read
+spotbugs.yml input timeout-minutes type=number default=30
+spotbugs.yml input working-directory type=string default=backend
+spotbugs.yml input java-version type=string default="27"
+spotbugs.yml input gradle-task type=string default="spotbugs"
+spotbugs.yml secret gpr_token required=false
+spotbugs.yml permissions contents: read
+spotbugs.yml permissions packages: read
 test-weakening.yml input timeout-minutes type=number default=5
 test-weakening.yml permissions contents: read
 verify-image.yml input image type=string required=true

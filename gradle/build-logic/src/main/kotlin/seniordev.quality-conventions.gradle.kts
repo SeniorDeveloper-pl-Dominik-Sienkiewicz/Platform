@@ -3,7 +3,7 @@
  * -----------------------------
  * "Deep quality" — narzędzia, które budują sygnał dojrzałości (security/FinTech positioning):
  *   - PIT (mutation testing) — realna jakość testów, nie tylko pokrycie
- *   - SpotBugs — analiza statyczna (report-only do kryteriów wyjścia z docs/adr/0005-spotbugs-report-only.md)
+ *   - SpotBugs — analiza statyczna: task `spotbugs`, w `check` tylko z failOnBugs (docs/adr/0005-spotbugs-report-only.md)
  *   - CycloneDX — SBOM (./gradlew cyclonedxBom) jako artefakt release
  *
  * targetClasses dla PIT: `platform { mutation { targetPackages.add("pl.seniordeveloper.example") } }` (N-DX-15),
@@ -120,8 +120,26 @@ spotbugs {
 	excludeFilter.set(layout.buildDirectory.file("platform-config/spotbugs/spotbugs-exclude.xml"))
 }
 
-tasks.withType<SpotBugsTask>().configureEach {
+val spotbugsTasks = tasks.withType<SpotBugsTask>()
+spotbugsTasks.configureEach {
 	dependsOn(extractSpotbugsConfig)
+	// XML zbiera spotbugs.yml. Z włączonym raportem SpotBugs nie wypisuje znalezisk, więc task, który failuje build,
+	// zostaje przy konsoli.
+	val task = this
+	reports.maybeCreate("xml").required.set(provider { task.ignoreFailures })
+}
+
+tasks.register("spotbugs") {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Runs SpotBugs on every source set; report-only unless staticAnalysis.failOnBugs is set."
+	dependsOn(spotbugsTasks)
+}
+
+// Plugin SpotBugs wpina w `check` każdy swój task. Sam raport nikogo nie zatrzymuje, a na dużym kodzie trwa minuty,
+// więc w `check` zostają tylko taski, które failują build; resztę woła co tydzień spotbugs.yml (ADR-0005).
+tasks.named("check") {
+	setDependsOn(dependsOn.filterNot { it is TaskCollection<*> && it.isNotEmpty() && it.toList().all { task -> task is SpotBugsTask } })
+	dependsOn(provider { spotbugsTasks.filter { !it.ignoreFailures } })
 }
 
 // ===== SonarCloud (opt-in) =====

@@ -19,6 +19,9 @@ repositories { mavenCentral() }
 // Ostrzeżenie Javadoc wywala `build` w ci.yml, więc wychodzi na PR-ze, nie dopiero przy publikacji javadocJar z taga.
 tasks.javadoc { (options as CoreJavadocOptions).addBooleanOption("Werror", true) }
 
+// Kod wydawany konsumentom: raport SpotBugs w każdym buildzie modułu, nie tylko co tydzień.
+tasks.check { dependsOn("spotbugs") }
+
 // quality-conventions jak u konsumenta (zasada 8); PIT tylko na pakietach modułu.
 pitest {
 	targetClasses.set(listOf("pl.seniordeveloper.platform.ratelimit.*"))

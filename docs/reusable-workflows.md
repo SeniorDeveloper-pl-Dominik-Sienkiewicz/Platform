@@ -1,6 +1,6 @@
 # Reusable workflows: the caller contract
 
-Platform ships 15 reusable workflows. This page lists what a caller must provide to each: the
+Platform ships 16 reusable workflows. This page lists what a caller must provide to each: the
 `permissions` it grants, the secrets and variables it passes, and a snippet to copy. Inputs, their
 types and defaults are described in the workflow files themselves (every input has a
 `description:`); this page links to them instead of repeating them.
@@ -193,6 +193,43 @@ Inputs:
 | `java-version` | string | `27` | JDK that runs Gradle and the toolchain of the build. |
 | `gradle-task` | string | `pitest` | Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing. |
 | `fail-on-threshold` | boolean | `false` | Fail the run when the mutation score is below the threshold of the build; false reports it as a warning (PLAT-MUT-002). |
+<!-- /docs-gen -->
+
+## spotbugs.yml
+
+Runs SpotBugs from `seniordev.quality-conventions` on every source set and lists the number of findings per module in
+the job summary. The full reports are the artifact `spotbugs-reports-<run id>` (30 days). Findings never fail the run
+while SpotBugs is report-only ([ADR-0005](adr/0005-spotbugs-report-only.md)), so call it weekly and not on pull
+requests. A build with `platform { staticAnalysis { failOnBugs.set(true) } }` runs SpotBugs on `check` and needs no caller.
+
+- Permissions: `contents: read`, `packages: read`.
+- Secret `gpr_token` (optional): as in [backend-ci.yml](#backend-ciyml).
+- Inputs: [spotbugs.yml](../.github/workflows/spotbugs.yml).
+
+```yaml
+on:
+  schedule:
+    - cron: "0 5 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+jobs:
+  spotbugs:
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/spotbugs.yml@vX.Y.Z
+    secrets:
+      gpr_token: ${{ secrets.GPR_TOKEN }}
+```
+
+Inputs:
+
+<!-- docs-gen:inputs spotbugs.yml -->
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `timeout-minutes` | number | `30` | Minutes before the job is cancelled; GitHub's default is 360. Raise it for a larger code base. |
+| `working-directory` | string | `backend` | Directory of the Gradle build, relative to the repository root. |
+| `java-version` | string | `27` | JDK that runs Gradle and the toolchain of the build. |
+| `gradle-task` | string | `spotbugs` | Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing. |
 <!-- /docs-gen -->
 
 ## frontend-ci.yml

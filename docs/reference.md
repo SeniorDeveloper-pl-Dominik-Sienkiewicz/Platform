@@ -106,7 +106,7 @@ platform {
 | `sonar.projectKey` | the SonarQube Cloud project key of the analysis | `sonarProjectKey`, then `DominikSienkiewicz_<rootProject.name>` |
 | `mutation.targetPackages` | the packages PIT mutates, each with its subpackages | PIT's default, `<group>.*` |
 | `mutation.threshold` | minimum mutation score of `pitest`, a decimal between 0 and 1, rounded up to a whole percent for PIT's `mutationThreshold` ([PLAT-MUT-001](gates.md#plat-mut-001) otherwise) | `platform.mutation.threshold`, then no threshold |
-| `staticAnalysis.failOnBugs` | `true` makes SpotBugs findings fail the build | `false`, report-only ([ADR-0005](adr/0005-spotbugs-report-only.md)) |
+| `staticAnalysis.failOnBugs` | `true` makes SpotBugs findings fail the build and puts SpotBugs on `check` | `false`, report-only and outside `check` ([ADR-0005](adr/0005-spotbugs-report-only.md)) |
 
 ## seniordev.quality-conventions
 
@@ -115,7 +115,7 @@ Source: [`seniordev.quality-conventions.gradle.kts`](../gradle/build-logic/src/m
 | Task or setting | On `check` | Knob | Default |
 |---|---|---|---|
 | `pitest` | no | `platform { mutation { targetPackages; threshold } }`, `platform.mutation.threshold`, or `pitest { targetClasses.set(listOf("com.example.*")) }` | the plugin's default, the project's `group` followed by `.*`; PIT 1.30.0, JUnit 5 plugin 1.2.3 |
-| `spotbugsMain`, `spotbugsTest` | yes, report-only | `platform { staticAnalysis { failOnBugs.set(true) } }`, or `spotbugs { ignoreFailures.set(false) }` | findings are reported, not failed ([ADR-0005](adr/0005-spotbugs-report-only.md)) |
+| `spotbugs` (all source sets), `spotbugsMain`, `spotbugsTest` | only when findings fail the build | `platform { staticAnalysis { failOnBugs.set(true) } }`, or `spotbugs { ignoreFailures.set(false) }` | findings are reported, not failed, weekly by [`spotbugs.yml`](reusable-workflows.md#spotbugsyml) ([ADR-0005](adr/0005-spotbugs-report-only.md)) |
 | `cyclonedxBom` | no | none | an SBOM of `runtimeClasspath` only, the input of `security-scan.yml` |
 | `sonar` | no | `platform { sonar { projectKey } }`, `sonarProjectKey` | organisation `dominiksienkiewicz`, coverage from `jacocoTestReport`; only in the root project |
 

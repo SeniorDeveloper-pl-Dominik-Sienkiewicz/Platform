@@ -241,53 +241,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Raporty SpotBugs do zbioru pomiarów ADR-0005 (report-only do czasu spełnienia kryterium 2).
-      - name: Upload SpotBugs reports
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: spotbugs-reports-${{ github.run_id }}
-          path: ${{ inputs.working-directory }}/**/build/reports/spotbugs/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Summarise SpotBugs findings
-        if: ${{ !cancelled() }}
-        env:
-          WORKDIR: ${{ inputs.working-directory }}
-        run: |
-          python3 - <<'PY'
-          import glob, os
-          import xml.etree.ElementTree as ET
-
-          workdir = os.environ.get("WORKDIR", ".")
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          pattern = os.path.join(workdir, "**", "build", "reports", "spotbugs", "*.xml")
-          reports = sorted(glob.glob(pattern, recursive=True))
-          if not reports or not summary:
-              raise SystemExit(0)
-
-          rows = []
-          for path in reports:
-              try:
-                  root = ET.parse(path).getroot()
-                  count = len(root.findall(".//BugInstance"))
-              except ET.ParseError:
-                  count = -1
-              rel = os.path.relpath(path, workdir)
-              parts = rel.split(os.sep)
-              idx = parts.index("build") if "build" in parts else 0
-              module = ":".join(parts[:idx]) or ":"
-              report_name = os.path.basename(path)
-              rows.append((module, report_name, count))
-
-          with open(summary, "a", encoding="utf-8") as out:
-              out.write("\n### SpotBugs findings\n\n| Module | Report | Findings |\n|---|---|---|\n")
-              for module, report_name, count in rows:
-                  val = "parse error" if count < 0 else str(count)
-                  out.write(f"| `{module}` | `{report_name}` | {val} |\n")
-          PY
-
       # Zwięzły obraz porażki bez pobierania artefaktu (widać go w `gh run view`): nieudane testy i naruszenia
       # Checkstyle ze wszystkich modułów jako adnotacje (z limitem poniżej progu GitHuba) i tabela w podsumowaniu
       # joba, plus sekcja „What went wrong” Gradle. Tylko python3 z runnera.

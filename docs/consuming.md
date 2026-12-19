@@ -170,7 +170,7 @@ Start from [`templates/jvm/java-library`](../templates/jvm/java-library) for a p
 library or [`templates/jvm/spring-app`](../templates/jvm/spring-app) for a minimal
 Spring application. These are the inputs to `PlatformConsumerFunctionalTest`, which
 publishes the current plugins and catalog to an isolated local Maven repository and
-then runs the consumer CI entry point through Gradle TestKit: `build cyclonedxBom`, plus
+then runs the consumer CI entry point through Gradle TestKit: `build spotbugs cyclonedxBom`, plus
 `pitest` for the library, with Checkstyle, Spotless, SpotBugs, JaCoCo and the platform gates
 included. The Spring check also starts the packaged `bootJar` from its own classpath, so a
 dependency missing only at runtime fails it. No database is needed.
@@ -505,6 +505,12 @@ mutation score and passes, as before. `platform.mutation.threshold=0.60` in `gra
 `platform { mutation { threshold.set("0.60".toBigDecimal()) } }`, which wins over the property, makes `pitest`
 fail below that score. It is a decimal between 0 and 1, rounded up to a whole percent for PIT; any other value
 fails with [PLAT-MUT-001](gates.md#plat-mut-001) ([reference](reference.md#the-platform-block)).
+
+## SpotBugs report
+
+SpotBugs is report-only, so it is not part of `check`: run `./gradlew spotbugs` on demand, or weekly with the
+reusable [`spotbugs.yml`](reusable-workflows.md#spotbugsyml). `platform { staticAnalysis { failOnBugs.set(true) } }`
+makes its findings fail the build and puts it back on `check`.
 
 ## Test-first workflow
 

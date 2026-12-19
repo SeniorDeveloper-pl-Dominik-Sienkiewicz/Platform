@@ -1,0 +1,114 @@
+name: SpotBugs (reusable)
+
+# Raport SpotBugs z seniordev.quality-conventions dla wszystkich source setów. Report-only (ADR-0005), więc stoi poza
+# `check`: na dużym kodzie trwa minuty, a żadnego buildu nie zatrzymuje. Wołaj z harmonogramu, nie z PR-a.
+# Kontrakt callera: docs/reusable-workflows.md.
+on:
+  workflow_call:
+    inputs:
+      timeout-minutes:
+        description: "Minutes before the job is cancelled; GitHub's default is 360. Raise it for a larger code base."
+        type: number
+        default: 30
+      working-directory:
+        description: "Directory of the Gradle build, relative to the repository root."
+        type: string
+        default: backend
+      java-version:
+        description: "JDK that runs Gradle and the toolchain of the build."
+        type: string
+        default: "27"
+      gradle-task:
+        description: "Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing."
+        type: string
+        default: "spotbugs"
+    secrets:
+      gpr_token:
+        description: "Classic PAT with read:packages for Platform's GitHub Packages. Without it the caller's automatic GITHUB_TOKEN is used, which needs packages: read and access to Platform's packages."
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  spotbugs:
+    name: SpotBugs report
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: jdk
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Toolchain z setup-java, nie z Foojay (jak w backend-ci.yml).
+      - name: Expose the toolchain JDK to Gradle
+        env:
+          TOOLCHAIN_JDK: ${{ steps.jdk.outputs.path }}
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+          echo "org.gradle.java.installations.paths=$TOOLCHAIN_JDK" >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+
+      - name: Run SpotBugs
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          GRADLE_TASK: ${{ inputs.gradle-task }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.gpr_token || secrets.GITHUB_TOKEN }}
+        run: |
+          read -r -a gradle_tasks <<< "$GRADLE_TASK"
+          ./gradlew "${gradle_tasks[@]}" --no-daemon --stacktrace
+
+      - name: Upload SpotBugs reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spotbugs-reports-${{ github.run_id }}
+          path: ${{ inputs.working-directory }}/**/build/reports/spotbugs/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Summarise SpotBugs findings
+        if: ${{ !cancelled() }}
+        env:
+          WORKDIR: ${{ inputs.working-directory }}
+        run: |
+          python3 - <<'PY'
+          import glob, os
+          import xml.etree.ElementTree as ET
+
+          workdir = os.environ.get("WORKDIR", ".")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          pattern = os.path.join(workdir, "**", "build", "reports", "spotbugs", "*.xml")
+          reports = sorted(glob.glob(pattern, recursive=True))
+          if not reports or not summary:
+              raise SystemExit(0)
+
+          rows = []
+          for path in reports:
+              try:
+                  root = ET.parse(path).getroot()
+                  count = len(root.findall(".//BugInstance"))
+              except ET.ParseError:
+                  count = -1
+              rel = os.path.relpath(path, workdir)
+              parts = rel.split(os.sep)
+              idx = parts.index("build") if "build" in parts else 0
+              module = ":".join(parts[:idx]) or ":"
+              report_name = os.path.basename(path)
+              rows.append((module, report_name, count))
+
+          with open(summary, "a", encoding="utf-8") as out:
+              out.write("\n### SpotBugs findings\n\n| Module | Report | Findings |\n|---|---|---|\n")
+              for module, report_name, count in rows:
+                  val = "parse error" if count < 0 else str(count)
+                  out.write(f"| `{module}` | `{report_name}` | {val} |\n")
+          PY
