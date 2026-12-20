@@ -12,11 +12,35 @@ import xml.etree.ElementTree as ET
 
 
 @dataclass(frozen=True)
+class EqualsCounts:
+    jooq: int
+    elsewhere: int
+    unknown: int
+
+
+def _equals_counts(bugs: list[ET.Element]) -> EqualsCounts:
+    jooq = elsewhere = unknown = 0
+    for bug in bugs:
+        if bug.get('type') != 'EQ_DOESNT_OVERRIDE_EQUALS':
+            continue
+        primary = bug.findall("Class[@primary='true']")
+        name = primary[0].get('classname', '').strip() if len(primary) == 1 else ''
+        if not name or name.startswith('.') or name.endswith('.') or '..' in name:
+            unknown += 1
+        elif '.jooq.generated.' in '.' + name:
+            jooq += 1
+        else:
+            elsewhere += 1
+    return EqualsCounts(jooq, elsewhere, unknown)
+
+
+@dataclass(frozen=True)
 class Report:
     project: str
     version: str
     classes: int
     findings: dict[tuple[str, str], list[int]]
+    equals_counts: EqualsCounts
 
 
 def read_report(path: Path, sha256: str | None = None) -> Report:
@@ -52,7 +76,7 @@ def read_report(path: Path, sha256: str | None = None) -> Report:
                 or not re.fullmatch('[A-Z][A-Z0-9_]*', detector) or priority not in range(1, 5)):
             raise ValueError('Invalid finding')
         findings[detector, fingerprint].append(priority)
-    return Report(project, version, classes, dict(findings))
+    return Report(project, version, classes, dict(findings), _equals_counts(bugs))
 
 
 def snapshot(report: Report) -> bytes:
@@ -94,6 +118,7 @@ class Trend:
     added: int
     removed: int
     raised: int
+    equals_counts: EqualsCounts
 
     @property
     def regressions(self) -> int:
@@ -111,7 +136,7 @@ def measure_pair(baseline: Path, candidate: Path, digest: str | None) -> Trend:
     added = sum((after - before).values())
     return Trend(current.project, current.version, base.classes, current.classes,
                  sum(before.values()), sum(after.values()), tuple(priorities[p] for p in range(1, 5)),
-                 added, sum((before - after).values()), regressions - added)
+                 added, sum((before - after).values()), regressions - added, current.equals_counts)
 
 
 def unique_keys(fields):

@@ -84,6 +84,7 @@ def card(trend: Trend, scope: Metrics) -> str:
     architecture = {'pass': 'Passed', 'fail': 'Failed', 'unverified': 'Unverified'}[scope.architecture]
     status = 'fail' if trend.regressions else 'pass'
     priorities = ' / '.join(map(str, trend.priorities))
+    eq = trend.equals_counts
     return f"""<article>
 <h2>{escape(trend.project)}</h2>
 <small>Platform {scope.platform} · SpotBugs {escape(trend.version)} · <code>{scope.revision[:12]}</code></small>
@@ -92,6 +93,8 @@ def card(trend: Trend, scope: Metrics) -> str:
 <dl>
 <div><dt>Scanned classes</dt><dd>{trend.base_classes} → {trend.classes}</dd></div>
 <div><dt>Priority 1 / 2 / 3 / 4</dt><dd>{priorities}</dd></div>
+<div><dt>Inherited equals</dt>
+<dd>{eq.jooq} in jOOQ packages · {eq.elsewhere} elsewhere · {eq.unknown} unknown</dd></div>
 <div><dt>Architecture</dt><dd class="{scope.architecture}">{architecture} · {scope.tests} tests</dd></div>
 <div><dt>NullAway</dt><dd>{'Enabled' if scope.nullaway else 'Disabled'}</dd></div>
 <div><dt>Marked packages</dt><dd>{scope.marked} / {scope.packages} ({scope.marked / scope.packages:.1%})</dd></div>
@@ -116,6 +119,7 @@ def render(rows: list[tuple[Trend, Metrics]]) -> str:
 <p>SpotBugs · reviewed baseline → candidate · {regressions} new or raised · {p1} priority 1</p>
 </header><section aria-label="Consumer measurements">{cards}</section>
 <footer>SpotBugs counts warnings. Several warnings can describe the same field.
+Inherited equals counts are included in the candidate total. Unknown means the primary class is unavailable or ambiguous.
 Architecture results cover the selected tests. NullAway and @NullMarked scope come from the operator.
 Package counts alone cannot prove successful compilation.</footer></main></html>"""
 

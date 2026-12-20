@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 from test_spotbugs_delta import report
 
@@ -53,6 +54,27 @@ class QualityDashboardTest(unittest.TestCase):
         self.assertIn('1 / 3', second)
         self.assertIn('2.11.1', second)
         self.assertIn('4.10.5', second)
+
+    def test_generated_equals_remains_in_the_gate_without_exposing_classes(self):
+        generated = 'private.jooq.generated.tables.Invoice'
+        similar = 'private.jooq.generatedExtra.Invoice'
+        xml = ET.fromstring(report(('a', 2), ('a', 2), ('b', 1), ('c', 2), ('d', 2), project='consumer0'))
+        bugs = xml.findall('BugInstance')
+        for bug in bugs[:4]:
+            bug.set('type', 'EQ_DOESNT_OVERRIDE_EQUALS')
+        for index in (0, 1, 4):
+            ET.SubElement(bugs[index], 'Class', primary='true', classname=generated)
+        ET.SubElement(bugs[2], 'Class', primary='true', classname=similar)
+        ET.SubElement(bugs[2], 'Class', classname=generated)
+        ET.ElementTree(xml).write(self.folder / '0-candidate.xml')
+
+        result = self.dashboard(self.metrics)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('5 added', result.stdout)
+        self.assertIn('1 / 4 / 0 / 0', result.stdout)
+        self.assertNotIn('Invoice', result.stdout)
+        self.assertIn('2 in jOOQ packages · 1 elsewhere · 1 unknown', result.stdout)
 
     def test_a_drop_in_total_cannot_hide_a_priority_increase(self):
         (self.folder / '1-candidate.xml').write_text(report(project='consumer1'))
