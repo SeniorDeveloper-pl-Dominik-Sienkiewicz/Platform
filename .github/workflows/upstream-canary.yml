@@ -99,6 +99,9 @@ jobs:
           java=$(sed -n -E 's/^java *= *"([0-9]+)".*/\1/p' gradle/catalog/libs.versions.toml)
           echo "canon=$java" >> "$GITHUB_OUTPUT"
           echo "version=$((java + 1))" >> "$GITHUB_OUTPUT"
+          lombok=$(sed -n -E 's/^lombok *= *"([^"]+)".*/\1/p' gradle/catalog/libs.versions.toml)
+          test -n "$lombok"
+          echo "lombok=$lombok" >> "$GITHUB_OUTPUT"
           # <<< next-jdk-versions
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: next-jdk
@@ -115,7 +118,7 @@ jobs:
         if: ${{ steps.next-jdk.outcome == 'success' }}
         with:
           distribution: temurin
-          java-version: "27"
+          java-version: ${{ steps.next.outputs.canon }}
       # Checkstyle biegnie na toolchainie kanonu (init script), bo worker procesowy Gradle nie odtwarza parametrów na
       # JDK 28-ea+24 (gradle/gradle#39837). Checkstyle czyta źródła, więc kompilacja, testy, JaCoCo i SpotBugs zostają
       # na następnym JDK.
@@ -140,7 +143,7 @@ jobs:
           app="$RUNNER_TEMP/java-library"
           cp -R templates/jvm/java-library "$app"
           cd "$app"
-          ./gradlew --no-daemon build spotbugs -PplatformRepository="file://$repo" -Pplatform.toolchain.override="$NEXT" \
+          ./gradlew --no-daemon --console=plain --no-build-cache --continue build spotbugs -PplatformRepository="file://$repo" -Pplatform.toolchain.override="$NEXT" \
             --init-script "$init" -PcanaryCheckstyleJava="$CANON" 2>&1 \
             | tee "$BUILD_LOG"
           # <<< next-jdk-starter-build
@@ -152,12 +155,21 @@ jobs:
         if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
         env:
           NEXT: ${{ steps.next.outputs.version }}
+          BUILD: ${{ steps.build.outcome }}
           BUILD_LOG: ${{ runner.temp }}/next-jdk-build.log
         run: |
           # >>> scan-unread-bytecode
-          [ -f "$BUILD_LOG" ] || exit 0
+          set -euo pipefail
+          if [ ! -s "$BUILD_LOG" ]; then
+            if [ "$BUILD" = success ]; then
+              echo "log_missing=true" >> "$GITHUB_OUTPUT"
+              echo "::error::The Java $NEXT starter build log is missing or empty."
+              exit 1
+            fi
+            exit 0
+          fi
           tools=$(awk '
-            /Unsupported class file major version/ { if (pending) print "an unidentified tool"; pending = 1; window = 12; next }
+            /Unsupported class file major version|java\.lang\.UnsupportedClassVersionError/ { if (pending) print "an unidentified tool"; pending = 1; window = 12; next }
             pending && /org\.jacoco\./ { print "JaCoCo"; pending = 0 }
             pending && /edu\.umd\.cs\.findbugs\./ { print "SpotBugs"; pending = 0 }
             pending && --window == 0 { print "an unidentified tool"; pending = 0 }
@@ -165,30 +177,92 @@ jobs:
           ' "$BUILD_LOG" | LC_ALL=C sort -u | paste -sd, - | sed 's/,/, /g')
           echo "tools=$tools" >> "$GITHUB_OUTPUT"
           if [ -n "$tools" ]; then
-            echo "::error::$tools cannot read the bytecode of the Java $NEXT toolchain (Unsupported class file major version)."
+            echo "::error::$tools cannot read the bytecode of the Java $NEXT toolchain (unsupported class version)."
             exit 1
           fi
           # <<< scan-unread-bytecode
+      - name: Compile a Lombok annotation probe on the next toolchain
+        id: lombok
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' && steps.next-jdk.outcome == 'success' }}
+        env:
+          NEXT: ${{ steps.next.outputs.version }}
+          LOMBOK: ${{ steps.next.outputs.lombok }}
+          LOMBOK_LOG: ${{ runner.temp }}/next-jdk-lombok.log
+        run: |
+          # >>> next-jdk-lombok
+          set -euo pipefail
+          app="$RUNNER_TEMP/lombok-probe"
+          cp -R templates/jvm/java-library "$app"
+          cd "$app"
+          cat >> build.gradle.kts <<EOF
+          dependencies {
+            compileOnly("org.projectlombok:lombok:$LOMBOK")
+            annotationProcessor("org.projectlombok:lombok:$LOMBOK")
+          }
+          EOF
+          cat > src/main/java/example/library/LombokProbe.java <<'EOF'
+          package example.library;
+
+          import lombok.Getter;
+
+          final class LombokProbe {
+              @Getter private final String value = "canary";
+
+              static String read() {
+                  return new LombokProbe().getValue();
+              }
+          }
+          EOF
+          ./gradlew --no-daemon --console=plain --no-build-cache compileJava \
+            -PplatformRepository="file://$RUNNER_TEMP/platform-repo" -Pplatform.toolchain.override="$NEXT" 2>&1 \
+            | tee "$LOMBOK_LOG"
+          # <<< next-jdk-lombok
+      - name: Summarise next-JDK tool compatibility
+        id: summary
+        if: ${{ !cancelled() }}
+        env:
+          EA: ${{ steps.next-jdk.outcome }}
+          NEXT: ${{ steps.next.outputs.version }}
+          CANON: ${{ steps.next.outputs.canon }}
+          BUILD: ${{ steps.build.outcome }}
+          BYTECODE: ${{ steps.bytecode.outcome }}
+          TOOLS: ${{ steps.bytecode.outputs.tools }}
+          LOMBOK: ${{ steps.lombok.outcome }}
+          LOMBOK_VERSION: ${{ steps.next.outputs.lombok }}
+          BUILD_LOG: ${{ runner.temp }}/next-jdk-build.log
+          LOMBOK_LOG: ${{ runner.temp }}/next-jdk-lombok.log
+          APP: ${{ runner.temp }}/java-library
+        run: python3 scripts/next-jdk-summary.py
       - name: Report the failure
-        if: ${{ failure() && (steps.build.outcome == 'failure' || steps.bytecode.outcome == 'failure') }}
+        if: ${{ failure() && (steps.build.outcome == 'failure' || steps.bytecode.outcome == 'failure' || steps.lombok.outcome == 'failure' || steps.summary.outcome == 'failure') }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NEXT: ${{ steps.next.outputs.version }}
           BUILD: ${{ steps.build.outcome }}
           TOOLS: ${{ steps.bytecode.outputs.tools }}
+          LOG_MISSING: ${{ steps.bytecode.outputs.log_missing }}
+          LOMBOK: ${{ steps.lombok.outcome }}
+          LOMBOK_VERSION: ${{ steps.next.outputs.lombok }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
             if [ "$BUILD" = failure ]; then
               echo "The \`java-library\` starter does not build with a Java $NEXT toolchain (Temurin early access) and the Platform of this commit."
-            else
+            elif [ "$LOG_MISSING" = true ]; then
+              echo "The \`java-library\` starter build reported success with Java $NEXT (Temurin early access), but its build log is missing or empty."
+            elif [ -n "$TOOLS" ]; then
               echo "The \`java-library\` starter builds with a Java $NEXT toolchain (Temurin early access) and the Platform of this commit, but not every tool reads its bytecode."
+            else
+              echo "Next-JDK compatibility is incomplete; see the per-tool job summary."
             fi
-            echo "Formatter, Lombok and the analyzers are the usual first breakages; see docs/versions.md before a toolchain move."
+            if [ "$LOMBOK" = failure ]; then
+              echo "Lombok $LOMBOK_VERSION annotation compilation probe failed on Java $NEXT. See the Lombok probe step."
+            fi
+            echo "See docs/versions.md before a toolchain move."
             if [ -n "$TOOLS" ]; then
               echo ""
-              echo "Cannot read the Java $NEXT bytecode (\`Unsupported class file major version\`): $TOOLS."
+              echo "Cannot read the Java $NEXT bytecode (\`Unsupported class file major version\` or \`UnsupportedClassVersionError\`): $TOOLS."
             fi
             echo ""
             echo "Run: $RUN_URL"

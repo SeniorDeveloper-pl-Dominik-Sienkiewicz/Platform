@@ -493,6 +493,11 @@ jobs:
         run: PATH="$RUNNER_TEMP/shellcheck-v${SHELLCHECK_VERSION}:$PATH" "$RUNNER_TEMP/actionlint" -color
       - name: Scripts of the red-proof, weakened-tests and mutation jobs
         run: python3 scripts/test_workflow_gates.py
+      - name: Consumer readiness parser (synthetic data only)
+        run: |
+          python3 scripts/test_consumer_readiness.py
+          python3 scripts/test_workflow_alignment.py
+          python3 scripts/test_spotbugs_delta.py
 
   # Piny akcji kontra prawdziwy GitHub: SHA = commit taga z komentarza `# vX.Y.Z`, nie obiekt annotated taga,
   # który Scorecard odrzuca przy publikacji jako „imposter commit”.

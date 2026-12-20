@@ -96,9 +96,13 @@ Spring Boot 4.2.0 manages Spring Framework 7.1.0, Spring Security 7.2.0, OpenTel
 |---|---|---|---|
 | PostgreSQL JDBC | 42.7.14 | 42.7.15 | The November security release fixes SQL parsing, authentication and TLS issues. Remove when Boot manages 42.7.15 or later. [pgJDBC](https://jdbc.postgresql.org/) |
 | Embedded Tomcat | 11.0.27 | 11.0.30 | Retain the fixes for the November advisories across core, EL and WebSocket, and the cluster TLS-PSK fix for CVE-2026-133325 in 11.0.30. Remove when Boot manages 11.0.30 or later. [Apache advisories](https://tomcat.apache.org/security-11.html) |
-| Jackson 3 BOM | 3.1.8 | 3.1.9 | Parser limits and polymorphic type handling. Remove when Boot manages 3.1.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.9) |
-| Jackson 2 BOM | 2.21.8 | 2.21.9 | Corresponding parser and databinding fixes. Remove when Boot manages 2.21.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9) |
+| Jackson 3 BOM | 3.1.8 | 3.1.10 | Parser limits and polymorphic type handling. Review removal when Boot manages 3.1.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.9) |
+| Jackson 2 BOM | 2.21.8 | 2.21.10 | Corresponding parser and databinding fixes. Review removal when Boot manages 2.21.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9) |
 | Logback Classic and Core | 1.6.6 | 1.6.8 | CVE-2026-19880 and CVE-2026-104721 affect sifting appenders that use untrusted MDC values. Remove when Boot manages 1.6.8 or later. [Logback release notes](https://logback.qos.ch/news.html) |
+
+The Jackson removal conditions refer to the first patched releases. The catalog pins later patches.
+Before removing an import, compare the effective consumer versions with the current catalog and review
+any downgrade. Rebuild the canon SBOM and check the application and plugin classpaths separately.
 
 Guava has a separate floor because Boot does not manage it. Platform requires `33.8.0-jre` for
 the application BOM and Gradle tooling. Older versions can use excessive CPU when untrusted keys
@@ -299,7 +303,10 @@ class-file major 72. `PlatformJava28AnalyzerFunctionalTest` compiles the Java-li
 regular toolchain and changes its class-file major to 72, then checks JaCoCo instrumentation and
 analysis with the consumer's isolated tool classpath and runs SpotBugs against that class. It catches
 the parser regression without requiring an EA JDK in the normal suite; it does not establish runtime
-or preview-feature compatibility. The canary remains the check of the actual EA toolchain.
+or preview-feature compatibility. The canary remains the check of the actual EA toolchain. It scans
+the starter build log for both `Unsupported class file major version` and
+`java.lang.UnsupportedClassVersionError`, including failures reported by report-only tools. A missing
+or empty build log after a successful build also fails the canary.
 
 One exception keeps the canary measuring Platform rather than a known Gradle defect: Checkstyle runs on
 the canon toolchain there. Java 28-ea+24 rejects the `ReflectionFactory` call with which Gradle 9.8.2 rebuilds the

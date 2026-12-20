@@ -1,0 +1,45 @@
+// Wyłącznie lokalny pomiar głównego projektu JVM. Nie zmieniamy żadnego pliku konsumenta.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject
+    if (!app.pluginManager.hasPlugin('seniordev.java-conventions')) return
+    def nullness = 'seniordev.nullness-conventions'
+    def adopted = app.pluginManager.hasPlugin(nullness)
+    if (app.hasProperty('readinessNullnessProbe') && !adopted) {
+        app.pluginManager.apply(nullness)
+    }
+
+    app.tasks.named('compileJava').configure { compile ->
+        compile.doFirst {
+            def java = compile.javaCompiler.get().metadata.languageVersion.asInt()
+            def mode = adopted ? 'adopted' : app.pluginManager.hasPlugin(nullness) ? 'probe' : 'absent'
+            println "READINESS compiler=${java} nullness=${mode}"
+        }
+        compile.doLast { println 'READINESS compiled' }
+    }
+
+    app.tasks.named('spotbugsMain').configure { analysis ->
+        analysis.ignoreFailures = false
+        analysis.reports.maybeCreate('xml').required.set(true)
+        analysis.doFirst { println "READINESS ignoreFailures=${analysis.ignoreFailures}" }
+        analysis.doLast { println 'READINESS analysed' }
+    }
+
+    app.tasks.named('test').configure { tests ->
+        tests.afterSuite { suite, result ->
+            if (!suite.parent) {
+                println "READINESS passed=${result.successfulTestCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}"
+            }
+        }
+    }
+
+    app.tasks.register('readinessClasspaths') {
+        doLast {
+            ['runtimeClasspath', 'testRuntimeClasspath'].each { name ->
+                def files = app.configurations.getByName(name).resolve()
+                println "READINESS ${name}=${files.size()}"
+                files.findAll { it.name ==~ /(?:archunit|platform-(?:rate-limit-starter|test-fixtures))-[0-9][\w.-]*\.jar/ }
+                     .each { println "READINESS ${name} ${it.name}" }
+            }
+        }
+    }
+}
