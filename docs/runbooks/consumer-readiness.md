@@ -79,6 +79,30 @@ The exit status covers execution and the observed checks. Record class-by-class 
 and engine errors. Use the consumer's Gradle project directory, typically `backend/`. Keep findings local.
 The JVM measurement alone does not settle any ADR.
 
+## Capture a fresh strict SpotBugs comparison
+
+Use a trusted, clean linked consumer checkout and an independently pinned baseline from the same
+project and scanner version. Run locally outside CI, with the Gradle distribution and dependencies
+already cached. Use a new destination under a private, ignored directory. Review the dry run for
+unexpected tasks before running the scan.
+
+```bash
+python3 scripts/spotbugs_scan.py "$CONSUMER_WORKTREE" "$BASE" "$BASE_SHA256" "$NEW_DIRECTORY" --dry-run
+python3 scripts/spotbugs_scan.py "$CONSUMER_WORKTREE" "$BASE" "$BASE_SHA256" "$NEW_DIRECTORY"
+```
+
+The scan forces offline recompilation and strict main analysis using one worker, without running
+the architecture suite. The init script assigns a unique XML path under the consumer build directory.
+An old default report cannot satisfy this run. The tool checks the checkout and revision before and
+after execution, validates complete XML against the pinned project and scanner, and saves the measured
+bytes as `main.xml` with `receipt.json`. Check the recorded revision and SHA-256 before reusing a
+saved copy. The receipt is local bookkeeping and assumes a trusted build and filesystem. It does
+not attest to third-party reports. Never publish raw XML or these local directories.
+
+Exit 0 means no findings. Exit 1 retains strict failure for existing findings too. Both require
+a receipt for a completed scan. Exit 2 rejects invalid evidence or a failed measurement. A dry run
+only returns the Gradle graph status. The existing report-only consumer settings stay unchanged.
+
 ## Rate-limit starter pilot
 
 Choose a single-replica Spring MVC consumer or a clearly scoped synthetic configuration. Use the existing
