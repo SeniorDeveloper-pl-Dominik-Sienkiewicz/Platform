@@ -55,6 +55,19 @@ def read_report(path: Path, sha256: str | None = None) -> Report:
     return Report(project, version, classes, dict(findings))
 
 
+def snapshot(report: Report) -> bytes:
+    root = ET.Element('BugCollection', version=report.version)
+    ET.SubElement(root, 'Project', projectName=report.project)
+    for (detector, fingerprint), priorities in sorted(report.findings.items()):
+        for priority in sorted(priorities):
+            ET.SubElement(root, 'BugInstance', type=detector, instanceHash=fingerprint, priority=str(priority))
+    ET.SubElement(root, 'Errors', errors='0', missingClasses='0')
+    ET.SubElement(root, 'FindBugsSummary', total_classes=str(report.classes),
+                  total_bugs=str(sum(map(len, report.findings.values()))))
+    ET.indent(root)
+    return ET.tostring(root, encoding='utf-8') + b'\n'
+
+
 def compare(base: Report, current: Report) -> int:
     if (base.project, base.version) != (current.project, current.version):
         raise ValueError('Different project or scanner')
@@ -95,14 +108,29 @@ def trend_pairs(manifest: Path) -> list[tuple[Path, Path, str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--trend', type=Path, metavar='MANIFEST')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--trend', type=Path, metavar='MANIFEST')
+    mode.add_argument('--snapshot', type=Path, metavar='REPORT')
+    mode.add_argument('--baseline-sha256', metavar='DIGEST')
     parser.add_argument('pairs', type=Path, nargs='*', metavar='BASE CURRENT')
     args = parser.parse_args()
+    if args.snapshot:
+        if args.pairs:
+            parser.error('Supply only a single source report')
+        try:
+            sys.stdout.buffer.write(snapshot(read_report(args.snapshot)))
+        except (OSError, ValueError):
+            print('Invalid or incomplete source report', file=sys.stderr)
+            return 2
+        return 0
+    if args.baseline_sha256 is not None and len(args.pairs) != 2:
+        parser.error('A pinned digest requires one pair')
     if bool(args.pairs) == bool(args.trend) or len(args.pairs) % 2:
         parser.error('Supply one BASE CURRENT pair per consumer')
     try:
         pairs = (trend_pairs(args.trend) if args.trend else
-                 [(base, candidate, None) for base, candidate in zip(args.pairs[::2], args.pairs[1::2])])
+                 [(base, candidate, args.baseline_sha256)
+                  for base, candidate in zip(args.pairs[::2], args.pairs[1::2])])
     except (OSError, ValueError, RecursionError):
         print('Invalid trend manifest or missing report', file=sys.stderr)
         return 2

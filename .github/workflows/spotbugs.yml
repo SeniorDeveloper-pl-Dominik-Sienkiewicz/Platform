@@ -1,7 +1,7 @@
 name: SpotBugs (reusable)
 
 # Raport SpotBugs z seniordev.quality-conventions dla wszystkich source setów. Report-only (ADR-0005), więc stoi poza
-# `check`: na dużym kodzie trwa minuty, a żadnego buildu nie zatrzymuje. Wołaj z harmonogramu, nie z PR-a.
+# `check`. Osobny pilotaż delty dla PR wymaga zatwierdzonej bazy i przypiętej wersji Platform.
 # Kontrakt callera: docs/reusable-workflows.md.
 on:
   workflow_call:
@@ -22,6 +22,14 @@ on:
         description: "Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing."
         type: string
         default: "spotbugs"
+      baseline-sha256:
+        description: "Opt in on a private pull request with the SHA-256 of the reviewed .github/spotbugs/main.xml on the base commit."
+        type: string
+        default: ""
+      platform-ref:
+        description: "For the delta pilot only. Same exact Platform release tag as the caller uses."
+        type: string
+        default: ""
     secrets:
       gpr_token:
         description: "Classic PAT with read:packages for Platform's GitHub Packages. Without it the caller's automatic GITHUB_TOKEN is used, which needs packages: read and access to Platform's packages."
@@ -37,6 +45,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
+      - name: Validate pilot inputs
+        if: inputs.baseline-sha256 != '' || inputs.platform-ref != ''
+        env:
+          DIGEST: ${{ inputs.baseline-sha256 }}
+          TAG: ${{ inputs.platform-ref }}
+          WORKDIR: ${{ inputs.working-directory }}
+          PRIVATE_PR: ${{ github.event_name == 'pull_request' && github.event.repository.private }}
+        run: |
+          [[ "$PRIVATE_PR" == true && "$DIGEST" =~ ^[0-9a-f]{64}$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$WORKDIR" == '.' || "$WORKDIR" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$ ]]
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -60,15 +79,24 @@ jobs:
       - name: Run SpotBugs
         working-directory: ${{ inputs.working-directory }}
         env:
-          GRADLE_TASK: ${{ inputs.gradle-task }}
+          GRADLE_TASK: ${{ inputs.baseline-sha256 != '' && 'clean spotbugsMain --rerun --no-build-cache' || inputs.gradle-task }}
           GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.gpr_token || secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ inputs.baseline-sha256 == '' && secrets.gpr_token || secrets.GITHUB_TOKEN }}
         run: |
           read -r -a gradle_tasks <<< "$GRADLE_TASK"
           ./gradlew "${gradle_tasks[@]}" --no-daemon --stacktrace
 
+      - name: Transfer the pilot report
+        if: inputs.baseline-sha256 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spotbugs-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ inputs.working-directory }}/build/reports/spotbugs/main.xml
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload SpotBugs reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.baseline-sha256 == '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: spotbugs-reports-${{ github.run_id }}
@@ -77,7 +105,7 @@ jobs:
           retention-days: 30
 
       - name: Summarise SpotBugs findings
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.baseline-sha256 == '' }}
         env:
           WORKDIR: ${{ inputs.working-directory }}
         run: |
@@ -112,3 +140,41 @@ jobs:
                   val = "parse error" if count < 0 else str(count)
                   out.write(f"| `{module}` | `{report_name}` | {val} |\n")
           PY
+
+  delta:
+    name: Compare reviewed SpotBugs baseline
+    needs: spotbugs
+    if: ${{ !cancelled() && (inputs.baseline-sha256 != '' || inputs.platform-ref != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Require a successful scan
+        if: needs.spotbugs.result != 'success'
+        run: exit 2
+      - name: Read the baseline from the pull request base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: reviewed
+          sparse-checkout: .github/spotbugs
+          persist-credentials: false
+      - name: Check out the pinned comparator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform
+          ref: refs/tags/${{ inputs.platform-ref }}
+          path: platform
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: spotbugs-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate
+      - name: Fail on new findings, raised priorities or invalid analysis
+        env:
+          DIGEST: ${{ inputs.baseline-sha256 }}
+        run: |
+          python3 -I platform/scripts/spotbugs_delta.py --baseline-sha256 "$DIGEST" \
+            reviewed/.github/spotbugs/main.xml candidate/main.xml

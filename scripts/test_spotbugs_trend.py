@@ -59,6 +59,32 @@ class TrendTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, '')
 
+    def test_pilot_checks_reviewed_digest_and_fails_on_regression_or_bad_scan(self):
+        baseline = self.folder / '0-base.xml'
+        candidate = self.folder / '0-candidate.xml'
+        baseline.write_text(baseline.read_text().replace(
+            '<Project projectName="private0"/>',
+            '<Project projectName="private0"><Jar>private-path</Jar></Project>'))
+        script = [sys.executable, Path(__file__).with_name('spotbugs_delta.py')]
+        projection = subprocess.run([*script, '--snapshot', baseline], capture_output=True, timeout=10)
+        self.assertEqual(projection.returncode, 0)
+        self.assertNotIn(b'private-path', projection.stdout)
+        baseline.write_bytes(projection.stdout)
+        digest = hashlib.sha256(projection.stdout).hexdigest()
+
+        def check():
+            return subprocess.run([*script, '--baseline-sha256', digest, baseline, candidate],
+                                  capture_output=True, timeout=10).returncode
+
+        self.assertEqual(check(), 0)
+        candidate.write_text(report(('a', 1), project='private0'))
+        self.assertEqual(check(), 1)
+        candidate.write_text(report(project='private0', errors=1))
+        self.assertEqual(check(), 2)
+        candidate.write_text(report(project='private0'))
+        baseline.write_bytes(projection.stdout + b' ')
+        self.assertEqual(check(), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

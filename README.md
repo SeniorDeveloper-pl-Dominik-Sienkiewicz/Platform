@@ -181,7 +181,7 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 | `frontend-ci.yml` | installs, lints, type-checks, tests and builds a frontend, with optional E2E using the caller's Playwright version. Strict mode requires the standard scripts and version guard, and checks configured OpenAPI types. |
 | `test-weakening.yml` | warns on a pull request about tests it removes, changes or disables (JVM, JavaScript, TypeScript, Python, Swift); `backend-ci.yml` calls it |
 | `mutation.yml` | runs PIT mutation tests on a schedule and lists the mutants no test noticed; a score below the threshold warns, or fails when the caller asks |
-| `spotbugs.yml` | runs SpotBugs on a schedule and counts its findings per module; report-only, so it never fails a build |
+| `spotbugs.yml` | reports findings per module on a schedule by default. The [private PR pilot](docs/reusable-workflows.md#private-pull-request-pilot) can block regressions against a reviewed snapshot |
 | `ios-ci.yml` | runs SwiftLint and Swift format in strict mode, generates the Xcode project and builds or tests an unsigned simulator scheme |
 | `android-ci.yml` | runs Android Lint with warnings treated as errors and assembles the selected variant with the consumer’s Gradle wrapper on a configurable JDK (default 17) |
 | `api-contract.yml` | fails a pull request that breaks the committed OpenAPI spec (oasdiff), unless it carries the `api-breaking` label; see [docs/api-contracts.md](docs/api-contracts.md) |
