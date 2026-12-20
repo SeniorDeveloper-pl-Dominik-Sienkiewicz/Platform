@@ -122,6 +122,45 @@ eligible baseline occurrences first. A disappearing issue cannot offset an unrel
 The report lists class and finding counts, current priorities and the regression count per pair.
 Inspect the local XML for individual findings. This opt-in check leaves ADR-0005 intact.
 
+## Classify retained findings locally
+
+Use the optional review mode with one pair of full XML reports. It prints aggregate counts only.
+Keep the review JSON with private evidence outside version control. The baseline digest binds
+the file to an exact XML, but does not confer approval or prove that a finding is safe.
+
+```bash
+python3 scripts/spotbugs_delta.py --review "$REVIEW" "$BASE" "$CURRENT"
+```
+
+The UTF-8 review file (at most 1 MiB) has exactly two fields. Supply the lowercase SHA-256
+of the reviewed baseline and a list of triples. The following illustrates the shape with synthetic
+identifiers. Replace the digest and entries with evidence from the same baseline.
+
+```json
+{
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "entries": [
+    ["EQ_DOESNT_OVERRIDE_EQUALS", "a", "generated"],
+    ["EI_EXPOSE_REP", "b", "snapshot"],
+    ["EI_EXPOSE_REP2", "c", "dependency"]
+  ]
+}
+```
+
+Use the detector and instanceHash of a unique baseline occurrence with a primary class.
+Classify only after examining the code. Use `generated` for verified jOOQ classes under
+`.jooq.generated.`, `snapshot` for protected copies (either EI rule), and `dependency` for
+intentionally shared collaborators (EI_EXPOSE_REP2). Omit uncertain entries. Recheck the
+evidence when source, generator, or dependency versions change. Redacted snapshots lack
+the class information needed for a review.
+
+Each entry covers at most one surviving occurrence of the same rule, hash and primary class
+with no increase in priority. Missing or conflicting candidate class evidence leaves the finding
+unclassified. A removed finding contributes only to the removal count. The three categories,
+unclassified findings and regressions sum to the full current count. The same regression
+calculation and exit codes apply as above. Duplicate or incompatible review entries fail with
+exit 2. This report never suppresses a finding or changes the consumer's strict check.
+
 ## Local trend
 
 Place four baseline and candidate XML pairs in a private local directory. Review each
