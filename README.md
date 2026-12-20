@@ -150,6 +150,8 @@ only. Its output describes private repositories, so it runs on the maintainer's 
 
 Use the optional [SpotBugs comparison and inbound isolation rule](docs/runbooks/consumer-readiness.md#compare-reviewed-spotbugs-reports)
 to detect new findings and direct inbound-to-outbound adapter dependencies.
+For a complete local trend across four JVM consumers use
+[`scripts/spotbugs_delta.py --trend`](docs/runbooks/consumer-readiness.md#local-trend).
 
 For an offline readiness review, run `python3 scripts/consumer-readiness.py <checkout> ...` with one
 checkout per registered consumer (use the registered directory name or a linked checkout under its
