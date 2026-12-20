@@ -499,6 +499,7 @@ jobs:
           python3 scripts/test_workflow_alignment.py
           python3 scripts/test_spotbugs_delta.py
           python3 scripts/test_spotbugs_trend.py
+          python3 scripts/test_quality_dashboard.py
 
   # Piny akcji kontra prawdziwy GitHub: SHA = commit taga z komentarza `# vX.Y.Z`, nie obiekt annotated taga,
   # który Scorecard odrzuca przy publikacji jako „imposter commit”.

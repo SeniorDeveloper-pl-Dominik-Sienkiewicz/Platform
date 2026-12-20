@@ -82,12 +82,51 @@ def compare(base: Report, current: Report) -> int:
     return regressions
 
 
+@dataclass(frozen=True)
+class Trend:
+    project: str
+    version: str
+    base_classes: int
+    classes: int
+    baseline: int
+    current: int
+    priorities: tuple[int, ...]
+    added: int
+    removed: int
+    raised: int
+
+    @property
+    def regressions(self) -> int:
+        return self.added + self.raised
+
+
+def measure_pair(baseline: Path, candidate: Path, digest: str | None) -> Trend:
+    if baseline.samefile(candidate):
+        raise ValueError('Baseline and candidate must be distinct files')
+    base, current = read_report(baseline, digest), read_report(candidate)
+    regressions = compare(base, current)
+    priorities = Counter(p for values in current.findings.values() for p in values)
+    before = Counter({key: len(values) for key, values in base.findings.items()})
+    after = Counter({key: len(values) for key, values in current.findings.items()})
+    added = sum((after - before).values())
+    return Trend(current.project, current.version, base.classes, current.classes,
+                 sum(before.values()), sum(after.values()), tuple(priorities[p] for p in range(1, 5)),
+                 added, sum((before - after).values()), regressions - added)
+
+
+def unique_keys(fields):
+    result = dict(fields)
+    if len(result) != len(fields):
+        raise ValueError('Duplicate key')
+    return result
+
+
 def trend_pairs(manifest: Path) -> list[tuple[Path, Path, str]]:
     with manifest.open('rb') as stream:
         raw = stream.read(65537)
     if len(raw) > 65536:
         raise ValueError('Oversized manifest')
-    entries = json.loads(raw.decode('utf-8'))
+    entries = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_keys)
     if not isinstance(entries, list) or len(entries) != 4:
         raise ValueError('Expected four consumers')
     pairs = []
@@ -138,26 +177,16 @@ def main() -> int:
     rows = []
     for index, (baseline, candidate, digest) in enumerate(pairs, 1):
         try:
-            if baseline.samefile(candidate):
-                raise ValueError("Baseline and candidate must be distinct files")
-            base, current = read_report(baseline, digest), read_report(candidate)
-            if current.project in seen:
+            row = measure_pair(baseline, candidate, digest)
+            if row.project in seen:
                 raise ValueError('Repeated project')
-            seen.add(current.project)
-            count = compare(base, current)
+            seen.add(row.project)
         except (OSError, ValueError):
             print(f'Pair {index}: invalid, incomplete or incompatible reports', file=sys.stderr)
             return 2
-        priorities = Counter(p for values in current.findings.values() for p in values)
-        changes = ()
-        if args.trend:
-            before = Counter({key: len(values) for key, values in base.findings.items()})
-            after = Counter({key: len(values) for key, values in current.findings.items()})
-            added = sum((after - before).values())
-            changes = (added, sum((before - after).values()), count - added)
-        rows.append((index, base.classes, current.classes,
-                     sum(map(len, base.findings.values())), sum(priorities.values()),
-                     priorities[1], priorities[2], priorities[3], priorities[4], *changes, count))
+        changes = (row.added, row.removed, row.raised) if args.trend else ()
+        rows.append((index, row.base_classes, row.classes, row.baseline, row.current,
+                     *row.priorities, *changes, row.regressions))
     extra = 'added\tremoved\traised\t' if args.trend else ''
     print(f"pair\tbase_classes\tclasses\tbaseline\tcurrent\tp1\tp2\tp3\tp4\t{extra}new_or_raised")
     for row in rows:
