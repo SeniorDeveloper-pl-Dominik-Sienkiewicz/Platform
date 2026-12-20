@@ -303,5 +303,101 @@ class NextJdkBytecodeTest(unittest.TestCase):
         self.assertIn("tools=\n", output)
 
 
+SCRIPT = Path(__file__).resolve().with_name("next-jdk-summary.py")
+
+
+class NextJdkSummaryTest(unittest.TestCase):
+    def run_summary(self, log: str | None, ea: str = "success", lombok: str = "success",
+                    artifacts: bool = False, tests: str = "1", spotbugs_errors: str = "0",
+                    tools: str = "", test_prolog: str = "") -> tuple[subprocess.CompletedProcess[str], str]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            if log is not None:
+                (root / "build.log").write_text(log)
+            if artifacts:
+                reports = root / "app/build/reports/spotbugs"
+                reports.mkdir(parents=True)
+                for name in ("main", "test"):
+                    (reports / f"{name}.xml").write_text(
+                        f'<BugCollection><Errors errors="{spotbugs_errors}"/>'
+                        '<FindBugsSummary total_classes="1"/></BugCollection>'
+                    )
+                results = root / "app/build/test-results/test"
+                results.mkdir(parents=True)
+                (results / "TEST-Greeting.xml").write_text(
+                    f'{test_prolog}<testsuite tests="{tests}" skipped="0" errors="0" failures="0"/>'
+                )
+                jacoco = root / "app/build/jacoco"
+                jacoco.mkdir(parents=True)
+                (jacoco / "test.exec").write_bytes(b"execution data")
+                (root / "lombok.log").write_text("> Task :compileJava\nBUILD SUCCESSFUL\n")
+            summary = root / "summary.md"
+            summary.touch()
+            result = subprocess.run(
+                ["python3", str(SCRIPT)],
+                env=os.environ | {
+                    "EA": ea, "NEXT": "28", "CANON": "27", "BUILD": "success",
+                    "LOMBOK": lombok, "LOMBOK_VERSION": "1.18.48", "BYTECODE": "success",
+                    "TOOLS": tools, "BUILD_LOG": str(root / "build.log"),
+                    "LOMBOK_LOG": str(root / "lombok.log"),
+                    "APP": str(root / "app"), "GITHUB_STEP_SUMMARY": str(summary),
+                },
+                capture_output=True, text=True, check=False,
+            )
+            return result, summary.read_text()
+
+    def test_no_ea_is_not_verified(self):
+        result, summary = self.run_summary(None, ea="failure")
+        self.assertIn("EA unavailable", summary)
+        self.assertNotIn("PASS", summary)
+        self.assertEqual(result.returncode, 0)
+
+    def test_missing_log_and_skipped_tasks_cannot_be_pass(self):
+        for log in (None, "BUILD SUCCESSFUL\n", "> Task :compileJava UP-TO-DATE\n"):
+            with self.subTest(log=log):
+                result, summary = self.run_summary(log)
+                self.assertIn("| Compilation | EA 28 | NOT VERIFIED |", summary)
+                self.assertIn("| SpotBugs | EA 28 | NOT VERIFIED |", summary)
+                self.assertIn("| JaCoCo | EA 28 | NOT VERIFIED |", summary)
+                self.assertNotEqual(result.returncode, 0)
+
+    COMPLETE_LOG = "\n".join(f"> Task :{task}" for task in (
+        "compileJava", "compileTestJava", "test", "checkstyleMain", "checkstyleTest", "spotbugsMain", "spotbugsTest",
+    )) + "\nBUILD SUCCESSFUL\n"
+
+    def test_complete_run_reports_each_tool_with_correct_toolchain(self):
+        result, summary = self.run_summary(self.COMPLETE_LOG, artifacts=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(summary.count("| PASS |"), 6)
+        self.assertIn("| Checkstyle | Canon 27 | PASS |", summary)
+
+    def test_report_only_spotbugs_errors_are_failures(self):
+        result, summary = self.run_summary(self.COMPLETE_LOG, artifacts=True, spotbugs_errors="1")
+        self.assertIn("| SpotBugs | EA 28 | FAIL |", summary)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_doctype_in_gradle_reports(self):
+        result, summary = self.run_summary(
+            self.COMPLETE_LOG, artifacts=True, test_prolog="<!DOCTYPE testsuite>"
+        )
+        self.assertIn("| Tests | EA 28 | NOT VERIFIED |", summary)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_malformed_test_count_is_unverified(self):
+        result, summary = self.run_summary(self.COMPLETE_LOG, artifacts=True, tests="?")
+        self.assertIn("| Tests | EA 28 | NOT VERIFIED |", summary)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_instrumentation_failure_is_reported_even_with_execution_data(self):
+        result, summary = self.run_summary(self.COMPLETE_LOG, artifacts=True, tools="JaCoCo")
+        self.assertIn("| JaCoCo | EA 28 | FAIL |", summary)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_lombok_failure_identifies_tool(self):
+        result, summary = self.run_summary(None, lombok="failure")
+        self.assertIn("| Lombok 1.18.48 | EA 28 | FAIL |", summary)
+        self.assertNotEqual(result.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
