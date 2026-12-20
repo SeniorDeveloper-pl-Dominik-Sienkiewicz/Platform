@@ -293,9 +293,13 @@ platform:
   Spring Boot BOM manages) and drops a bucket idle for one refill period, which by then would be full anyway. A
   client evicted by the size bound starts again with a full bucket, so a flood of distinct keys can weaken the
   limit for others; raise the bound or limit by `principal` where that matters.
-- The client IP is `HttpServletRequest#getRemoteAddr()`. Behind a reverse proxy, set
-  `server.forward-headers-strategy` so that address is the client's; the starter never reads
-  `X-Forwarded-For` itself, because a client can forge it.
+- The client IP is `HttpServletRequest#getRemoteAddr()`. The starter ignores forwarding headers directly.
+  Behind a reverse proxy, restrict access to trusted proxies and ensure the proxy removes client-supplied
+  forwarding headers before setting its own. Verify the resulting servlet address in the real filter chain.
+  Test both anonymous and authenticated requests against the [pilot checklist](runbooks/consumer-readiness.md#rate-limit-starter-pilot).
+- An anonymous request using `principal` shares a bucket with other anonymous clients at the same address.
+  A login endpoint that runs before authentication still needs its own account protection. A request
+  rejected by an earlier filter never reaches the starter.
 - With `filter-order=0`, a login handled inside the Spring Security filter chain (`formLogin`) answers before the
   filter sees it; set a `filter-order` below `-100` to limit it, and the `principal` key then falls back to the IP.
 
