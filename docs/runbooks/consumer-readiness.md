@@ -14,6 +14,45 @@ verification results belong in public CI or a public pull request.
 | Architecture and quality | Look at shared or consumer-selected `PlatformArchRules` and `HexagonalRules`, test import scope, configured layers and coverage of relevant modules. Run the architecture test classes and record actual results, including skipped or empty scopes. Check the backend quality conventions, the caller's tasks and the weekly SpotBugs caller. |
 | [ADR-0021](../adr/0021-public-showcase-and-incubating-artifacts.md) | First consumer adoption of the rate-limit starter through the established [promotion procedure](promote-incubating-artifact.md). A synthetic pilot is evidence for readiness; the consumer must also build on the released artifact to finish promotion. |
 
+## Adopt the next quality release
+
+1. Wait for a [completed release](cut-release.md) whose exact tag carries the required
+   features. Check the tagged files for `scripts/spotbugs_delta.py`, the pilot inputs
+   in `.github/workflows/spotbugs.yml` and the inbound factory in `HexagonalRules`.
+   Confirm that the artifacts and release assets are available. Keep the current pin and
+   the existing architecture checks until then.
+2. In a clean consumer feature worktree, set `PLATFORM_VERSION` to the reviewed release
+   number without the leading `v`. Keep the old exact version for [rollback](rollback.md).
+   Follow [the consumer bump procedure](bump-consumer.md) with an explicit target throughout.
+   Preview first, review consumer actions and only then apply the same version.
+
+   ```bash
+   ./scripts/platform-bump.sh --dry-run --report "${PLATFORM_VERSION:?expected a reviewed X.Y.Z release}"
+   ```
+
+   ```bash
+   ./scripts/platform-bump.sh "${PLATFORM_VERSION:?expected a reviewed X.Y.Z release}"
+   ```
+
+3. Review the pin, catalog, lockfiles, verification metadata, generated agent guidance and
+   reusable workflow tags. Preserve the independent deployment channel. Replace a local
+   inbound rule only when the [shared rule](#optional-inbound-isolation) covers the same
+   packages, production imports and dependencies. Keep both directions of isolation and
+   verify that a direct cross-adapter reference fails.
+4. Commit the reviewed changes on the consumer branch. From Platform run
+   `python3 scripts/consumer-readiness.py "$CONSUMER_WORKTREE"` and check its reported
+   exact pin against the target. Use `--require-version` only for a complete inventory
+   of all registered consumers, including workflow-only repositories.
+   [Repeat the JVM measurement](#run-a-jvm-measurement), selecting all applicable
+   architecture tests. Run the consumer gates. Review scope, class counts, filters, scanner
+   and toolchain against the private evidence before reusing a comparison. Stop on pin
+   drift, compilation errors, failed tests or incomplete scans. Record strict findings
+   separately from the delta. Review any new baseline independently.
+5. The version bump leaves the [private PR pilot](../reusable-workflows.md#private-pull-request-pilot)
+   disabled. Enable it as a separate consumer change only after approval of the reduced
+   snapshot digest, trusted base and intended PR scope. Approval of local comparisons
+   alone does not authorize committing the snapshot.
+
 ## Run a JVM measurement
 
 Run this locally from Platform against a clean, trusted linked worktree of a single-project consumer.
