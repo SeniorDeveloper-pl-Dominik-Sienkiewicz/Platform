@@ -1,6 +1,6 @@
 {
   "name": "@seniordeveloper-pl-dominik-sienkiewicz/openapi",
-  "version": "2.12.0",
+  "version": "2.12.1",
   "description": "Contract-first OpenAPI tooling: generate TypeScript types from the committed spec and check that they are current.",
   "license": "MIT",
   "engines": {

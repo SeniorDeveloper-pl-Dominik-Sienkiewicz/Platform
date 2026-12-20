@@ -23,6 +23,20 @@ section below.
 
 ## [Unreleased]
 
+## [2.12.1] - 2026-12-20
+
+### Consumer action required
+
+None.
+
+### Added
+
+- group inherited equals warnings by jOOQ package (bdf6629)
+
+### Changed
+
+- keep the image layer cache in GHCR (aeeb492)
+
 ## [2.12.0] - 2026-12-20
 
 ### Consumer action required
