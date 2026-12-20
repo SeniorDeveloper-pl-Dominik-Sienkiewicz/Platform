@@ -14,6 +14,32 @@ verification results belong in public CI or a public pull request.
 | Architecture and quality | Look at shared or consumer-selected `PlatformArchRules` and `HexagonalRules`, test import scope, configured layers and coverage of relevant modules. Run the architecture test classes and record actual results, including skipped or empty scopes. Check the backend quality conventions, the caller's tasks and the weekly SpotBugs caller. |
 | [ADR-0021](../adr/0021-public-showcase-and-incubating-artifacts.md) | First consumer adoption of the rate-limit starter through the established [promotion procedure](promote-incubating-artifact.md). A synthetic pilot is evidence for readiness; the consumer must also build on the released artifact to finish promotion. |
 
+## Run a JVM measurement
+
+Run this locally from Platform against a clean, trusted linked worktree of a single-project consumer.
+The consumer's build and its agent wrapper execute with the permissions of your account. Use the existing
+consumer version and inspect any test filters and additional Gradle task dependencies before running.
+
+```bash
+AI_AGENT_MAX_WORKERS=1 bash scripts/consumer-jvm.sh "$CONSUMER_WORKTREE" ArchitectureTest
+```
+
+List each additional architecture test class as a separate argument. The script runs the consumer's
+`scripts/agent-gradle.sh` with a temporary configuration for this invocation. It resolves runtime and test
+classpaths, runs `platformDependencyCheck`, recompiles main, runs the selected tests and forces
+`spotbugsMain` to fail on findings. It requests XML even for a strict analysis. Set `READINESS_OFFLINE=1`
+to ask Gradle to use its local dependency cache. A preinstalled wrapper distribution is still required.
+
+The report names the revision and distinguishes the consumer's own nullness plugin from a separate
+compatibility probe when it is absent. A probe cannot demonstrate adoption. Check marked package scope
+against the inventory. Missing dependency verification metadata or locks can block the probe. Retain the
+failure and review those inputs in the consumer before adoption.
+
+The exit status covers execution and the observed checks. Record class-by-class counts in
+`build/test-results/test/` and inspect `build/reports/spotbugs/main.xml` for findings, missing classes
+and engine errors. Use the consumer's Gradle project directory, typically `backend/`. Keep findings local.
+The JVM measurement alone does not settle any ADR.
+
 ## Rate-limit starter pilot
 
 Choose a single-replica Spring MVC consumer or a clearly scoped synthetic configuration. Use the existing
