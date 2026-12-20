@@ -149,7 +149,10 @@ image, Platform artifacts, npm pins, workflow references and `platform-bump.yml`
 only. Its output describes private repositories, so it runs on the maintainer's machine, not in CI.
 
 For an offline readiness review, run `python3 scripts/consumer-readiness.py <checkout> ...` with one
-existing checkout directory per registered consumer (directory names must match `scripts/consumers.txt`).
+checkout per registered consumer (use the registered directory name or a linked checkout under its
+`.worktrees/`). Add `--require-version X.Y.Z` to return a failure for a missing or unreadable checkout,
+a missing pin, or a detected mismatch against that release. Exact `verify-image.yml@deploy-vX.Y.Z` tags
+follow the independent deployment channel.
 The report reads committed snapshots, checks exact artifact and workflow pins, and inventories nullness,
 SpotBugs, quality conventions, architecture and rate-limit declarations. It reports omitted or unreadable
 checkouts. Keep the output in ignored `docs/concepts/`; it contains private consumer evidence. The inventory

@@ -12,7 +12,7 @@ VERSION = r'[0-9]+\.[0-9]+\.[0-9]+'
 SCOPE = ('@seniordeveloper-pl-dominik-sienkiewicz/', '@dominiksienkiewicz/')
 WORKFLOW = re.compile(
     r'^\s*(?:-\s*)?uses:\s*["\']?(?:SeniorDeveloper-pl-Dominik-Sienkiewicz|DominikSienkiewicz)'
-    r'/Platform/\.github/workflows/([^@\s]+)@([^\s#"\']+)', re.M | re.I
+    r'/Platform/\.github/workflows/([^@\s"\']+)(?:@([^\s#"\']*))?', re.M | re.I
 )
 
 
@@ -42,7 +42,7 @@ def artifact_pins(files: dict[str, str]) -> set[str]:
     return pins
 
 
-def pin_status(files: dict[str, str], kind: str) -> str:
+def pin_status(files: dict[str, str], kind: str, expected: str | None = None) -> str:
     artifacts = artifact_pins(files)
     pins = set(artifacts)
     deploy = False
@@ -53,7 +53,7 @@ def pin_status(files: dict[str, str], kind: str) -> str:
             pins.add(ref[1:])
         else:
             return 'misaligned or non-exact'
-    if len(pins) > 1 or any(not re.fullmatch(VERSION, pin) for pin in pins):
+    if len(pins) > 1 or any(not re.fullmatch(VERSION, pin) or (expected and pin != expected) for pin in pins):
         return 'misaligned or non-exact'
     if kind == 'full' and not artifacts:
         return 'artifact pin missing'
@@ -87,11 +87,13 @@ def count_matches(checkout: Path, revision: str, pattern: str, pathspec: str) ->
     return len(git(checkout, 'grep', '-l', '-E', pattern, revision, '--', pathspec, allow_no_match=True).splitlines())
 
 
-def report(checkout: Path, kind: str) -> list[str]:
+def report(checkout: Path, kind: str, expected: str | None) -> tuple[list[str], bool]:
     revision = git(checkout, 'rev-parse', 'HEAD').strip()
     paths = git(checkout, 'ls-tree', '-r', '--name-only', revision).splitlines()
     files = {path: git(checkout, 'show', f'{revision}:{path}') for path in paths if is_config(path)}
-    lines = [f'- Snapshot: `{revision}` (committed tree)', f'- Exact pin inventory: {pin_status(files, kind)}']
+    status = pin_status(files, kind, expected)
+    aligned = status in {f'aligned ({expected})', 'exact deployment channel'}
+    lines = [f'- Snapshot: `{revision}` (committed tree)', f'- Exact pin inventory: {status}']
     references = calls(files)
     artifact_versions = sorted(pin for pin in artifact_pins(files) if re.fullmatch(VERSION, pin))
     workflow_tags = sorted({ref for _, ref in references if re.fullmatch(r'(?:deploy-)?v' + VERSION, ref)})
@@ -101,7 +103,7 @@ def report(checkout: Path, kind: str) -> list[str]:
     lines.append('- Reusable quality callers: ' + (', '.join(sorted(workflows & {
         'backend-ci.yml', 'frontend-ci.yml', 'spotbugs.yml', 'mutation.yml', 'test-weakening.yml'})) or 'none detected'))
     if kind == 'workflow-only':
-        return lines + ['- JVM checks: not applicable (workflow-only)']
+        return lines + ['- JVM checks: not applicable (workflow-only)'], aligned
     builds = '\n'.join(content for path, content in files.items() if Path(path).name == 'build.gradle.kts')
     for label, pattern in (
         ('Nullness plugin reference', r'seniordev\.nullness-conventions'),
@@ -120,13 +122,17 @@ def report(checkout: Path, kind: str) -> list[str]:
         ('Rate-limit configuration candidates', r'platform\.rate-limit|^[[:space:]]+rate-limit:', ':(glob)**/src/main/resources/**'),
     ):
         lines.append(f'- {label}: {count_matches(checkout, revision, pattern, pathspec)} matching files')
-    return lines + ['- Compilation, strict SpotBugs, resolved classpaths, architecture tests and rate-limit behavior: unverified']
+    lines.append('- Compilation, strict SpotBugs, resolved classpaths, architecture tests and rate-limit behavior: unverified')
+    return lines, aligned
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--require-version', metavar='X.Y.Z', help='Require complete inventory at this regular release')
     parser.add_argument('checkouts', type=Path, nargs='+', help='Existing consumer checkout directories (no network)')
     args = parser.parse_args()
+    if args.require_version is not None and not re.fullmatch(VERSION, args.require_version):
+        parser.error('expected an exact X.Y.Z release')
     registry = {}
     for line in (ROOT / 'scripts/consumers.txt').read_text().splitlines():
         if line.strip() and not line.lstrip().startswith('#'):
@@ -134,21 +140,26 @@ def main() -> None:
             registry[repo.rsplit('/', 1)[-1]] = kind[0] if kind else 'full'
     print('# Local consumer readiness inventory (private)\n\nStatic signals only. No builds or tests executed.')
     seen = set()
+    complete = True
     for checkout in args.checkouts:
-        name = checkout.name
+        name = checkout.parent.parent.name if checkout.parent.name == '.worktrees' else checkout.name
         if name not in registry or name in seen:
             parser.error('each checkout must have a unique registered consumer directory name')
         seen.add(name)
         print(f'\n## {name}\n')
         try:
-            print('\n'.join(report(checkout, registry[name])))
+            lines, aligned = report(checkout, registry[name], args.require_version)
+            print('\n'.join(lines))
+            complete &= aligned
         except (ValueError, OSError, subprocess.TimeoutExpired):
+            complete = False
             print('- Snapshot unavailable or configuration unreadable; readiness unverified')
     missing = registry.keys() - seen
     if missing:
         print('\nMissing checkout(s): ' + ', '.join(sorted(missing)))
     print('\n' + readiness_decision())
+    return int(args.require_version is not None and (not complete or bool(missing)))
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
