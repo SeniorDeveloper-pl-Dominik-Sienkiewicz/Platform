@@ -303,13 +303,13 @@ class NextJdkBytecodeTest(unittest.TestCase):
         self.assertIn("tools=\n", output)
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / ".github/upstream-canary/next-jdk-summary.py"
+SCRIPT = Path(__file__).resolve().with_name("next-jdk-summary.py")
 
 
 class NextJdkSummaryTest(unittest.TestCase):
     def run_summary(self, log: str | None, ea: str = "success", lombok: str = "success",
                     artifacts: bool = False, tests: str = "1", spotbugs_errors: str = "0",
-                    tools: str = "") -> tuple[subprocess.CompletedProcess[str], str]:
+                    tools: str = "", test_prolog: str = "") -> tuple[subprocess.CompletedProcess[str], str]:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             if log is not None:
@@ -325,7 +325,7 @@ class NextJdkSummaryTest(unittest.TestCase):
                 results = root / "app/build/test-results/test"
                 results.mkdir(parents=True)
                 (results / "TEST-Greeting.xml").write_text(
-                    f'<testsuite tests="{tests}" skipped="0" errors="0" failures="0"/>'
+                    f'{test_prolog}<testsuite tests="{tests}" skipped="0" errors="0" failures="0"/>'
                 )
                 jacoco = root / "app/build/jacoco"
                 jacoco.mkdir(parents=True)
@@ -374,6 +374,13 @@ class NextJdkSummaryTest(unittest.TestCase):
     def test_report_only_spotbugs_errors_are_failures(self):
         result, summary = self.run_summary(self.COMPLETE_LOG, artifacts=True, spotbugs_errors="1")
         self.assertIn("| SpotBugs | EA 28 | FAIL |", summary)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_rejects_doctype_in_gradle_reports(self):
+        result, summary = self.run_summary(
+            self.COMPLETE_LOG, artifacts=True, test_prolog="<!DOCTYPE testsuite>"
+        )
+        self.assertIn("| Tests | EA 28 | NOT VERIFIED |", summary)
         self.assertNotEqual(result.returncode, 0)
 
     def test_malformed_test_count_is_unverified(self):

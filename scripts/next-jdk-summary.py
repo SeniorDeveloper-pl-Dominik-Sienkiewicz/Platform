@@ -7,6 +7,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from platform_xml import read_xml_document
+
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -28,7 +30,7 @@ def tasks_status(log: str, *tasks: str) -> str:
 
 def xml(path: Path) -> ET.Element | None:
     try:
-        return ET.parse(path).getroot()
+        return read_xml_document(path)
     except (OSError, ET.ParseError):
         return None
 

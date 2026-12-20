@@ -232,7 +232,7 @@ jobs:
           BUILD_LOG: ${{ runner.temp }}/next-jdk-build.log
           LOMBOK_LOG: ${{ runner.temp }}/next-jdk-lombok.log
           APP: ${{ runner.temp }}/java-library
-        run: python3 .github/upstream-canary/next-jdk-summary.py
+        run: python3 scripts/next-jdk-summary.py
       - name: Report the failure
         if: ${{ failure() && (steps.build.outcome == 'failure' || steps.bytecode.outcome == 'failure' || steps.lombok.outcome == 'failure' || steps.summary.outcome == 'failure') }}
         env:
