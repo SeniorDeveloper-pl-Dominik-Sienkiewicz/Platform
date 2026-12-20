@@ -58,6 +58,7 @@ class SpotBugsDeltaTest(unittest.TestCase):
         old = self.load(report())
         for bad in (report(missing=1), report(errors=1), report(classes=0),
                     report(('a', 0)), report(('nothex', 1)), report(version='other'),
+                    report(('a', 1)).replace('TEST', 'SKIPPED_CLASS_TOO_BIG'),
                     report(project='other'), report().replace('total_bugs="0"', 'total_bugs="9"'),
                     '<!DOCTYPE x>' + report(), report()[:-2]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

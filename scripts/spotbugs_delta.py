@@ -44,7 +44,7 @@ def read_report(path: Path) -> Report:
         fingerprint = bug.get('instanceHash', '')
         detector = bug.get('type', '')
         priority = int(bug.get('priority', '0'))
-        if (not re.fullmatch('[a-f0-9]{1,32}', fingerprint)
+        if (detector == "SKIPPED_CLASS_TOO_BIG" or not re.fullmatch('[a-f0-9]{1,32}', fingerprint)
                 or not re.fullmatch('[A-Z][A-Z0-9_]*', detector) or priority not in range(1, 5)):
             raise ValueError('Invalid finding')
         findings[detector, fingerprint].append(priority)

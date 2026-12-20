@@ -73,7 +73,7 @@ python3 scripts/spotbugs_delta.py "$FIRST_BASE" "$FIRST_CURRENT" "$SECOND_BASE" 
 ```
 
 Exit 0 means no new findings or raised priorities, 1 flags a regression, and 2 means invalid evidence.
-The tool rejects incomplete reports, analysis errors, missing classes, duplicate projects, same-file
+The tool rejects incomplete reports, analysis errors, skipped oversized classes, missing classes, duplicate projects, same-file
 pairs, version changes and project mismatches. It reads UTF-8 SpotBugs XML up to 64 MiB per file.
 Review changes in class counts separately. The XML cannot establish identical analysis scope or
 the provenance of a baseline. Never promote a new baseline automatically.
