@@ -109,3 +109,15 @@ the Grype gate could not activate its vulnerability database. Inputs, secrets, o
 The signer of `image-only` images becomes `deploy.yml@d8d739206504e0b34f94ca08973e24c8b48cf945`, so an admission policy
 that pins the v2.6.0 SHA must allow the new one; the `build` and `build-services` pins and their signers do not
 change.
+
+## Update (2026-12-20): one pin for every mode
+
+The `build`, `build-services` and `build-image` jobs now call the `deploy.yml` commit of v2.12.1
+(`3f3b5b621b0329665b1a34ecd5589e5fdaf3465f`) instead of v2.1.0, v2.5.0 and v2.7.1. That `deploy.yml` keeps the
+BuildKit layer cache of each image in GHCR under the tag `buildcache` instead of the consumer's GitHub Actions cache,
+where the layers pushed the Gradle and iOS caches out of the 10 GB limit, and frees the runner's disk in every mode.
+The standard mode moves over sixteen changes to `deploy.yml` at once. The jobs keep the same permissions, and every
+input and output `promote.yml` uses is still declared. Every promoted image is signed as
+`deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f`: a cluster that matches the documented regular expression
+needs nothing, and one that pins an older SHA must allow this one first.
+
