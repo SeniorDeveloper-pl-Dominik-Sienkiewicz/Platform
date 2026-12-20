@@ -184,6 +184,13 @@ Exit 2 leaves no HTML on stdout. The tool validates the match by project and che
 digests. The operator must verify the candidate XML, test results and source revision belong
 together. A successful comparison alone does not establish a clean strict scan.
 
+The **Inherited equals** row groups candidate `EQ_DOESNT_OVERRIDE_EQUALS` warnings by
+the primary class in the XML. The jOOQ group matches the complete package segments
+`jooq.generated`. Check the generated sources before attributing a warning to the generator.
+Warnings with no unique primary class, including those from stripped snapshots, appear
+as unknown. The groups include duplicate occurrences. They expose no class names and
+leave totals, regression checks, snapshot format and exit codes unchanged.
+
 ## Optional inbound isolation
 
 In applications where inbound adapters must use ports rather than call persistence directly, opt in
