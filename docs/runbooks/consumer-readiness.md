@@ -14,6 +14,45 @@ verification results belong in public CI or a public pull request.
 | Architecture and quality | Look at shared or consumer-selected `PlatformArchRules` and `HexagonalRules`, test import scope, configured layers and coverage of relevant modules. Run the architecture test classes and record actual results, including skipped or empty scopes. Check the backend quality conventions, the caller's tasks and the weekly SpotBugs caller. |
 | [ADR-0021](../adr/0021-public-showcase-and-incubating-artifacts.md) | First consumer adoption of the rate-limit starter through the established [promotion procedure](promote-incubating-artifact.md). A synthetic pilot is evidence for readiness; the consumer must also build on the released artifact to finish promotion. |
 
+## Adopt the next quality release
+
+1. Wait for a [completed release](cut-release.md) whose exact tag carries the required
+   features. Check the tagged files for `scripts/spotbugs_delta.py`, the pilot inputs
+   in `.github/workflows/spotbugs.yml` and the inbound factory in `HexagonalRules`.
+   Confirm that the artifacts and release assets are available. Keep the current pin and
+   the existing architecture checks until then.
+2. In a clean consumer feature worktree, set `PLATFORM_VERSION` to the reviewed release
+   number without the leading `v`. Keep the old exact version for [rollback](rollback.md).
+   Follow [the consumer bump procedure](bump-consumer.md) with an explicit target throughout.
+   Preview first, review consumer actions and only then apply the same version.
+
+   ```bash
+   ./scripts/platform-bump.sh --dry-run --report "${PLATFORM_VERSION:?expected a reviewed X.Y.Z release}"
+   ```
+
+   ```bash
+   ./scripts/platform-bump.sh "${PLATFORM_VERSION:?expected a reviewed X.Y.Z release}"
+   ```
+
+3. Review the pin, catalog, lockfiles, verification metadata, generated agent guidance and
+   reusable workflow tags. Preserve the independent deployment channel. Replace a local
+   inbound rule only when the [shared rule](#optional-inbound-isolation) covers the same
+   packages, production imports and dependencies. Keep both directions of isolation and
+   verify that a direct cross-adapter reference fails.
+4. Commit the reviewed changes on the consumer branch. From Platform run
+   `python3 scripts/consumer-readiness.py "$CONSUMER_WORKTREE"` and check its reported
+   exact pin against the target. Use `--require-version` only for a complete inventory
+   of all registered consumers, including workflow-only repositories.
+   [Repeat the JVM measurement](#run-a-jvm-measurement), selecting all applicable
+   architecture tests. Run the consumer gates. Review scope, class counts, filters, scanner
+   and toolchain against the private evidence before reusing a comparison. Stop on pin
+   drift, compilation errors, failed tests or incomplete scans. Record strict findings
+   separately from the delta. Review any new baseline independently.
+5. The version bump leaves the [private PR pilot](../reusable-workflows.md#private-pull-request-pilot)
+   disabled. Enable it as a separate consumer change only after approval of the reduced
+   snapshot digest, trusted base and intended PR scope. Approval of local comparisons
+   alone does not authorize committing the snapshot.
+
 ## Run a JVM measurement
 
 Run this locally from Platform against a clean, trusted linked worktree of a single-project consumer.
@@ -109,6 +148,41 @@ occurrences. A modified baseline or invalid pair fails the entire report without
 printing partial results. The same exit codes as the pair comparison apply.
 The digest protects a reviewed snapshot from accidental changes. The operator
 must protect the manifest, check project identities and confirm comparable scope.
+
+## Offline quality dashboard
+
+Use the same four reviewed pairs and add a local JSON array of exactly four measurement
+objects in `metrics.json` (up to 64 KiB). Each object describes one candidate revision.
+The following synthetic example shows one entry.
+
+```json
+{"project":"Example (spotbugsMain)","revision":"abcdef0123456789abcdef0123456789abcdef01","platform":"2.11.0","nullaway":true,"marked":8,"packages":10,"architecture":"pass","tests":12}
+```
+
+- Match `project` to the exact XML project name (up to 256 characters). Array order is irrelevant.
+  Use the full 40- or 64-character lowercase Git revision and the exact X.Y.Z Platform pin.
+  The SpotBugs version comes from the XML (up to 64 characters).
+- Record the actual NullAway plugin adoption as a boolean. Count each production package with
+  handwritten Java types once, excluding generated sources and descriptor-only packages.
+  Count packages with their own JSpecify `@NullMarked` descriptor in `marked` (0 through `packages`,
+  with at least one package). A separate compilation probe alone does not count as adoption.
+- Use `pass` or `fail` with the number of executed architecture test cases (at least one).
+  Use `unverified` and 0 when no result was established. Each count is capped at one billion.
+  Keep test selection, skipped cases and the compiler outcome with the private evidence.
+
+Run from Platform in a private environment, redirecting stdout to a fresh local file.
+
+```bash
+umask 077
+python3 scripts/quality_dashboard.py "$PRIVATE_DIRECTORY/pairs.json" "$PRIVATE_DIRECTORY/metrics.json" > "$PRIVATE_DIRECTORY/dashboard.html"
+```
+
+Open the file locally. It contains project names and revision prefixes. Keep it together with
+the private inputs outside version control and public CI. The report loads no external assets.
+Exit 0 or 1 has the same SpotBugs-only meaning as `--trend`, even if architecture failed.
+Exit 2 leaves no HTML on stdout. The tool validates the match by project and checks baseline
+digests. The operator must verify the candidate XML, test results and source revision belong
+together. A successful comparison alone does not establish a clean strict scan.
 
 ## Optional inbound isolation
 
