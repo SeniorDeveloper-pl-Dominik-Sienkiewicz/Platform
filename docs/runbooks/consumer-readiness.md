@@ -56,3 +56,43 @@ in-memory starter. Record any remaining application protections independently of
 After a successful pilot and an accepted first consumer adoption, follow the
 [promotion procedure](promote-incubating-artifact.md) for the label and released consumer build. Until those
 conditions hold, keep the starter incubating and its application opt-in.
+
+## Compare reviewed SpotBugs reports
+
+Keep an operator-reviewed, immutable XML report per project and source set outside the public tree.
+Record the commit, scanner version, toolchain, filters and source scope with it. Generate fresh candidate
+reports with the same settings. In particular, do not reuse a stale XML left over from a failed build.
+The strict consumer probe above writes the XML even when findings fail the Gradle task. Check task
+completion and every diagnostic separately. The comparison never overrides a failed build.
+
+From the Platform checkout pass one or more pairs of local reports. Each output row uses its input
+position, never a project name, file path, class or message.
+
+```bash
+python3 scripts/spotbugs_delta.py "$FIRST_BASE" "$FIRST_CURRENT" "$SECOND_BASE" "$SECOND_CURRENT"
+```
+
+Exit 0 means no new findings or raised priorities, 1 flags a regression, and 2 means invalid evidence.
+The tool rejects incomplete reports, analysis errors, missing classes, duplicate projects, same-file
+pairs, version changes and project mismatches. It reads UTF-8 SpotBugs XML up to 64 MiB per file.
+Review changes in class counts separately. The XML cannot establish identical analysis scope or
+the provenance of a baseline. Never promote a new baseline automatically.
+
+Each type and instance hash is compared as a multiset. The highest-priority candidates consume
+eligible baseline occurrences first. A disappearing issue cannot offset an unrelated new issue.
+The report lists class and finding counts, current priorities and the regression count per pair.
+Inspect the local XML for individual findings. This opt-in check leaves ADR-0005 intact.
+
+## Optional inbound isolation
+
+In applications where inbound adapters must use ports rather than call persistence directly, opt in
+to the extra test after adopting a release that provides it.
+
+```java
+@ArchTest
+static final ArchRule INBOUND_ISOLATION =
+    HexagonalRules.inboundAdaptersDoNotDependOnOutboundAdapters("..adapter.in..", "..adapter.out..");
+```
+
+Use a class import that includes the inbound adapters. An empty inbound scope fails under the
+default ArchUnit settings. The existing factory and abstract test retain their previous rules.

@@ -148,6 +148,9 @@ The list is [`scripts/consumers.txt`](scripts/consumers.txt), which
 image, Platform artifacts, npm pins, workflow references and `platform-bump.yml` caller, with GET requests
 only. Its output describes private repositories, so it runs on the maintainer's machine, not in CI.
 
+Use the optional [SpotBugs comparison and inbound isolation rule](docs/runbooks/consumer-readiness.md#compare-reviewed-spotbugs-reports)
+to detect new findings and direct inbound-to-outbound adapter dependencies.
+
 For an offline readiness review, run `python3 scripts/consumer-readiness.py <checkout> ...` with one
 checkout per registered consumer (use the registered directory name or a linked checkout under its
 `.worktrees/`). Add `--require-version X.Y.Z` to return a failure for a missing or unreadable checkout,

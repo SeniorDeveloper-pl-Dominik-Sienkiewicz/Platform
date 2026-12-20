@@ -110,4 +110,22 @@ public final class HexagonalRules {
         .resideInAPackage(adapter)
         .because("the application reaches adapters only through its ports");
   }
+
+  /**
+   * Sprawdza, czy adapter wejściowy nie omija portów aplikacji.
+   *
+   * @param inboundAdapter wzorzec pakietów adapterów wejściowych
+   * @param outboundAdapter wzorzec pakietów adapterów wyjściowych
+   * @return reguła blokująca bezpośrednią zależność między adapterami
+   */
+  public static ArchRule inboundAdaptersDoNotDependOnOutboundAdapters(
+      String inboundAdapter, String outboundAdapter) {
+    return noClasses()
+        .that()
+        .resideInAPackage(inboundAdapter)
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage(outboundAdapter)
+        .because("an inbound adapter reaches persistence through the application");
+  }
 }
