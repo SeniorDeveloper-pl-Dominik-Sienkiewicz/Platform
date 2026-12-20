@@ -152,6 +152,8 @@ Use the optional [SpotBugs comparison and inbound isolation rule](docs/runbooks/
 to detect new findings and direct inbound-to-outbound adapter dependencies.
 For a complete local trend across four JVM consumers use
 [`scripts/spotbugs_delta.py --trend`](docs/runbooks/consumer-readiness.md#local-trend).
+The [offline quality dashboard](docs/runbooks/consumer-readiness.md#offline-quality-dashboard)
+combines those comparisons with package scope, architecture test results and versions in one private HTML file.
 
 For an offline readiness review, run `python3 scripts/consumer-readiness.py <checkout> ...` with one
 checkout per registered consumer (use the registered directory name or a linked checkout under its

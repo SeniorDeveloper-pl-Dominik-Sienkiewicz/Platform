@@ -110,6 +110,41 @@ printing partial results. The same exit codes as the pair comparison apply.
 The digest protects a reviewed snapshot from accidental changes. The operator
 must protect the manifest, check project identities and confirm comparable scope.
 
+## Offline quality dashboard
+
+Use the same four reviewed pairs and add a local JSON array of exactly four measurement
+objects in `metrics.json` (up to 64 KiB). Each object describes one candidate revision.
+The following synthetic example shows one entry.
+
+```json
+{"project":"Example (spotbugsMain)","revision":"abcdef0123456789abcdef0123456789abcdef01","platform":"2.11.0","nullaway":true,"marked":8,"packages":10,"architecture":"pass","tests":12}
+```
+
+- Match `project` to the exact XML project name (up to 256 characters). Array order is irrelevant.
+  Use the full 40- or 64-character lowercase Git revision and the exact X.Y.Z Platform pin.
+  The SpotBugs version comes from the XML (up to 64 characters).
+- Record the actual NullAway plugin adoption as a boolean. Count each production package with
+  handwritten Java types once, excluding generated sources and descriptor-only packages.
+  Count packages with their own JSpecify `@NullMarked` descriptor in `marked` (0 through `packages`,
+  with at least one package). A separate compilation probe alone does not count as adoption.
+- Use `pass` or `fail` with the number of executed architecture test cases (at least one).
+  Use `unverified` and 0 when no result was established. Each count is capped at one billion.
+  Keep test selection, skipped cases and the compiler outcome with the private evidence.
+
+Run from Platform in a private environment, redirecting stdout to a fresh local file.
+
+```bash
+umask 077
+python3 scripts/quality_dashboard.py "$PRIVATE_DIRECTORY/pairs.json" "$PRIVATE_DIRECTORY/metrics.json" > "$PRIVATE_DIRECTORY/dashboard.html"
+```
+
+Open the file locally. It contains project names and revision prefixes. Keep it together with
+the private inputs outside version control and public CI. The report loads no external assets.
+Exit 0 or 1 has the same SpotBugs-only meaning as `--trend`, even if architecture failed.
+Exit 2 leaves no HTML on stdout. The tool validates the match by project and checks baseline
+digests. The operator must verify the candidate XML, test results and source revision belong
+together. A successful comparison alone does not establish a clean strict scan.
+
 ## Optional inbound isolation
 
 In applications where inbound adapters must use ports rather than call persistence directly, opt in
