@@ -665,6 +665,11 @@ with read-only package access, which the signing does not wait for.
 - Inputs: [deploy.yml](../.github/workflows/deploy.yml); `app-name` is required. The `backend-tag` and
   `frontend-tag` outputs carry the pushed tags, and `image-tag` the tag of an `image-only` image;
   [`promote.yml`](#promoteyml) uses them.
+- Layer cache: the backend, frontend, migration, eval-worker and `image-only` builds keep their BuildKit layer
+  cache in GHCR, as the tag `buildcache` of each image (`mode=max`, stored as an OCI image manifest), not in the
+  GitHub Actions cache, where up to 4 GB of layers pushed the Gradle and iOS caches out of the repository's
+  10 GB limit. The tag is overwritten by every build that pushes the image; the gates and the signature work on
+  the version's digest and never read it. The first build after the change starts without a layer cache.
 - One image: `single-image: true` is for an application whose boot jar serves its own frontend. Before
   `bootJar`, `build-push` sets up Node 26 and runs `npm ci --ignore-scripts` in `frontend/` with
   `NPM_GH_TOKEN` as `GITHUB_TOKEN`, which the `.npmrc` template reads, then `npm run build` without any

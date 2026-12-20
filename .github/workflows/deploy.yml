@@ -4,7 +4,7 @@ name: Build, scan and sign images (reusable)
 # Nazwa pliku zostaje deploy.yml: Kyverno w klastrze przyjmuje podpis, którego certyfikat wskazuje
 # Platform/.github/workflows/deploy.yml@<SHA>.
 #   • preflight walidujący sekrety/zmienne ZANIM ruszy build
-#   • build obrazów przez docker/build-push-action: cache warstw w GHA (scope na obraz, mode=max) i domyślna
+#   • build obrazów przez docker/build-push-action: cache warstw w GHCR (tag :buildcache obrazu, mode=max) i domyślna
 #     atestacja provenance BuildKita (min, niepodpisana); bootJar z cache Gradle przez setup-gradle
 #   • idempotencja: pomiń tag, który już jest w GHCR (docker manifest)
 #   • single-image: jeden obraz backendu z eksportem frontendu w jarze (npm ci + npm run build przed bootJar),
@@ -406,8 +406,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-backend:${{ env.BACKEND_VER }}
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-backend:latest
-          cache-from: type=gha,scope=${{ inputs.app-name }}-backend
-          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-backend
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-backend:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-backend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
       - name: Build & push — migrate
         if: inputs.has-migrate && steps.exists.outputs.migrate == 'false'
@@ -419,8 +419,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-${{ inputs.migrate-image-suffix }}:${{ env.MIGRATE_VER }}
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-${{ inputs.migrate-image-suffix }}:latest
-          cache-from: type=gha,scope=${{ inputs.app-name }}-migrate
-          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-migrate
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-${{ inputs.migrate-image-suffix }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-${{ inputs.migrate-image-suffix }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
       - name: Build & push — eval-worker
         if: inputs.has-worker && steps.exists.outputs.worker == 'false'
@@ -431,8 +431,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-eval-worker:${{ env.BACKEND_VER }}
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-eval-worker:latest
-          cache-from: type=gha,scope=${{ inputs.app-name }}-eval-worker
-          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-eval-worker
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-eval-worker:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-eval-worker:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
       - name: Build & push — frontend (npm token as a BuildKit secret, ids gh_token and github_token)
         if: ${{ !inputs.single-image && steps.exists.outputs.frontend == 'false' }}
@@ -447,8 +447,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-frontend:${{ env.FRONTEND_VER }}
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-frontend:latest
-          cache-from: type=gha,scope=${{ inputs.app-name }}-frontend
-          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-frontend
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-frontend:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}-frontend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
       # image-only: kontekst = image-directory, bez sekretów BuildKit, bo obraz nie czyta pakietów Platform. Duży obraz
       # (np. z torch) wydłuża build; limit joba podnosi caller przez build-timeout-minutes.
@@ -462,8 +462,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:${{ env.IMAGE_VER }}
             ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:latest
-          cache-from: type=gha,scope=${{ inputs.app-name }}-image
-          cache-to: type=gha,mode=max,scope=${{ inputs.app-name }}-image
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.APP }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
       # Liczba obrazów usług zależy od wejścia, więc pętla buildx zamiast kroku build-push-action na obraz. Cache GHA
       # wymaga tokenu runtime, który dostają tylko akcje, nie skrypty run; cache warstw idzie inline w obrazie
@@ -493,8 +493,9 @@ jobs:
           done
           # <<< service-build
 
-      # Cache warstw (cache-from/cache-to wyżej) dzieli limit 10 GB cache Actions repo konsumenta z cache Gradle;
-      # GitHub usuwa najstarsze wpisy po przekroczeniu, więc przy rzadkich wydaniach to zysk, nie ryzyko.
+      # Cache warstw (cache-from/cache-to wyżej) stoi w GHCR pod tagiem :buildcache każdego obrazu, nie w cache Actions:
+      # tam warstwy (do 4 GB na repo) wypychały cache Gradle i iOS z limitu 10 GB. image-manifest=true zapisuje cache
+      # jako zwykły manifest OCI, który GHCR przyjmuje. Bramki i podpis nie widzą tego tagu: pracują na digeście wersji.
       # Bramki i podpis dotyczą tych samych bajtów: tag z GHCR zamieniany na digest raz, potem wszystko po digeście.
       # Obraz pominięty jako już istniejący też dostaje digest, więc ponowny run po poprawionym wyjątku go podpisze.
       # Obrazy migracji i eval-worker są w fazie ostrzeżenia (ADR-0019): poza listą bramki, a brak digestu tylko ostrzega.
