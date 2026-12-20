@@ -148,6 +148,16 @@ The list is [`scripts/consumers.txt`](scripts/consumers.txt), which
 image, Platform artifacts, npm pins, workflow references and `platform-bump.yml` caller, with GET requests
 only. Its output describes private repositories, so it runs on the maintainer's machine, not in CI.
 
+For an offline readiness review, run `python3 scripts/consumer-readiness.py <checkout> ...` with one
+existing checkout directory per registered consumer (directory names must match `scripts/consumers.txt`).
+The report reads committed snapshots, checks exact artifact and workflow pins, and inventories nullness,
+SpotBugs, quality conventions, architecture and rate-limit declarations. It reports omitted or unreadable
+checkouts. Keep the output in ignored `docs/concepts/`; it contains private consumer evidence. The inventory
+runs neither compilation nor tests and cannot establish the exit criteria in
+[ADR-0032](docs/adr/0032-nullness-checking-is-opt-in.md), [ADR-0005](docs/adr/0005-spotbugs-report-only.md)
+or [ADR-0021](docs/adr/0021-public-showcase-and-incubating-artifacts.md).
+See [the readiness evidence checklist](docs/runbooks/consumer-readiness.md) for the subsequent verification.
+
 ### Reusable workflows
 
 Consumers call them as `uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/<name>.yml@vX.Y.Z`, with
