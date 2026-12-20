@@ -23,6 +23,16 @@ section below.
 
 ## [Unreleased]
 
+## [2.12.2] - 2026-12-20
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- build every promotion with the deploy.yml of v2.12.1 (1c66abc)
+
 ## [2.12.1] - 2026-12-20
 
 ### Consumer action required
