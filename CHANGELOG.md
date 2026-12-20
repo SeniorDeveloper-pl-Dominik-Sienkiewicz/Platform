@@ -23,6 +23,33 @@ section below.
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-20
+
+### Consumer action required
+
+- Add a weekly caller of `spotbugs.yml` to keep the SpotBugs report (manual); not needed with `staticAnalysis.failOnBugs`. (ca9dd9b)
+
+### Added
+
+- report JVM quality trends and prepare consumer adoption (1da63ff)
+- verify JVM baselines and compare consumer quality trends (1274130)
+- classify quality findings and guard against JVM regressions (f88552e)
+- measure JVM consumer quality and verify Platform builds (7bb9159)
+- audit consumer readiness for shared JVM conventions (68b065d)
+- report next-JDK toolchain compatibility (431fc04)
+- move the SpotBugs report from check to a weekly workflow (0343264)
+
+### Changed
+
+- synchronize local and remote main history (5be59c0)
+- synchronize local and remote main histories (c29e74d)
+- say what deserves a test (5cbc1b8)
+
+### Fixed
+
+- detect unsupported bytecode and missing canary logs (716e1d8)
+- update semver to 6.3.2 for CVE-2026-137201 (2e0e3d7)
+
 ## [2.11.0] - 2026-12-19
 
 ### Consumer action required
