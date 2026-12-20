@@ -3,6 +3,8 @@
 import argparse
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+import hashlib
+import json
 from pathlib import Path
 import re
 import sys
@@ -17,9 +19,11 @@ class Report:
     findings: dict[tuple[str, str], list[int]]
 
 
-def read_report(path: Path) -> Report:
+def read_report(path: Path, sha256: str | None = None) -> Report:
     with path.open('rb') as stream:
         raw = stream.read(64 * 1024 * 1024 + 1)
+    if sha256 is not None and hashlib.sha256(raw).hexdigest() != sha256:
+        raise ValueError('Baseline digest mismatch')
     if len(raw) > 64 * 1024 * 1024 or b'<!DOCTYPE' in raw or b'\x00' in raw:
         raise ValueError('Unsafe XML')
     try:
@@ -51,6 +55,19 @@ def read_report(path: Path) -> Report:
     return Report(project, version, classes, dict(findings))
 
 
+def snapshot(report: Report) -> bytes:
+    root = ET.Element('BugCollection', version=report.version)
+    ET.SubElement(root, 'Project', projectName=report.project)
+    for (detector, fingerprint), priorities in sorted(report.findings.items()):
+        for priority in sorted(priorities):
+            ET.SubElement(root, 'BugInstance', type=detector, instanceHash=fingerprint, priority=str(priority))
+    ET.SubElement(root, 'Errors', errors='0', missingClasses='0')
+    ET.SubElement(root, 'FindBugsSummary', total_classes=str(report.classes),
+                  total_bugs=str(sum(map(len, report.findings.values()))))
+    ET.indent(root)
+    return ET.tostring(root, encoding='utf-8') + b'\n'
+
+
 def compare(base: Report, current: Report) -> int:
     if (base.project, base.version) != (current.project, current.version):
         raise ValueError('Different project or scanner')
@@ -65,31 +82,84 @@ def compare(base: Report, current: Report) -> int:
     return regressions
 
 
+def trend_pairs(manifest: Path) -> list[tuple[Path, Path, str]]:
+    with manifest.open('rb') as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536:
+        raise ValueError('Oversized manifest')
+    entries = json.loads(raw.decode('utf-8'))
+    if not isinstance(entries, list) or len(entries) != 4:
+        raise ValueError('Expected four consumers')
+    pairs = []
+    for entry in entries:
+        if (not isinstance(entry, dict) or set(entry) != {'base', 'candidate', 'sha256'}
+                or not all(isinstance(value, str) for value in entry.values())):
+            raise ValueError('Invalid pair')
+        paths = []
+        for field in ('base', 'candidate'):
+            name = entry[field]
+            path = manifest.parent / name
+            if not re.fullmatch(r'[A-Za-z0-9_-]+\.xml', name) or path.is_symlink() or not path.is_file():
+                raise ValueError('Expected a local XML file')
+            paths.append(path)
+        pairs.append((*paths, entry['sha256']))
+    return pairs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('pairs', type=Path, nargs='+', metavar='BASE CURRENT')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--trend', type=Path, metavar='MANIFEST')
+    mode.add_argument('--snapshot', type=Path, metavar='REPORT')
+    mode.add_argument('--baseline-sha256', metavar='DIGEST')
+    parser.add_argument('pairs', type=Path, nargs='*', metavar='BASE CURRENT')
     args = parser.parse_args()
-    if len(args.pairs) % 2:
+    if args.snapshot:
+        if args.pairs:
+            parser.error('Supply only a single source report')
+        try:
+            sys.stdout.buffer.write(snapshot(read_report(args.snapshot)))
+        except (OSError, ValueError):
+            print('Invalid or incomplete source report', file=sys.stderr)
+            return 2
+        return 0
+    if args.baseline_sha256 is not None and len(args.pairs) != 2:
+        parser.error('A pinned digest requires one pair')
+    if bool(args.pairs) == bool(args.trend) or len(args.pairs) % 2:
         parser.error('Supply one BASE CURRENT pair per consumer')
+    try:
+        pairs = (trend_pairs(args.trend) if args.trend else
+                 [(base, candidate, args.baseline_sha256)
+                  for base, candidate in zip(args.pairs[::2], args.pairs[1::2])])
+    except (OSError, ValueError, RecursionError):
+        print('Invalid trend manifest or missing report', file=sys.stderr)
+        return 2
     seen = set()
     rows = []
-    for index in range(0, len(args.pairs), 2):
+    for index, (baseline, candidate, digest) in enumerate(pairs, 1):
         try:
-            if args.pairs[index].samefile(args.pairs[index + 1]):
+            if baseline.samefile(candidate):
                 raise ValueError("Baseline and candidate must be distinct files")
-            base, current = map(read_report, args.pairs[index:index + 2])
+            base, current = read_report(baseline, digest), read_report(candidate)
             if current.project in seen:
                 raise ValueError('Repeated project')
             seen.add(current.project)
             count = compare(base, current)
         except (OSError, ValueError):
-            print(f'Pair {index // 2 + 1}: invalid, incomplete or incompatible reports', file=sys.stderr)
+            print(f'Pair {index}: invalid, incomplete or incompatible reports', file=sys.stderr)
             return 2
         priorities = Counter(p for values in current.findings.values() for p in values)
-        rows.append((index // 2 + 1, base.classes, current.classes,
+        changes = ()
+        if args.trend:
+            before = Counter({key: len(values) for key, values in base.findings.items()})
+            after = Counter({key: len(values) for key, values in current.findings.items()})
+            added = sum((after - before).values())
+            changes = (added, sum((before - after).values()), count - added)
+        rows.append((index, base.classes, current.classes,
                      sum(map(len, base.findings.values())), sum(priorities.values()),
-                     priorities[1], priorities[2], priorities[3], priorities[4], count))
-    print("pair\tbase_classes\tclasses\tbaseline\tcurrent\tp1\tp2\tp3\tp4\tnew_or_raised")
+                     priorities[1], priorities[2], priorities[3], priorities[4], *changes, count))
+    extra = 'added\tremoved\traised\t' if args.trend else ''
+    print(f"pair\tbase_classes\tclasses\tbaseline\tcurrent\tp1\tp2\tp3\tp4\t{extra}new_or_raised")
     for row in rows:
         print(*row, sep='\t')
     return int(any(row[-1] for row in rows))

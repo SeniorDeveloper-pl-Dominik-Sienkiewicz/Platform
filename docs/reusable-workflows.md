@@ -198,9 +198,9 @@ Inputs:
 ## spotbugs.yml
 
 Runs SpotBugs from `seniordev.quality-conventions` on every source set and lists the number of findings per module in
-the job summary. The full reports are the artifact `spotbugs-reports-<run id>` (30 days). Findings never fail the run
-while SpotBugs is report-only ([ADR-0005](adr/0005-spotbugs-report-only.md)), so call it weekly and not on pull
-requests. A build with `platform { staticAnalysis { failOnBugs.set(true) } }` runs SpotBugs on `check` and needs no caller.
+the job summary by default. The full reports are the artifact `spotbugs-reports-<run id>` (30 days). Use the default
+report-only mode weekly ([ADR-0005](adr/0005-spotbugs-report-only.md)). A build with
+`platform { staticAnalysis { failOnBugs.set(true) } }` runs SpotBugs on `check` and needs no caller.
 
 - Permissions: `contents: read`, `packages: read`.
 - Secret `gpr_token` (optional): as in [backend-ci.yml](#backend-ciyml).
@@ -230,7 +230,39 @@ Inputs:
 | `working-directory` | string | `backend` | Directory of the Gradle build, relative to the repository root. |
 | `java-version` | string | `27` | JDK that runs Gradle and the toolchain of the build. |
 | `gradle-task` | string | `spotbugs` | Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing. |
+| `baseline-sha256` | string | empty | Opt in on a private pull request with the SHA-256 of the reviewed .github/spotbugs/main.xml on the base commit. |
+| `platform-ref` | string | empty | For the delta pilot only. Same exact Platform release tag as the caller uses. |
 <!-- /docs-gen -->
+
+### Private pull request pilot
+
+Only opt in after reviewing a complete baseline, approving its scope and adopting an exact
+release that includes this workflow and comparator. Use a single-project backend with XML
+enabled. The caller must be a private repository. Use its read-only `GITHUB_TOKEN` with
+access to the packages. The pilot ignores the optional PAT and overrides `gradle-task`.
+
+Generate the reduced comparison file locally from the approved XML, using a fresh
+destination. Keep the original and the approval record private.
+
+```bash
+python3 scripts/spotbugs_delta.py --snapshot "$REVIEWED_XML" > "$NEW_SNAPSHOT" &&
+shasum -a 256 "$NEW_SNAPSHOT"
+```
+
+The reduced file keeps the project name, scanner version, class count, detectors,
+fingerprints and priorities. Review its digest separately. Store it only in the private
+consumer at `.github/spotbugs/main.xml` on the target branch. Protect changes to the
+snapshot and caller with code review. No job refreshes a baseline.
+
+On `pull_request`, pass both `platform-ref` (the same exact tag as the reusable workflow)
+and `baseline-sha256` (the approved 64 lowercase hex characters of the reduced file).
+The scan runs `clean spotbugsMain --rerun --no-build-cache` and transfers only
+`build/reports/spotbugs/main.xml` for one day. A separate runner checks out the
+comparator from that release and the baseline from the PR base commit. An invalid
+input, failed scan, absent artifact, digest mismatch, incomplete report, new finding
+or priority increase fails the pilot. Review class-count, toolchain and filter changes
+separately. A consumer's build controls the candidate XML, so this quality check cannot
+attest to the integrity of an untrusted build. Branch protection remains a consumer choice.
 
 ## frontend-ci.yml
 

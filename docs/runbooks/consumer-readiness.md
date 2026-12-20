@@ -83,6 +83,33 @@ eligible baseline occurrences first. A disappearing issue cannot offset an unrel
 The report lists class and finding counts, current priorities and the regression count per pair.
 Inspect the local XML for individual findings. This opt-in check leaves ADR-0005 intact.
 
+## Local trend
+
+Place four baseline and candidate XML pairs in a private local directory. Review each
+baseline and its SHA-256 digest independently. Keep a JSON array beside the reports
+with exactly four objects in the desired output order. Each object has this shape
+(synthetic example).
+
+```json
+{"base":"one-base.xml","candidate":"one-candidate.xml","sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+```
+
+Use plain filenames starting with letters, digits, underscores or hyphens and
+ending in `.xml`. Directories and symlinks are rejected. Keep the manifest
+under 64 KiB. Run the following command after regenerating the candidates.
+
+```bash
+python3 scripts/spotbugs_delta.py --trend "$PRIVATE_DIRECTORY/pairs.json"
+```
+
+The TSV includes class counts, finding counts, current priorities and occurrences
+added, removed or raised. Added and removed count changes in multiplicity per
+fingerprint. Raised counts unmatched higher priorities after accounting for new
+occurrences. A modified baseline or invalid pair fails the entire report without
+printing partial results. The same exit codes as the pair comparison apply.
+The digest protects a reviewed snapshot from accidental changes. The operator
+must protect the manifest, check project identities and confirm comparable scope.
+
 ## Optional inbound isolation
 
 In applications where inbound adapters must use ports rather than call persistence directly, opt in
