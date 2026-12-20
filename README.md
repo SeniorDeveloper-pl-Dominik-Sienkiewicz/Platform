@@ -459,7 +459,10 @@ are in the [compatibility matrix](docs/compatibility.md). Every Monday `upstream
 starter on the current Gradle release candidate and watches for an `eclipse-temurin` image of the
 toolchain; each finding opens or updates one issue, and its next-JDK leg builds the starter on an early-access
 toolchain and fails when a tool cannot read its bytecode, report-only SpotBugs included, or when a successful
-build log is missing or empty. The catalog pins JaCoCo 0.8.16 (Java 27 support and experimental Java 28 support) and SpotBugs 4.10.5 (ASM 9.11).
+build log is missing or empty. The next-JDK Step Summary reports compilation, tests, Checkstyle on the canon,
+SpotBugs, JaCoCo and a separate Lombok annotation-processing compilation probe using the catalog version.
+Missing EA builds are explicitly unverified; missing, skipped or incomplete task evidence cannot count as a pass.
+The catalog pins JaCoCo 0.8.16 (Java 27 support and experimental Java 28 support) and SpotBugs 4.10.5 (ASM 9.11).
 `PlatformJava28AnalyzerFunctionalTest` checks instrumentation and analysis of class-file major 72 on
 the regular JDK 27 test host; the canary checks the actual early-access toolchain.
 
