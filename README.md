@@ -159,7 +159,9 @@ checkouts. Keep the output in ignored `docs/concepts/`; it contains private cons
 runs neither compilation nor tests and cannot establish the exit criteria in
 [ADR-0032](docs/adr/0032-nullness-checking-is-opt-in.md), [ADR-0005](docs/adr/0005-spotbugs-report-only.md)
 or [ADR-0021](docs/adr/0021-public-showcase-and-incubating-artifacts.md).
-See [the readiness evidence checklist](docs/runbooks/consumer-readiness.md) for the subsequent verification.
+For local execution use `scripts/consumer-jvm.sh` with an isolated consumer checkout and the selected
+architecture test classes. See [the readiness evidence checklist](docs/runbooks/consumer-readiness.md)
+for the measurements and their limits.
 
 ### Reusable workflows
 
@@ -366,6 +368,12 @@ See [security scanning](docs/security-scanning.md) for the gates and the excepti
 [`templates/jvm/`](templates/jvm/) contains a pure Java library and a minimal Spring
 application. Gradle TestKit consumes locally published plugins and catalog artifacts
 using these templates. Main CI includes all six published Maven modules of `gradle/maven-modules.txt`.
+Run `AI_AGENT=1 bash scripts/verify-modules.sh` to build those modules sequentially on one worker per
+outer build. This runs the modules' tests, including TestKit and Docker-based integration tests, and
+coverage gates. Every module is attempted even after an earlier failure. Check test reports for skips.
+The builds use their own test repository and leave Maven Local untouched.
+Add `--frontend` to check the pinned pnpm version and include a frozen install without lifecycle scripts, lint, type checking and
+workspace tests on the active Node version. Use `--offline` when the required artifacts are cached.
 Consumers can opt into mandatory frontend checks with `strict: true`.
 
 Platform's own Java modules, `test-fixtures`, `observability-starter` and `rate-limit-starter`, apply `seniordev.java-conventions`
@@ -466,7 +474,7 @@ reusable CI workflows install it with `setup-java` instead ([`docs/versions.md`]
 runtime image is `eclipse-temurin:27-jre`.
 Platform supports consumers on Gradle 9.8.1 or newer. TestKit builds a consumer on that minimum with JDK 27. Platform's own wrappers run
 the catalog's version, 9.9.4, and `platform-bump` moves an older consumer wrapper up to it, never a newer one down.
-Node.js ≥ 22.22.2 (built with Node 26) and pnpm 12.25.1 for the frontend packages, which declare the
+Node.js ≥ 22.22.2 (built with Node 26) and pnpm 12.29.0 for the frontend packages, which declare the
 Node range in `engines`. CI runs the frontend workspace on Node 22.22.2 and 26. Earlier releases
 are in the [compatibility matrix](docs/compatibility.md). Every Monday `upstream-canary.yml` builds a
 starter on the current Gradle release candidate and watches for an `eclipse-temurin` image of the
