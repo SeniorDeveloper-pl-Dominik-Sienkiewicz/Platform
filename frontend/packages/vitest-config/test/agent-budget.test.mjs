@@ -17,12 +17,15 @@ for (const [index, { agent, ci, maxWorkers }] of cases.entries()) {
   test(`worker budget with AI_AGENT=${JSON.stringify(agent)} and CI=${JSON.stringify(ci)}`, async (context) => {
     const previousAgent = process.env.AI_AGENT;
     const previousCi = process.env.CI;
+    const previousWorkers = process.env.AI_AGENT_MAX_WORKERS;
     context.after(() => {
       setEnvironment("AI_AGENT", previousAgent);
       setEnvironment("CI", previousCi);
+      setEnvironment("AI_AGENT_MAX_WORKERS", previousWorkers);
     });
     setEnvironment("AI_AGENT", agent);
     setEnvironment("CI", ci);
+    setEnvironment("AI_AGENT_MAX_WORKERS", undefined);
 
     const { baseConfig } = await import(`../index.js?agent-budget=${index}`);
 
