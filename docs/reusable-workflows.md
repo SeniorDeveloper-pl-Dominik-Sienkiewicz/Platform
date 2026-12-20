@@ -852,15 +852,13 @@ review and merge, later releases can update the tags automatically.
   looks a relative reference in a workflow called through an annotated tag up at the tag object and fails at startup
   with "workflow was not found" ([ADR-0035](adr/0035-promotion-by-commit-for-argo-cd.md)). So a change to `deploy.yml`
   reaches `promote.yml` only when that pin moves, in a later release. Version 1.8.9 of `promote.yml` cannot start;
-  use 1.8.10 or later. With an empty `service-images` input, `build` uses the commit of the v2.1.0 tag.
-  With service images, `build-services` uses the commit of the v2.5.0 tag
-  (`ed968fa29674b4ea944ff06902fde2e69b0570a7`) and passes the service list to `deploy.yml`. All images in
-  that run use that SHA in their certificate subjects
-  ([identity](security-scanning.md#signed-images)). An admission policy that pins a specific SHA must accept
-  the v2.5.0 SHA before the caller opts in. With `image-only`, `build-image` uses the commit of the v2.7.1 tag
-  (`d8d739206504e0b34f94ca08973e24c8b48cf945`), whose `deploy.yml` frees the runner's disk before the build, and the
-  same holds for its SHA. Each mode has its own pin, so moving one leaves the certificate identity of the other
-  modes' callers unchanged.
+  use 1.8.10 or later. Since 2.12.2 the `build`, `build-services` and `image-only` `build-image` jobs all call the
+  commit of the v2.12.1 tag (`3f3b5b621b0329665b1a34ecd5589e5fdaf3465f`), whose `deploy.yml` keeps the layer cache in
+  GHCR and frees the runner's disk before the build; `build-services` passes the service list on. Every image of a
+  promotion carries that SHA in its certificate subject ([identity](security-scanning.md#signed-images)), so an
+  admission policy that pins a specific SHA must accept it before the caller promotes with 2.12.2; a policy that
+  matches the documented `deploy.yml@` regular expression needs nothing. The jobs stay separate because `uses:`
+  takes no expression, so a later release can still move one mode's pin alone.
   A gate or signing failure blocks the entire promotion.
   Accept a finding in both `.grype.yaml` and `.trivyignore.yaml`
   ([accepting a finding](security-scanning.md#accepting-a-finding)).

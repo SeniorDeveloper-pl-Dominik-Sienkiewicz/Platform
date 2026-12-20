@@ -134,7 +134,7 @@ jobs:
     if: ${{ inputs.service-images == '' && !inputs.image-only }}
     # Pełne odwołanie zamiast ./: caller przypina ten workflow do adnotowanego taga, a GitHub szuka ./ pod obiektem taga,
     # nie pod jego commitem, i run pada na starcie z „workflow was not found” (ADR-0035). Przesuwanie pinu: RELEASING.md.
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@1337c3f7db80b969d4462d9728c4c95bd03a5c47 # v2.1.0
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f # v2.12.1
     permissions:
       contents: read
       packages: write
@@ -151,11 +151,11 @@ jobs:
       NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
-  # Osobny pin dla usług zachowuje tożsamość podpisu obecnych callerów; uses: nie przyjmuje wyrażeń.
+  # Osobny job dla usług, bo uses: nie przyjmuje wyrażeń; od 2.12.2 wszystkie trzy joby przypinają ten sam commit.
   build-services:
     needs: preflight
     if: ${{ inputs.service-images != '' }}
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@ed968fa29674b4ea944ff06902fde2e69b0570a7 # v2.5.0
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f # v2.12.1
     permissions:
       contents: read
       packages: write
@@ -173,13 +173,13 @@ jobs:
       NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
-  # Obraz z samego Dockerfile: osobny pin z tego samego powodu; build nie czyta paczek Gradle ani npm, więc dostaje
+  # Obraz z samego Dockerfile: osobny job z tego samego powodu; build nie czyta paczek Gradle ani npm, więc dostaje
   # tylko SNYK_TOKEN. Od v2.7.0 deploy.yml zwalnia dysk runnera przed buildem (krok build-disk), czego obraz z torch
   # i modelami potrzebuje.
   build-image:
     needs: preflight
     if: ${{ inputs.image-only }}
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@d8d739206504e0b34f94ca08973e24c8b48cf945 # v2.7.1
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f # v2.12.1
     permissions:
       contents: read
       packages: write
