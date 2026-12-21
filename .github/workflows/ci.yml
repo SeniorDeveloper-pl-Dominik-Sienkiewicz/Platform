@@ -604,6 +604,7 @@ jobs:
     uses: ./.github/workflows/backend-ci.yml
     with:
       working-directory: templates/jvm/java-library
+      lint-task: lint -PplatformVersion=${{ needs.smoke-platform-version.outputs.version }} ${{ startsWith(needs.smoke-platform-version.outputs.version, '1.') && '--init-script ../../../gradle/legacy-smoke-repository.init.gradle' || '' }}
       gradle-task: build -PplatformVersion=${{ needs.smoke-platform-version.outputs.version }} ${{ startsWith(needs.smoke-platform-version.outputs.version, '1.') && '--init-script ../../../gradle/legacy-smoke-repository.init.gradle' || '' }}
       gradle-cache-disabled: ${{ startsWith(github.ref, 'refs/tags/') }}
 

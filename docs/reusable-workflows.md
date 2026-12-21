@@ -32,11 +32,14 @@ types and defaults are described in the workflow files themselves (every input h
 ## backend-ci.yml
 
 Builds a Gradle backend on the JDK 27 toolchain and runs `gradle-task` (default `build`). With
-`lint-task: lint` it first runs the formatter and linters of `seniordev.java-conventions` as a separate
-step, so a style failure arrives before the tests run. The test,
+`lint-task: lint` it also runs the formatter and linters of `seniordev.java-conventions` in a second job,
+`Lint (JDK 27)`, next to `Build & test (JDK 27)`: a style failure arrives before the tests end, and the tests do
+not wait for the linters. The two jobs compile separately, so a private repository pays for the runner minutes of
+both. `build` runs the same linters through `check`, so leaving `lint-task` empty drops the second job, not the
+gate. The lint job reads the Gradle cache and never saves it. The test,
 test-result and Checkstyle reports of every module go into the `backend-test-reports-<run id>` artifact
-(seven days). When the job fails, it annotates each failed test and Checkstyle violation at its file
-and line (ten at most), and the job summary lists all of them with Gradle's "What went wrong".
+(seven days; the lint job's reports into `backend-test-reports-<run id>-lint`). When a job fails, it annotates
+each failed test and Checkstyle violation at its file and line (ten at most), and the job summary lists all of them with Gradle's "What went wrong".
 The Gradle step sets `PLATFORM_TEST_RETRY=detect`: a failing test runs once more, a test that passes only
 then still fails the build, and a "Test health" summary lists the flaky tests, the `quarantineTest` result
 when the caller runs it, and every quarantine deadline (`-Pplatform.test.retry=off` in `gradle-task` turns
@@ -75,11 +78,11 @@ Inputs:
 | `toolchain-java-version` | string | `27` | Toolchain JDK that seniordev.java-conventions compiles with; installed by setup-java, not Foojay. |
 | `gradle-task` | string | `build` | Gradle task arguments as one line, separated by whitespace; passed literally, without shell parsing. The step sets PLATFORM_TEST_RETRY=detect, so a flaky test is retried once and still fails the build; -Pplatform.test.retry=off here turns that off. |
 | `verify-provenance` | boolean | `false` | Verify the artifact attestation of every Platform jar and catalog TOML the build resolved (pl.seniordeveloper in the Gradle cache), and of the POM and module metadata (platform-bom among them) from 2.1.1 on, against Platform's release.yml; Platform 1.6.0 and newer attest their jars and catalog. |
-| `lint-task` | string | empty | Optional Gradle task arguments run as a first step before gradle-task, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests; empty skips the step. |
+| `lint-task` | string | empty | Optional Gradle task arguments run in a job of their own next to the gradle-task job, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests and the tests do not wait for them; empty skips the job. |
 | `red-proof` | boolean | `false` | On a pull_request event, run the tests of every fix: commit against its parent's src/main and .github/workflows. Each fix that changes src/main under working-directory must add or change a test class that fails on the parent; a fix outside it is skipped. Requires full pull request history. |
 | `red-proof-tasks` | string | `test` | Gradle test tasks the red-proof job runs, separated by whitespace, each with --tests for every test class of the fix: commit, such as `test integrationTest`. |
 | `test-weakening` | boolean | `true` | On a pull_request event, warn (PLAT-TEST-001) about tests the pull request removes, assertions it changes and tests it disables, in the JVM, JavaScript, TypeScript, Python and Swift tests of the whole repository. It never fails the run. |
-| `gradle-cache-disabled` | boolean | `false` | When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs. |
+| `gradle-cache-disabled` | boolean | `false` | When true, every setup-gradle step runs with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs. |
 <!-- /docs-gen -->
 
 ### Red-proof

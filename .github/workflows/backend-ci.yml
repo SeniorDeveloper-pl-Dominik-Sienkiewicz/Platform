@@ -32,7 +32,7 @@ on:
         type: boolean
         default: false
       lint-task:
-        description: "Optional Gradle task arguments run as a first step before gradle-task, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests; empty skips the step."
+        description: "Optional Gradle task arguments run in a job of their own next to the gradle-task job, such as `lint` from seniordev.java-conventions, so style failures arrive before the tests and the tests do not wait for them; empty skips the job."
         type: string
         default: ""
       red-proof:
@@ -48,7 +48,7 @@ on:
         type: boolean
         default: true
       gradle-cache-disabled:
-        description: "When true, both setup-gradle steps run with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs."
+        description: "When true, every setup-gradle step runs with cache-disabled: the job neither restores nor saves the GitHub Actions cache of the Gradle user home and downloads every dependency. Platform's release verification sets it on tag runs."
         type: boolean
         default: false
     secrets:
@@ -61,8 +61,14 @@ permissions:
   packages: read
 
 jobs:
+  # Z `lint-task` dwa równoległe joby z tych samych kroków: `lint` (szybka porażka stylu) i `build`, który na niego nie
+  # czeka. `build` z java-conventions i tak uruchamia lintery przez `check`, więc bramka nie zależy od joba `lint`.
   build:
-    name: Build & test (JDK ${{ inputs.java-version }})
+    name: ${{ matrix.run == 'lint' && 'Lint' || 'Build & test' }} (JDK ${{ inputs.java-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(inputs.lint-task != '' && '["lint", "build"]' || '["build"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout-minutes }}
     defaults:
@@ -86,9 +92,11 @@ jobs:
           distribution: temurin
           java-version: ${{ inputs.java-version }}
 
+      # Lint tylko czyta cache: zapis drugiego kompletu zjadałby limit 10 GB repo. Dla `build` to domyślna wartość akcji.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: ${{ inputs.gradle-cache-disabled }}
+          cache-read-only: ${{ matrix.run == 'lint' || (github.event.repository != null && github.ref_name != github.event.repository.default_branch) }}
 
       - name: Expose the toolchain JDK to Gradle
         env:
@@ -101,9 +109,8 @@ jobs:
       # Lokalnie konsument może dołożyć jawne -PplatformRepository (ADR-0003); tu działa GitHub Packages.
       # Wyjście Gradle także do pliku: sekcję „What went wrong” (bramki Platform, kompilacja) powtarza digest niżej.
       # pipefail jest konieczny: domyślna powłoka kroku to `bash -e` bez niego, a wtedy tee ukryłby porażkę Gradle.
-      # Opcjonalny szybki krok: formatter i lintery przed testami, więc porażka stylu przychodzi po minucie, nie po suite.
       - name: ./gradlew ${{ inputs.lint-task }}
-        if: ${{ inputs.lint-task != '' }}
+        if: ${{ matrix.run == 'lint' }}
         run: |
           set -o pipefail
           read -r -a lint_tasks <<< "$LINT_TASK"
@@ -114,6 +121,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.gpr_token || secrets.GITHUB_TOKEN }}
 
       - name: ./gradlew ${{ inputs.gradle-task }}
+        if: ${{ matrix.run == 'build' }}
         run: |
           set -o pipefail
           read -r -a gradle_tasks <<< "$GRADLE_TASK"
@@ -129,7 +137,7 @@ jobs:
       # czyli pochodzić z jego wydania, nie z podmienionego rejestru; od wydania po 2.1.0 także POM i .module (platform-bom
       # niesie ograniczenia i podłogi CVE). Starsze wydania metadanych nie atestowały, więc ich metadane przechodzą.
       - name: Verify the provenance of the Platform artifacts
-        if: ${{ inputs.verify-provenance }}
+        if: ${{ inputs.verify-provenance && matrix.run == 'build' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -175,7 +183,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backend-test-reports-${{ github.run_id }}
+          name: backend-test-reports-${{ github.run_id }}${{ matrix.run == 'lint' && '-lint' || '' }}
           path: |
             ${{ inputs.working-directory }}/**/build/reports/tests/
             ${{ inputs.working-directory }}/**/build/test-results/
@@ -187,7 +195,7 @@ jobs:
       # (PLATFORM_TEST_RETRY=detect), wynik quarantineTest, gdy wołający go uruchomił, i terminy kwarantanny
       # z platformQuarantineCheck. Tylko python3 z runnera.
       - name: Summarise flaky and quarantined tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.run == 'build' }}
         run: |
           python3 - <<'PY'
           # >>> test-health
@@ -233,7 +241,7 @@ jobs:
 
       # Diagramy i kanwy modułów z AbstractModulithDocumentationTest (test-fixtures), gdy konsument go używa.
       - name: Upload Spring Modulith documentation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.run == 'build' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: module-docs-${{ github.run_id }}
