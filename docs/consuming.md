@@ -161,7 +161,7 @@ Frontend:
 
 - Backend: `./gradlew lint` resolves the settings plugin and the catalog and runs the formatter check
   and the linters without tests (`./gradlew format` fixes the formatting); `./gradlew check` runs every
-  gate. In CI, `lint-task: lint` on `backend-ci.yml` runs the same first.
+  gate. In CI, `lint-task: lint` on `backend-ci.yml` runs the same in a job next to the build.
 - Frontend: `(cd frontend && npx --no platform-versions-check)`.
 
 ## Backend
