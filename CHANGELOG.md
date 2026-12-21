@@ -23,6 +23,16 @@ section below.
 
 ## [Unreleased]
 
+## [2.12.3] - 2026-12-21
+
+### Consumer action required
+
+None.
+
+### Changed
+
+- run lint-task in a job next to the build (7b960c5)
+
 ## [2.12.2] - 2026-12-20
 
 ### Consumer action required
