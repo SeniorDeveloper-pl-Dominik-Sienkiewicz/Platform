@@ -661,6 +661,10 @@ with read-only package access, which the signing does not wait for.
   and leaves that image unsigned instead of failing the run, and an image that passes both scans is signed
   with the others. A later MINOR makes these scans gates. The identity in the certificate, and how to verify it, are in
   [security-scanning.md](security-scanning.md#signed-images).
+- Run time: the removal of unused toolchains on a GitHub-hosted runner runs in the background, and with
+  `scan-images: true` the Grype and Trivy databases are downloaded in the background while the images build.
+  A step before the first gate waits for them, for at most 10 minutes. A failed prefetch only warns, and the
+  gate then downloads the database itself. The gates, their order and their thresholds are the same.
 - Secrets: `GPR_USER`, `GPR_KEY`, `NPM_GH_TOKEN` and optionally `SNYK_TOKEN`, passed by the caller.
   They are declared optional so that the `preflight` job, not GitHub, names the missing ones. With
   `image-only` only `SNYK_TOKEN` is used, and it stays optional.

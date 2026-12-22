@@ -291,15 +291,20 @@ jobs:
       # Buildy zapełniają dysk, zanim krok przed Trivy cokolwiek zwolni: obraz image-only Guardrails 0.1.0 (torch
       # i modele) padł na "no space left on device" przy eksporcie warstw. Dlatego pierwszy krok, w każdym trybie,
       # usuwa Androida, .NET, GHC i CodeQL z obrazu runnera; job ich nie używa. Tylko na runnerze GitHuba.
+      # Usuwanie trwa 45-100 s, więc biegnie w tle: miejsce zwalnia się w trakcie przygotowania buildu, a krok przed
+      # bramkami czeka na koniec.
       - name: Free the disk for the image builds
         run: |
           # >>> build-disk
           set -euo pipefail
           df -h /
           if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
-            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            {
+              sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+                || echo "::warning::Removing the unused toolchains failed; the build may run short of disk."
+              touch "$RUNNER_TEMP/build-disk.done"
+            } > "$RUNNER_TEMP/build-disk.log" 2>&1 &
           fi
-          df -h /
           # <<< build-disk
       # Bez zapisanego tokenu: ten job trzyma packages: write, a dalej buduje kod repo.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -366,6 +371,42 @@ jobs:
             echo "worker=$(chk "$REGISTRY/$OWNER/$APP-eval-worker:$BACKEND_VER")"
           fi | tee -a "$GITHUB_OUTPUT"
           # <<< image-exists
+
+      # Bazy skanerów (Grype: ok. 2,5 min pobrania i instalacji, Trivy z Java DB: ok. 40 s) pobierają się w tle, gdy
+      # biegną buildy; bramki zostają w tej samej kolejności i z tymi samymi progami. Porażka pobrania w tle tylko
+      # ostrzega: skaner pobierze bazę sam w kroku bramki.
+      - name: Set up Grype
+        id: grype-cli
+        if: ${{ inputs.scan-images }}
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      - name: Set up Trivy
+        if: ${{ inputs.scan-images }}
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+      - name: Download the scanner databases in the background
+        if: ${{ inputs.scan-images }}
+        env:
+          GRYPE: ${{ steps.grype-cli.outputs.cmd }}
+          IMAGE_ONLY: ${{ inputs.image-only }}
+        run: |
+          # >>> scanner-databases
+          set -euo pipefail
+          {
+            "$GRYPE" db update || echo "::warning::The Grype database prefetch failed; the gate downloads it itself."
+            touch "$RUNNER_TEMP/grype-db.done"
+          } > "$RUNNER_TEMP/grype-db.log" 2>&1 &
+          {
+            trivy image --download-db-only --no-progress \
+              || echo "::warning::The Trivy database prefetch failed; the gate downloads it itself."
+            # image-only rzadko niesie jary; Java DB pobiera wtedy sam skan, jeśli jej potrzebuje.
+            if [ "${IMAGE_ONLY:-false}" != "true" ]; then
+              trivy image --download-java-db-only --no-progress \
+                || echo "::warning::The Trivy Java database prefetch failed; the gate downloads it itself."
+            fi
+            touch "$RUNNER_TEMP/trivy-db.done"
+          } > "$RUNNER_TEMP/trivy-db.log" 2>&1 &
+          # <<< scanner-databases
 
       # single-image: jar backendu niesie eksport frontendu, który build konsumenta pakuje przy bootJar, więc eksport
       # powstaje przed nim. Token tylko w npm ci, jak w frontend-ci: npm run build to już kod zależności.
@@ -577,6 +618,26 @@ jobs:
               end
             end
           '
+      # Bramki nie mogą biec obok zapisu baz ani usuwania, które powtarza krok przed Trivy.
+      - name: Wait for the background disk cleanup and database downloads
+        if: ${{ inputs.scan-images }}
+        run: |
+          # >>> background-wait
+          set -euo pipefail
+          deadline=$((SECONDS + 600))
+          for name in build-disk grype-db trivy-db; do
+            [ -e "$RUNNER_TEMP/$name.log" ] || continue
+            until [ -e "$RUNNER_TEMP/$name.done" ]; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                echo "::warning::The background task $name did not finish in time; the gates run without waiting for it."
+                break
+              fi
+              sleep 5
+            done
+            cat "$RUNNER_TEMP/$name.log"
+          done
+          df -h /
+          # <<< background-wait
       # ---- Opt-in gate: skan obrazów PO push, PRZED podpisem. Fail Grype albo Trivy => job pada => job sign nie
       #      podpisze obrazu, więc Kyverno go nie wpuści, choć leży w GHCR.
       #      Base-image OS CVE, tylko fixowalne. Snyk (druga opinia) biegnie w osobnym jobie snyk-advisory.
@@ -609,10 +670,6 @@ jobs:
           output-format: table
       # Obrazy usług: liczba zależy od wejścia, więc Grype z tego samego pinu scan-action w pętli, z flagami bramek
       # wyżej; .grype.yaml w korzeniu repo czyta tak samo. Każdy obraz skanowany nawet po porażce poprzedniego.
-      - name: Set up Grype for the service images
-        id: grype-cli
-        if: ${{ inputs.scan-images && inputs.service-images != '' }}
-        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
       - name: Grype scan — service images (gate)
         if: ${{ inputs.scan-images && inputs.service-images != '' }}
         env:
@@ -653,7 +710,7 @@ jobs:
           severity-cutoff: ${{ inputs.scan-severity }}
           only-fixed: true
           output-format: table
-      # Trivy pobiera bazę Java DB (blisko 1 GB spakowana) na dysk, który zapełniły już buildy, cache buildx i baza Grype:
+      # Trivy potrzebuje bazy Java DB (blisko 1 GB spakowana) na dysku, który zapełniają buildy, cache buildx i baza Grype:
       # release Azimuth 0.1.69 padł na "no space left on device". Cache buildx jest już wyeksportowany do gha, baza Grype
       # po jego bramkach niepotrzebna, a Android, .NET, GHC i CodeQL z obrazu runnera nie służą temu jobowi. Narzędzia
       # usuwa tylko na runnerze GitHuba; porażka prune zostawia ostrzeżenie, bo o miejscu i tak rozstrzyga Trivy.
@@ -674,11 +731,6 @@ jobs:
       # Wersja przypięta, setup-trivy sprawdza sumę kontrolną wydania. Wyjątki: .trivyignore.yaml w korzeniu repo
       # (docs/security-scanning.md). Trivy biegnie tu, jak Grype, a nie w osobnym jobie: build-push i tak uruchamia kod
       # zależności z packages: write, a osobny job bramki musiałby zmienić warunek joba sign.
-      - name: Set up Trivy
-        if: ${{ inputs.scan-images }}
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
-        with:
-          version: v0.76.2
       - name: Trivy scan — scanned images (gate)
         id: trivy
         if: ${{ inputs.scan-images }}
