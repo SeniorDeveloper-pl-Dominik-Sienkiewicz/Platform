@@ -439,7 +439,8 @@ and attestation.
 
 - **A reviewer's tour, incident notes and how agents build it** → [docs/tour.md](docs/tour.md),
   [docs/notes/](docs/notes/), [docs/engineering-with-agents.md](docs/engineering-with-agents.md).
-- **Guidance for coding agents** → [AGENTS.md](AGENTS.md) for this repository, the
+- **Guidance for coding agents** → [CONTEXT.md](CONTEXT.md) for this repository, with
+  [docs/maintaining.md](docs/maintaining.md) for its maintainers, the
   [rule sheet](docs/consumer-agents.md) and the [runbooks](docs/runbooks/README.md) for consumer repositories.
 - **Consuming the platform in a product repository** → **[docs/consuming.md](docs/consuming.md)** —
   the Gradle `settings.gradle.kts` and `build.gradle.kts` wiring, and the frontend
@@ -470,7 +471,7 @@ and attestation.
 Everything a consumer or an outside reader sees is in English: this README, `docs/**`, RELEASING.md,
 the `templates/**` READMEs, the pull request templates, package descriptions, workflow
 input descriptions, the messages of every gate, and the output, step names and task descriptions of the
-scripts, workflows and plugins. Polish appears only in CLAUDE.md and in code and workflow comments, which are
+scripts, workflows and plugins. Polish appears only in code and workflow comments, which are
 written for the maintainer.
 
 ## Requirements

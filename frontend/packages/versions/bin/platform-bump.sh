@@ -785,20 +785,27 @@ if [[ -n "$MIGRATIONS" ]] && [[ -f "$MIGRATIONS" ]]; then
 fi
 # platform-bump:migrations-end
 
-# --- Wspólny blok AGENTS.md z wydania docelowego ---
+# --- Wspólny blok Platform z wydania docelowego: w głównym CONTEXT.md, gdy repo go ma (ADR-0039), inaczej w AGENTS.md.
+#     Stary blok w AGENTS.md obok CONTEXT.md zostaje nietknięty: usuwa go właściciel repo, bump tylko o nim mówi. ---
 # platform-bump:agents
 agents_template="${TARGET_LOGIC:+$TARGET_LOGIC/agents/platform-block.md}"
 if [[ "${WORKFLOW_ONLY:-false}" != true ]] && [[ -f "$agents_template" && -f "$TARGET_LOGIC/bin/sync-agents-block.py" ]]; then
-  snapshot_file AGENTS.md
-  outcome=$(python3 "$TARGET_LOGIC/bin/sync-agents-block.py" "$agents_template" "$TARGET" AGENTS.md) \
+  agents_file=AGENTS.md
+  [[ -f CONTEXT.md ]] && agents_file=CONTEXT.md
+  snapshot_file "$agents_file"
+  outcome=$(python3 "$TARGET_LOGIC/bin/sync-agents-block.py" "$agents_template" "$TARGET" "$agents_file") \
     || outcome="not written (see the error above)"
-  echo "==> AGENTS.md, Platform block of $TARGET: $outcome"
+  echo "==> $agents_file, Platform block of $TARGET: $outcome"
+  if [[ "$agents_file" == CONTEXT.md && -f AGENTS.md && ! AGENTS.md -ef CONTEXT.md ]] \
+    && grep -q '^<!-- BEGIN platform-agents ' AGENTS.md; then
+    echo "==> AGENTS.md still carries an old platform-agents block that no bump updates any more; remove it, the current one is in CONTEXT.md"
+  fi
   if [[ ! -e CLAUDE.md ]]; then
     snapshot_file CLAUDE.md
-    printf '@AGENTS.md\n' > CLAUDE.md
-    echo "==> CLAUDE.md created: it imports @AGENTS.md"
-  elif ! grep -qE '^@(\./)?AGENTS\.md[[:space:]]*$' CLAUDE.md; then
-    echo "==> CLAUDE.md does not import @AGENTS.md; add that line so Claude Code reads the Platform block"
+    printf '@%s\n' "$agents_file" > CLAUDE.md
+    echo "==> CLAUDE.md created: it imports @$agents_file"
+  elif ! grep -qE '^@(\./)?(CONTEXT|AGENTS)\.md[[:space:]]*$' CLAUDE.md; then
+    echo "==> CLAUDE.md does not import @$agents_file; add that line so Claude Code reads the Platform block"
   fi
 fi
 # platform-bump:agents-end
@@ -931,7 +938,8 @@ gradle_inputs_changed() {
   local file
   for file in "${CANDIDATES[@]}"; do
     case "$file" in
-      frontend/* | .github/* | *gradle.lockfile | *verification-metadata.xml | AGENTS.md | */AGENTS.md | CLAUDE.md | */CLAUDE.md) continue ;;
+      frontend/* | .github/* | *gradle.lockfile | *verification-metadata.xml) continue ;;
+      CONTEXT.md | */CONTEXT.md | AGENTS.md | */AGENTS.md | CLAUDE.md | */CLAUDE.md | GEMINI.md | */GEMINI.md) continue ;;
     esac
     if [[ -e "$SNAPSHOT/files/$file" ]]; then
       [[ -e "$file" ]] && cmp -s "$SNAPSHOT/files/$file" "$file" || return 0

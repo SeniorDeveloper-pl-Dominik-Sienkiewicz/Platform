@@ -1,6 +1,6 @@
 # Platform rules for agents in consumer repositories
 
-The rule sheet the `platform-agents` block of a consumer's `AGENTS.md` links at the pinned tag. It covers what an
+The rule sheet the `platform-agents` block of a consumer's root `CONTEXT.md` (or `AGENTS.md`) links at the pinned tag. It covers what an
 agent needs to change a consumer without breaking a Platform gate; the procedures are in [runbooks](runbooks/).
 
 ## Versions
@@ -62,9 +62,10 @@ Run whole suites only when asked; `lint` and `format` are the default gate. A fa
   Docker ([ADR-0009](adr/0009-integration-tag-is-a-contract.md)).
 - Do not edit the files consumers copy from `templates/` by hand; `platform-templates-check` reports drift and the
   fix is a fresh copy.
-- Do not edit inside the `platform-agents` markers in root `AGENTS.md`. The block carries the rules of the pinned
-  release, and the next bump replaces it. Write project rules outside the markers; a root `CLAUDE.md` imports it
-  with `@AGENTS.md`. Remove any legacy `platform-agents-backend` or `platform-agents-frontend` blocks from
+- Do not edit inside the `platform-agents` markers. The block carries the rules of the pinned release, and the next
+  bump replaces it. `platform-bump` keeps it in root `CONTEXT.md` when that file exists, otherwise in root
+  `AGENTS.md`. Write project rules outside the markers; a root `CLAUDE.md` imports the file that holds the block
+  (`@CONTEXT.md` or `@AGENTS.md`). Remove any legacy `platform-agents-backend` or `platform-agents-frontend` blocks from
   `backend/` or `frontend/` ([bump a consumer](runbooks/bump-consumer.md)).
 - Keep concepts, plans and analyses in the ignored `docs/concepts/`; add no AI attribution to commits or pull
   requests.

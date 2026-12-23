@@ -177,6 +177,7 @@ jobs:
               frontend/package.json | frontend/package-lock.json | .npmrc | frontend/.npmrc) ;;
               gradlew | gradlew.bat | gradle/wrapper/gradle-wrapper.properties | gradle/wrapper/gradle-wrapper.jar) ;;
               backend/gradlew | backend/gradlew.bat | backend/gradle/wrapper/gradle-wrapper.properties | backend/gradle/wrapper/gradle-wrapper.jar) ;;
+              CONTEXT.md | backend/CONTEXT.md | frontend/CONTEXT.md) ;;
               AGENTS.md | CLAUDE.md | backend/AGENTS.md | backend/CLAUDE.md | frontend/AGENTS.md | frontend/CLAUDE.md) ;;
               Dockerfile | backend/Dockerfile | .sdkmanrc | backend/.sdkmanrc) ;;
               .github/workflows/*.yml | .github/workflows/*.yaml) ;;

@@ -16,10 +16,15 @@
    `.platform-template-forks.json` at the repository root (for example `{ ".editorconfig": "Keep custom SQL indent" }`).
 6. For a repository with legacy generated stack tables, move any project text out of those sections.
    Remove only each matched `platform-agents-backend` or `platform-agents-frontend` marker pair and
-   the generated text inside it, including a backend block in root `AGENTS.md`. Keep the root
+   the generated text inside it, including a backend block in the root file. Keep the root
    `platform-agents` block and the repository's own instructions. Read versions from the application's
    manifests and the catalog of its pinned Platform release.
-7. Commit the diff the bump left; it commits nothing itself.
+7. To keep agent instructions in `CONTEXT.md`, bump first to a release whose `platform-bump` supports it, then move
+   the content of root `AGENTS.md`, the `platform-agents` block included, to `CONTEXT.md` and leave only a reference
+   in `AGENTS.md`. Later bumps update the block in `CONTEXT.md`. When `AGENTS.md` still carries a block of its own,
+   the bump leaves it alone and says so; remove that block. The scheduled `platform-bump.yml` runs at the tag the
+   caller pins, and an older tag refuses a change to `CONTEXT.md`: run `scripts/platform-bump.sh` locally then.
+8. Commit the diff the bump left; it commits nothing itself.
 
 **Done when:** `frontend/node_modules/.bin/platform-doctor --gradle` reports every PD check as OK, or, without a
 frontend, `./gradlew platformDoctor` does.

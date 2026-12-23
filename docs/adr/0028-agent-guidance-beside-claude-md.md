@@ -4,6 +4,10 @@
 
 Accepted — 2026-10-19
 
+Partly superseded by [ADR-0039](0039-context-md-is-the-single-source.md) (2026-12-23): the content lives in
+`CONTEXT.md`, to which `AGENTS.md` and `CLAUDE.md` refer, and the managed block goes to a consumer's `CONTEXT.md` when
+that file exists. The managed block, the rule sheet and the runbooks still apply.
+
 ## Context
 
 Each consumer restated Platform's rules for its agents in its own words, and the copies drifted. Platform itself
