@@ -53,7 +53,7 @@ After 2.0.0 is published, existing consumers can [move from 1.x](docs/consuming.
 
 | Path | Artifact | Published to |
 |---|---|---|
-| `gradle/build-logic/` | six convention plugins (`seniordev.*-conventions`, including settings, the multi-module Sonar root and the opt-in nullness check) | GitHub Packages (Maven) |
+| `gradle/build-logic/` | five convention plugins (`seniordev.*-conventions`, including settings and the opt-in nullness check), listed [below](#convention-plugins) | GitHub Packages (Maven) |
 | `gradle/catalog/` | version catalog (`pl.seniordeveloper:platform-catalog`) with the libraries and plugins of the frame | GitHub Packages (Maven) |
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom` with Spring AI and `pl.seniordeveloper:platform-core-bom` for applications without it. Both carry the shared CVE floors and compatibility overrides. | GitHub Packages (Maven) |
 | `gradle/observability-starter/` | `pl.seniordeveloper:platform-observability-starter` — actuator, probes and metrics defaults, opt-in Prometheus and a `tracing` feature, with which a server span answered 5xx has the status `ERROR` | GitHub Packages (Maven) |
@@ -203,7 +203,7 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 |---|---|
 | `seniordev.settings-conventions` | applied in `settings.gradle.kts`: the Foojay toolchain resolver and the dependency repositories (an optional `platformRepository`, Maven Central, GitHub Packages) |
 | `seniordev.java-conventions` | toolchain 27, Spotless (Google Java Format), Checkstyle (`maxWarnings=0`), JaCoCo with coverage summed across `test` **and** `integrationTest`, a configurable coverage threshold (`coverageMinimum`, default 0.00), and the dependency version and runtime image gates |
-| `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only and outside `check`, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), SonarQube Cloud from the root of a single-module build |
+| `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only and outside `check`, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), and opt-in SonarQube Cloud, applied in the root project once `platform { sonar { projectKey } }` or `-PsonarProjectKey` is set |
 | `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
 | `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platform.bom.springAi=false`, which is the setting in newly generated Spring starters. |
 
