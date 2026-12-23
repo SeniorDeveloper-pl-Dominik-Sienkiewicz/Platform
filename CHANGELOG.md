@@ -33,12 +33,17 @@ section below.
   `ALTER EXTENSION vector UPDATE`. pgvector 1.0 changes the default HNSW and IVFFlat scan settings, so check vector
   search results when production still runs 0.8. (f76a977)
 
+### Added
+
+- warn about long, complex and wide methods in Checkstyle, without failing the build (e8d9b4a)
+
 ### Fixed
 
 - accept regenerable Apple and Next.js files at hand-off (33675b7)
 
 ### Changed
 
+- leave Checkstyle warnings out of the backend failure digest (b21f0a8)
 - build every promotion with the deploy.yml of v2.12.4 (ed1c4ee)
 - update the pgvector test image to 1.0.0-pg18 (f76a977)
 - update dependency renovate to v45.24.6 (5bf6b39)
