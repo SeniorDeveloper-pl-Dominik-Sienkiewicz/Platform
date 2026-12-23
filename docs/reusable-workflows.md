@@ -859,11 +859,11 @@ review and merge, later releases can update the tags automatically.
   looks a relative reference in a workflow called through an annotated tag up at the tag object and fails at startup
   with "workflow was not found" ([ADR-0035](adr/0035-promotion-by-commit-for-argo-cd.md)). So a change to `deploy.yml`
   reaches `promote.yml` only when that pin moves, in a later release. Version 1.8.9 of `promote.yml` cannot start;
-  use 1.8.10 or later. Since 2.12.2 the `build`, `build-services` and `image-only` `build-image` jobs all call the
-  commit of the v2.12.1 tag (`3f3b5b621b0329665b1a34ecd5589e5fdaf3465f`), whose `deploy.yml` keeps the layer cache in
-  GHCR and frees the runner's disk before the build; `build-services` passes the service list on. Every image of a
+  use 1.8.10 or later. Since 2.13.0 the `build`, `build-services` and `image-only` `build-image` jobs all call the
+  commit of the v2.12.4 tag (`830ae31442b6308f831ba61a4880349f6a4dc5d2`), whose `deploy.yml` keeps the layer cache in
+  GHCR, and frees the runner's disk and fetches the scanner databases while the images build; `build-services` passes the service list on. Every image of a
   promotion carries that SHA in its certificate subject ([identity](security-scanning.md#signed-images)), so an
-  admission policy that pins a specific SHA must accept it before the caller promotes with 2.12.2; a policy that
+  admission policy that pins a specific SHA must accept it before the caller promotes with 2.13.0; a policy that
   matches the documented `deploy.yml@` regular expression needs nothing. The jobs stay separate because `uses:`
   takes no expression, so a later release can still move one mode's pin alone.
   A gate or signing failure blocks the entire promotion.
