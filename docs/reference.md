@@ -61,7 +61,7 @@ Source: [`seniordev.java-conventions.gradle.kts`](../gradle/build-logic/src/main
 | Java toolchain | — | `platform.toolchain.override` | Java 27 |
 | javac warnings | — | `platform.javac.werror` | `-Xlint:all` without `processing` and `serial`, as warnings |
 | `spotlessCheck` | yes | none | google-java-format from the catalog (2.0.0), unused imports removed |
-| `checkstyleMain`, `checkstyleTest` | yes | `@SuppressWarnings("checkstyle:<checkname>")` on a declaration, with the check name in lower case | Platform rules, `maxWarnings = 0` |
+| `checkstyleMain`, `checkstyleTest` | yes | `@SuppressWarnings("checkstyle:<checkname>")` on a declaration, with the check name in lower case | Platform rules at severity `error`, `maxErrors = 0`; method size as warnings that never fail the build ([size warnings](#checkstyle-size-warnings)) |
 | `jacocoTestReport`, `jacocoTestCoverageVerification` | yes | `coverageMinimum` | 0.00, coverage of `test` and `integrationTest` together |
 | `platformCoverageDataCheck` | yes | `coverageMinimum` | fails when the threshold is above 0 and no test produced JaCoCo data |
 | `platformDependencyCheck` | yes | `platform.deprecations.mode` | every explicit version of a library of the canon embedded in the plugin must match it, an explicit version of a BOM-managed library fails, the consumer's `libs` catalog must not override the canon and must exist; a library outside the canon is the application's own and passes (for example from an `appLibs` catalog). It sees dependencies added in a late `afterEvaluate` too, writes `build/reports/platform/dependency-check.md` (and the job summary in GitHub Actions) and lists deprecated items |
@@ -80,6 +80,20 @@ the conventions cause as a failure (Decision 10); consumers opt in with `org.gra
 Every check task declares an output, so an unchanged second build runs none of them again; only
 `platformQuarantineCheck` runs every time, because an expiry depends on the day.
 Warnings then show when their inputs change, and the reports under `build/reports/platform/` keep them.
+
+### Checkstyle size warnings
+
+Three rules report at severity `warning`, in production and test sources alike. They show in the build log and in
+`build/reports/checkstyle/`, and they never fail a build: the gate is `maxErrors = 0`, and `maxWarnings` is unlimited.
+
+| Rule | Warns above | Counted |
+|---|---|---|
+| `MethodLength` | 60 lines | methods and constructors, from the signature to the closing brace, without empty and comment lines |
+| `CyclomaticComplexity` | 15 | a `switch` counts as one decision |
+| `ParameterNumber` | 7 | methods only, without `@Override` methods; constructors are exempt, because record components and injected dependencies set their length |
+
+Every other rule stays at `error`, `FileLength` (500 lines) included. Gradle prints the warnings only when the task runs,
+so an up-to-date or cached task repeats none; read the report instead.
 
 ## The platform block
 

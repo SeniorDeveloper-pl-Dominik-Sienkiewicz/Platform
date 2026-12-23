@@ -76,8 +76,8 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `tests_are_added` | MUST | **Met** | Recent features carry their guard, for example [`PlatformBomProfileFunctionalTest`](../gradle/build-logic/src/test/kotlin/pl/seniordeveloper/gradle/PlatformBomProfileFunctionalTest.kt) with the optional Spring AI management of new Spring consumers. |
 | `tests_documented_added` | SUGGESTED | **Met** | The rule is in the change instructions: [CONTRIBUTING](../CONTRIBUTING.md) and the checklist of Platform's [pull request template](../.github/pull_request_template.md). |
 | `warnings` | MUST | **Met** | Checkstyle and Spotless in the Java modules, ESLint and Prettier in the frontend, ShellCheck over every tracked script (the `shellcheck` job of [`ci.yml`](../.github/workflows/ci.yml)). |
-| `warnings_fixed` | MUST | **Met** | Checkstyle runs with `maxWarnings=0`, so a warning fails `check`; a ShellCheck finding fails its CI job. |
-| `warnings_strict` | SUGGESTED | **Met** | `maxWarnings=0`, ShellCheck at `--severity=warning`, and `strict: true` for the frontend CI. |
+| `warnings_fixed` | MUST | **Met** | Checkstyle runs with `maxErrors=0` and every rule at severity `error`, so a violation fails `check`; only the three [method size rules](reference.md#checkstyle-size-warnings) are advisory. A ShellCheck finding fails its CI job. |
+| `warnings_strict` | SUGGESTED | **Met** | Checkstyle rules at severity `error` except three advisory size rules, ShellCheck at `--severity=warning`, and `strict: true` for the frontend CI. |
 
 ## Security
 
