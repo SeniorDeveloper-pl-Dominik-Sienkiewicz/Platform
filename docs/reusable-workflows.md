@@ -39,7 +39,7 @@ both. `build` runs the same linters through `check`, so leaving `lint-task` empt
 gate. The lint job reads the Gradle cache and never saves it. The test,
 test-result and Checkstyle reports of every module go into the `backend-test-reports-<run id>` artifact
 (seven days; the lint job's reports into `backend-test-reports-<run id>-lint`). When a job fails, it annotates
-each failed test and Checkstyle violation at its file and line (ten at most), and the job summary lists all of them with Gradle's "What went wrong".
+each failed test and Checkstyle error at its file and line (ten at most), and the job summary lists all of them with Gradle's "What went wrong".
 The Gradle step sets `PLATFORM_TEST_RETRY=detect`: a failing test runs once more, a test that passes only
 then still fails the build, and a "Test health" summary lists the flaky tests, the `quarantineTest` result
 when the caller runs it, and every quarantine deadline (`-Pplatform.test.retry=off` in `gradle-task` turns

@@ -202,7 +202,7 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 | Plugin | What it brings |
 |---|---|
 | `seniordev.settings-conventions` | applied in `settings.gradle.kts`: the Foojay toolchain resolver and the dependency repositories (an optional `platformRepository`, Maven Central, GitHub Packages) |
-| `seniordev.java-conventions` | toolchain 27, Spotless (Google Java Format), Checkstyle (`maxWarnings=0`), JaCoCo with coverage summed across `test` **and** `integrationTest`, a configurable coverage threshold (`coverageMinimum`, default 0.00), and the dependency version and runtime image gates |
+| `seniordev.java-conventions` | toolchain 27, Spotless (Google Java Format), Checkstyle (every rule fails the build, except [method size warnings](docs/reference.md#checkstyle-size-warnings)), JaCoCo with coverage summed across `test` **and** `integrationTest`, a configurable coverage threshold (`coverageMinimum`, default 0.00), and the dependency version and runtime image gates |
 | `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only and outside `check`, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), and opt-in SonarQube Cloud, applied in the root project once `platform { sonar { projectKey } }` or `-PsonarProjectKey` is set |
 | `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
 | `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platform.bom.springAi=false`, which is the setting in newly generated Spring starters. |
