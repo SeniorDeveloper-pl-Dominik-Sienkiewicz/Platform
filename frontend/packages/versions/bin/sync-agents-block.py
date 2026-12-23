@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sync-agents-block.py <block-template> <version> <AGENTS.md>.
+"""sync-agents-block.py <block-template> <version> <CONTEXT.md or AGENTS.md>.
 
 Replace or append the root Platform block while preserving text outside its markers.
 The target release supplies the template and its version fills `{{VERSION}}`.
