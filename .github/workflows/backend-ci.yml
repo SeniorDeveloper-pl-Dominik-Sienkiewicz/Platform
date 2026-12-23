@@ -298,6 +298,8 @@ jobs:
           for report in sorted(glob.glob("**/build/reports/checkstyle/*.xml", recursive=True)):
               for file in ET.parse(report).getroot().iter("file"):
                   for error in file.iter("error"):
+                      if error.get("severity") == "warning":
+                          continue
                       path, line = relative(file.get("name")), error.get("line")
                       rule = (error.get("source") or "").split(".")[-1].removesuffix("Check")
                       rows.append((f"Checkstyle {rule}", error.get("message", ""), f"{path}:{line}"))
