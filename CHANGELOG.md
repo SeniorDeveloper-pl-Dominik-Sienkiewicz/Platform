@@ -23,6 +23,21 @@ section below.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-24
+
+### Consumer action required
+
+- Copy `templates/merge.sh` to `scripts/merge.sh` (manual). (33675b7)
+
+### Fixed
+
+- accept regenerable Apple and Next.js files at hand-off (33675b7)
+
+### Changed
+
+- build every promotion with the deploy.yml of v2.12.4 (ed1c4ee)
+- correct the convention plugin count and the Sonar setup in the README (ad40aab)
+
 ## [2.12.4] - 2026-12-23
 
 ### Consumer action required

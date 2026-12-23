@@ -121,3 +121,11 @@ input and output `promote.yml` uses is still declared. Every promoted image is s
 `deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f`: a cluster that matches the documented regular expression
 needs nothing, and one that pins an older SHA must allow this one first.
 
+## Update (2026-12-24): the pin moves to v2.12.4
+
+All three build jobs now call the `deploy.yml` commit of v2.12.4
+(`830ae31442b6308f831ba61a4880349f6a4dc5d2`). The only change to `deploy.yml` since v2.12.1 removes the unused
+toolchains and downloads the Grype and Trivy databases in the background while the images build; the scan gates wait for
+both and keep their order and thresholds. Inputs, secrets, outputs, permissions and job names are unchanged. Every
+promoted image is signed as `deploy.yml@830ae31442b6308f831ba61a4880349f6a4dc5d2`: a cluster that matches the
+documented regular expression needs nothing, and one that pins an older SHA must allow this one first.

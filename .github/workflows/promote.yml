@@ -134,7 +134,7 @@ jobs:
     if: ${{ inputs.service-images == '' && !inputs.image-only }}
     # Pełne odwołanie zamiast ./: caller przypina ten workflow do adnotowanego taga, a GitHub szuka ./ pod obiektem taga,
     # nie pod jego commitem, i run pada na starcie z „workflow was not found” (ADR-0035). Przesuwanie pinu: RELEASING.md.
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f # v2.12.1
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@830ae31442b6308f831ba61a4880349f6a4dc5d2 # v2.12.4
     permissions:
       contents: read
       packages: write
@@ -155,7 +155,7 @@ jobs:
   build-services:
     needs: preflight
     if: ${{ inputs.service-images != '' }}
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f # v2.12.1
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@830ae31442b6308f831ba61a4880349f6a4dc5d2 # v2.12.4
     permissions:
       contents: read
       packages: write
@@ -179,7 +179,7 @@ jobs:
   build-image:
     needs: preflight
     if: ${{ inputs.image-only }}
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@3f3b5b621b0329665b1a34ecd5589e5fdaf3465f # v2.12.1
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@830ae31442b6308f831ba61a4880349f6a4dc5d2 # v2.12.4
     permissions:
       contents: read
       packages: write

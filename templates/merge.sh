@@ -29,10 +29,15 @@
 # The GitHub checks are read with gh. When they cannot be read (no gh, no sign-in, a tip that is
 # not pushed) or the tip has none (no pull request), the script warns and continues.
 #
-# Regenerable build output (build/, node_modules/, .gradle/, .kotlin/, … — see
-# REGENERABLE_IGNORED_RE) is removed with the worktree and reported. Every other ignored
-# file — .env.local, credentials, anything irreplaceable — blocks until you pass
-# --discard-worktree-changes.
+# Regenerable build output (build/, node_modules/, .gradle/, .kotlin/, DerivedData/, … — see
+# REGENERABLE_IGNORED_RE) is removed with the worktree and reported. So are these ignored
+# directories, after a look inside:
+#   .build/       next to a Package.swift
+#   .swiftpm/     next to a Package.swift, holding nothing but the state Xcode writes on its own
+#   X.xcodeproj/  next to a project.yml with "name: X" (XcodeGen), without breakpoints or any
+#                 personal file other than the scheme order and the window state
+# Every other ignored file — .env.local, credentials, anything irreplaceable — blocks until you
+# pass --discard-worktree-changes.
 #
 # Arguments:
 #   <branch>          local feature branch to merge and delete (required)
@@ -79,12 +84,55 @@ LOCK_DIR=""
 # callers to pass --discard-worktree-changes reflexively — which is how a real .env.local gets
 # discarded unread. Matched per path segment against `git status --porcelain --ignored=matching`
 # lines. Keep the list conservative: anything absent from it keeps blocking.
-REGENERABLE_IGNORED_RE='^!! (.*/)?((build|dist|target|bin|node_modules|coverage|test-results|playwright-report|__pycache__|\.gradle|\.kotlin|\.next|\.turbo|\.venv|\.pytest_cache)(/.*)?|tsconfig\.tsbuildinfo)$'
+REGENERABLE_IGNORED_RE='^!! (.*/)?((build|dist|target|bin|node_modules|coverage|test-results|playwright-report|__pycache__|\.gradle|\.kotlin|\.next|\.turbo|\.venv|\.pytest_cache)(/.*)?|DerivedData/.*|tsconfig\.tsbuildinfo|next-env\.d\.ts|\.jqwik-database)$'
 
-# Status lines that must block the merge: everything except regenerable build output.
+# Ignored directories whose name alone proves nothing: each counts as regenerable only when the
+# worktree shows that a tool recreates it and that it holds no work of a person. Anything that
+# cannot be read, and any path Git had to quote, keeps blocking.
+regenerable_directory() {
+  local path parent name found spec_name
+  case "$2" in
+    '!! '*/) ;;
+    *) return 1 ;;
+  esac
+  path="$1/${2#'!! '}"
+  path="${path%/}"
+  parent="${path%/*}"
+  name="${path##*/}"
+  case "$name" in
+    .build)
+      [ -f "$parent/Package.swift" ]
+      ;;
+    .swiftpm)
+      # Allowlist: mirrors, registries and custom schemes live here too.
+      [ -f "$parent/Package.swift" ] || return 1
+      found="$(find "$path" ! -type d ! -name .DS_Store \
+        ! -path '*/xcode/package.xcworkspace/contents.xcworkspacedata' \
+        ! -path '*/xcode/package.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist' \
+        ! -path '*/xcode/package.xcworkspace/xcuserdata/*/UserInterfaceState.xcuserstate' \
+        ! -path '*/xcode/xcuserdata/*/xcschemes/xcschememanagement.plist')" || return 1
+      [ -z "$found" ]
+      ;;
+    *.xcodeproj)
+      [ -f "$parent/project.yml" ] || return 1
+      spec_name="$(awk '/^name:/ { sub(/^name:[ \t]*/, ""); sub(/[ \t]*(#.*)?$/, ""); gsub(/^["\047]|["\047]$/, ""); print; exit }' "$parent/project.yml")" || return 1
+      [ "$spec_name" = "${name%.xcodeproj}" ] || return 1
+      # XcodeGen rewrites the project, but xcuserdata is the developer's own.
+      found="$(find "$path" ! -type d \( -name '*.xcbkptlist' -o \( -path '*/xcuserdata/*' \
+        ! -name xcschememanagement.plist ! -name UserInterfaceState.xcuserstate ! -name .DS_Store \) \))" || return 1
+      [ -z "$found" ]
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+# Status lines of worktree $1 that must block the merge: everything except regenerable output.
 blocking_status() {
-  [ -n "$1" ] || return 0
-  printf '%s\n' "$1" | grep -Ev "$REGENERABLE_IGNORED_RE" || true
+  local line
+  [ -n "$2" ] || return 0
+  printf '%s\n' "$2" | { grep -Ev "$REGENERABLE_IGNORED_RE" || true; } | while IFS= read -r line; do
+    regenerable_directory "$1" "$line" || printf '%s\n' "$line"
+  done
 }
 
 # The -t probes must run in the main shell: inside a command substitution stdout is a pipe.
@@ -297,7 +345,7 @@ if [ "$HAS_SOURCE_WT" -eq 1 ]; then
   fi
   SOURCE_STATUS_ALL="$(git -C "$BRANCH_WT" status --porcelain --untracked-files=all --ignored=matching)" ||
     die "cannot inspect source worktree: $BRANCH_WT"
-  SOURCE_STATUS="$(blocking_status "$SOURCE_STATUS_ALL")"
+  SOURCE_STATUS="$(blocking_status "$BRANCH_WT" "$SOURCE_STATUS_ALL")"
   if [ -n "$SOURCE_STATUS" ]; then
     if [ "$DISCARD_WORKTREE_CHANGES" -ne 1 ]; then
       echo "source worktree ($BRANCH_WT) has local or ignored files:" >&2
@@ -375,7 +423,7 @@ if [ "$HAS_SOURCE_WT" -eq 1 ]; then
   if [ "$DISCARD_WORKTREE_CHANGES" -ne 1 ]; then
     CURRENT_SOURCE_STATUS_ALL="$(git -C "$BRANCH_WT" status --porcelain --untracked-files=all --ignored=matching)" ||
       die "merge succeeded, but source worktree can no longer be inspected; branch '$BRANCH' was preserved"
-    CURRENT_SOURCE_STATUS="$(blocking_status "$CURRENT_SOURCE_STATUS_ALL")"
+    CURRENT_SOURCE_STATUS="$(blocking_status "$BRANCH_WT" "$CURRENT_SOURCE_STATUS_ALL")"
     if [ -n "$CURRENT_SOURCE_STATUS" ]; then
       echo "merge succeeded, but source worktree changed during the merge; cleanup was skipped:" >&2
       printf '%s\n' "$CURRENT_SOURCE_STATUS" >&2
