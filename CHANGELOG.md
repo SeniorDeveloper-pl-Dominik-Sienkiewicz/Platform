@@ -28,6 +28,10 @@ section below.
 ### Consumer action required
 
 - Copy `templates/merge.sh` to `scripts/merge.sh` (manual). (33675b7)
+- `PlatformImages.PGVECTOR` is now `pgvector/pgvector:1.0.0-pg18`. Where the tests compare it with the image in your
+  Compose files or scripts, change the image there too (manual). An existing local database also needs
+  `ALTER EXTENSION vector UPDATE`. pgvector 1.0 changes the default HNSW and IVFFlat scan settings, so check vector
+  search results when production still runs 0.8. (f76a977)
 
 ### Fixed
 
@@ -36,6 +40,8 @@ section below.
 ### Changed
 
 - build every promotion with the deploy.yml of v2.12.4 (ed1c4ee)
+- update the pgvector test image to 1.0.0-pg18 (f76a977)
+- update dependency renovate to v45.24.6 (5bf6b39)
 - correct the convention plugin count and the Sonar setup in the README (ad40aab)
 
 ## [2.12.4] - 2026-12-23
