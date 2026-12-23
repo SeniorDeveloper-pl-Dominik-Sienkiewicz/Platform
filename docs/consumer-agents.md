@@ -34,8 +34,8 @@ agent needs to change a consumer without breaking a Platform gate; the procedure
 | Hand a branch off | `scripts/merge.sh <branch> '<conventional commit message>'` |
 
 Run whole suites only when asked; `lint` and `format` are the default gate. Checkstyle `[WARN]` lines about method
-length, complexity or parameters never fail the build; split a method your change pushed over a limit, and leave the
-others. A failure carries a code such as `[PLAT-DEP-002]`; its section in [gates.md](gates.md) names the fix.
+length, complexity or parameters never fail the build; simplify a method your change pushed over a limit, split it only
+along a real boundary, and leave the others. A failure carries a code such as `[PLAT-DEP-002]`; its section in [gates.md](gates.md) names the fix.
 
 ## Rules
 
