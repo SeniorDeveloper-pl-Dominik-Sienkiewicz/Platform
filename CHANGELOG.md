@@ -23,6 +23,24 @@ section below.
 
 ## [Unreleased]
 
+## [2.12.4] - 2026-12-23
+
+### Consumer action required
+
+None.
+
+### Added
+
+- support CONTEXT.md as the source of agent instructions (eaa4ff0)
+
+### Changed
+
+- free the disk and fetch the scanner databases in the background (d11172a)
+- run the Android self-test on ubuntu-26.04 (4fc5d2b)
+- update actions/create-github-app-token action to v3.5.0 (90676c6)
+- update dependency typescript-native to v7.1.2 (03b7237)
+- update dependency renovate to v45.20.7 (cfe92db)
+
 ## [2.12.3] - 2026-12-21
 
 ### Consumer action required
