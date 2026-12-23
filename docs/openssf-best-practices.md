@@ -23,7 +23,7 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `description_good` | MUST | **Met** | [README](../README.md) opens with what Platform is and has a "Why this exists" section. |
 | `interact` | MUST | **Met** | [README](../README.md#try-it-without-credentials) shows how to obtain a release; [CONTRIBUTING](../CONTRIBUTING.md) explains feedback and contributions; the [issue forms](../.github/ISSUE_TEMPLATE/bug.yml) take reports. |
 | `contribution` | MUST | **Met** | [CONTRIBUTING](../CONTRIBUTING.md): issues first, pull requests after the issue is agreed. |
-| `contribution_requirements` | SHOULD | **Met** | [CONTRIBUTING](../CONTRIBUTING.md) "Rules a change must follow" and "The gate"; hard rules in [AGENTS.md](../AGENTS.md). |
+| `contribution_requirements` | SHOULD | **Met** | [CONTRIBUTING](../CONTRIBUTING.md) "Rules a change must follow" and "The gate"; hard rules in [CONTEXT.md](../CONTEXT.md). |
 | `floss_license` | MUST | **Met** | MIT, in [LICENSE](../LICENSE). |
 | `floss_license_osi` | SUGGESTED | **Met** | MIT is OSI-approved. |
 | `license_location` | MUST | **Met** | [LICENSE](../LICENSE) at the repository root; the licence is also in the metadata of every Maven POM and npm package ([README](../README.md#license)). |
@@ -31,7 +31,7 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `documentation_interface` | MUST | **Met** | [Reference](reference.md) lists every task, property and default; [reusable workflows](reusable-workflows.md) lists their inputs, secrets and permissions; [gate codes](gates.md) lists the failures. |
 | `sites_https` | MUST | **Met** | The repository, GitHub Releases and GitHub Packages (Maven and npm) are served over HTTPS; the documentation is rendered by GitHub from `docs/`. |
 | `discussion` | MUST | **Met** | GitHub issues and pull requests: searchable, one URL per topic, no proprietary client. |
-| `english` | SHOULD | **Met** | README, `docs/`, the issue forms and the release notes are in English ([README](../README.md#documentation-language)), and reports are accepted in English. `CLAUDE.md` and code comments are Polish, and are maintainer-facing. |
+| `english` | SHOULD | **Met** | README, `docs/`, the issue forms and the release notes are in English ([README](../README.md#documentation-language)), and reports are accepted in English. Code and workflow comments are Polish, and are maintainer-facing. |
 | `maintained` | MUST | **Met** | Active history on `main`, a [changelog](../CHANGELOG.md) with an `[Unreleased]` section, and weekly scheduled workflows ([`ci.yml`](../.github/workflows/ci.yml), [`canon-cve-scan.yml`](../.github/workflows/canon-cve-scan.yml)).  |
 
 ## Change control

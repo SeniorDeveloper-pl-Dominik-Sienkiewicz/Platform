@@ -128,7 +128,7 @@ class PlatformConsumerFunctionalTest {
 	private fun assertAnalyzersReadTheBytecode(result: BuildResult) {
 		assertFalse(
 			result.output.contains("Unsupported class file major version"),
-			"an analyzer cannot read the toolchain's class files; see CLAUDE.md rule 4 and docs/versions.md",
+			"an analyzer cannot read the toolchain's class files; see CONTEXT.md rule 5 and docs/versions.md",
 		)
 	}
 

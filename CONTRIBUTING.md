@@ -15,7 +15,7 @@ and pnpm.
 
 - **Versions live in one place.** A JVM library or plugin version goes into `gradle/catalog/libs.versions.toml`, a
   frontend version into `frontend/packages/versions/versions.json`; nothing else carries a version literal. The
-  hard rules are in [AGENTS.md](AGENTS.md).
+  hard rules are in [CONTEXT.md](CONTEXT.md).
 - **One branch per change, in a worktree.** Work on `<type>/<description>-YYYY-MM-DD` under `.worktrees/`; the
   maintainer integrates it with `./scripts/merge.sh <branch> "<conventional commit message>"`.
 - **Conventional Commits** for commit messages and pull request titles (`ci.yml` checks the title). Record what a
@@ -26,7 +26,7 @@ and pnpm.
   cost of failure ([what deserves a test](docs/engineering-with-agents.md#what-deserves-a-test)).
 - **A bug fix starts with a regression test** that fails without the fix. An existing test changes only when the
   contract it pins changes on purpose, and the pull request says why.
-- **English** for everything except `CLAUDE.md` and code and workflow comments, which are Polish.
+- **English** for everything except code and workflow comments, which are Polish.
 - **Documentation** that describes the changed behaviour changes in the same pull request.
 
 ## The gate

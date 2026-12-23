@@ -1,6 +1,6 @@
 # Repozytoria konsumentów Platform — `<owner>/<name> <kind>` (`full` albo `workflow-only`; brak = `full`).
 # Reguła: każde repozytorium, które przypina artefakt Platform albo wywołuje reusable workflow Platform.
-# Czyta je scripts/consumer-audit.sh i scripts/repo-settings.sh; ta sama lista stoi w README.md i CLAUDE.md.
+# Czyta je scripts/consumer-audit.sh i scripts/repo-settings.sh; ta sama lista stoi w README.md.
 SeniorDeveloper-pl-Dominik-Sienkiewicz/Azimuth full
 SeniorDeveloper-pl-Dominik-Sienkiewicz/SkillSprintPlus full
 SeniorDeveloper-pl-Dominik-Sienkiewicz/HybridAthleteApp full

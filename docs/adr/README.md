@@ -11,7 +11,7 @@ Every settled decision of the maintainer's backlog has an ADR; Decision 23 was a
 | 2, 4, 31; Conventional merge messages | [0002](0002-release-and-versioning-contract.md) |
 | 3, 5, 27 (exact pins, the bump channel, template drift) | [0014](0014-exact-pins-moved-by-platform-bump.md) |
 | 6 (unreleased changes through `platformRepository`) | [0003](0003-local-platform-resolution.md) |
-| 8 (language) | [0022](0022-english-except-claude-md-and-comments.md) |
+| 8 (language) | [0022](0022-english-except-claude-md-and-comments.md), [0039](0039-context-md-is-the-single-source.md) |
 | 9 (rulesets) | [0015](0015-rulesets-protect-main-and-release-tags.md) |
 | 10 (configuration cache) | [0023](0023-configuration-cache-is-supported.md) |
 | 11, 12, 13 (roadmap toolkit) | [0024](0024-roadmap-toolkit-is-experimental.md) |
@@ -28,7 +28,7 @@ Every settled decision of the maintainer's backlog has an ADR; Decision 23 was a
 | 33 (warn first) | [0019](0019-new-failure-modes-warn-first.md) |
 | 36 (platform-bom) | [0013](0013-catalog-for-aliases-bom-for-constraints.md) |
 | 37 (Prometheus) | [0033](0033-prometheus-is-opt-in.md) |
-| Gate codes, agent guidance, support window, quarantine, docs site, nullness, toolchain override (2026-10-19) | [0027](0027-gate-codes-are-a-contract.md), [0028](0028-agent-guidance-beside-claude-md.md), [0029](0029-support-window.md), [0030](0030-quarantine-with-a-deadline.md), [0031](0031-docs-site-with-zensical.md), [0032](0032-nullness-checking-is-opt-in.md), [0004](0004-consumer-toolchain-jdk-27.md) (carried over by [0034](0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)) |
+| Gate codes, agent guidance, support window, quarantine, docs site, nullness, toolchain override (2026-10-19) | [0027](0027-gate-codes-are-a-contract.md), [0028](0028-agent-guidance-beside-claude-md.md) (partly superseded by [0039](0039-context-md-is-the-single-source.md)), [0029](0029-support-window.md), [0030](0030-quarantine-with-a-deadline.md), [0031](0031-docs-site-with-zensical.md), [0032](0032-nullness-checking-is-opt-in.md), [0004](0004-consumer-toolchain-jdk-27.md) (carried over by [0034](0034-one-jdk-27-for-gradle-build-logic-and-toolchain.md)) |
 
 The table below is generated from the ADR headers by `scripts/docs-gen.sh`; CI fails when it is stale.
 
@@ -73,4 +73,5 @@ The table below is generated from the ADR headers by `scripts/docs-gen.sh`; CI f
 | [0036](0036-images-signed-keyless-after-the-gates.md) | Application images are signed keyless, and only after the scan gates | Accepted |
 | [0037](0037-platform-governs-the-frame.md) | Platform governs the frame, and consumers own the rest | Accepted |
 | [0038](0038-shared-architecture-test.md) | One shared architecture test with a hexagonal canon | Accepted |
+| [0039](0039-context-md-is-the-single-source.md) | CONTEXT.md is the single source of agent instructions | Accepted |
 <!-- /docs-gen -->
