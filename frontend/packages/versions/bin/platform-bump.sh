@@ -963,6 +963,25 @@ elif [[ -f backend/settings.gradle.kts ]]; then
 fi
 # platform-bump:gradle-end
 
+# --- Biblioteka z lockfile'a bez wpisu w verification-metadata.xml: lokalnie ciepły cache Gradle to ukrywa, a CI
+#     z zimnym może paść na `Dependency verification failed`. Tylko raport na końcu: kod wyjścia != 0 cofnąłby cały
+#     bump razem z wynikiem dwóch przebiegów Gradle. ---
+# platform-bump:missing-checksums
+missing_checksums=""
+if [[ -f backend/gradle/verification-metadata.xml && -f backend/gradle.lockfile ]]; then
+  missing_checksums="$(awk '
+    function attribute(name,   rest) {
+      if (!match($0, "[ \t]" name "=\"[^\"]*\"")) return ""
+      rest = substr($0, RSTART + 1, RLENGTH - 1)
+      sub(/^[^"]*"/, "", rest); sub(/"$/, "", rest)
+      return rest
+    }
+    FNR == NR { if (/<component /) recorded[attribute("group") ":" attribute("name") ":" attribute("version")] = 1; next }
+    /^[^#=]+:[^:=]+:[^:=]+=/ { sub(/=.*/, ""); if (!($0 in recorded)) print }
+  ' backend/gradle/verification-metadata.xml backend/gradle.lockfile)"
+fi
+# platform-bump:missing-checksums-end
+
 # --- Lokalne nadpisania wersji, których BOM-y Platform i platformDependencyCheck nie widzą (eachDependency/useVersion,
 #     force, strictly, extra/ext["….version"]). Bump nie może kończyć się po cichu na wersji, którą nowe BOM-y już
 #     łatają — tylko raport, kod wyjścia bez zmian. Wyniki builda (build/, .gradle/) pomijamy. ---
@@ -1000,6 +1019,23 @@ fi
 
 echo "==> Done. Review the diff (gradle.lockfile, verification-metadata.xml) and commit it:"
 git --no-pager diff --stat
+
+if [[ -n "$missing_checksums" ]]; then
+  echo ""
+  echo "==> MISSING CHECKSUMS: backend/gradle.lockfile resolves these modules, but backend/gradle/verification-metadata.xml"
+  echo "    has no entry for them, so CI can fail with \"Dependency verification failed\". Add them before you commit:"
+  while IFS= read -r module; do echo "  $module"; done <<<"$missing_checksums"
+  if [[ -n "${REPORT:-}" && "$REPORT" != "-" && -f "$REPORT" ]]; then
+    {
+      echo ""
+      echo "## Missing checksums"
+      echo ""
+      echo "\`backend/gradle.lockfile\` resolves these modules, but \`verification-metadata.xml\` has no entry for them:"
+      echo ""
+      while IFS= read -r module; do echo "- \`$module\`"; done <<<"$missing_checksums"
+    } >> "$REPORT"
+  fi
+fi
 
 if [[ -s "$ACTIONS_FILE" ]]; then
   echo ""
