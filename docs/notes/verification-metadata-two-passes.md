@@ -21,4 +21,6 @@ because Gradle would then write a separate file and report success. The reasons 
 
 **Guards.** Platform's own modules use the same two passes through
 [`scripts/write-verification-metadata.sh`](../../scripts/write-verification-metadata.sh) and verify
-strictly; [versions.md](../versions.md#dependency-verification) documents the rule.
+strictly; [versions.md](../versions.md#dependency-verification) documents the rule. The two passes can still leave a
+module out: Azimuth's bump to 2.12.3 recorded no entry for `platform-core-bom`. `platform-bump` therefore lists every
+locked module without an entry under `MISSING CHECKSUMS`.

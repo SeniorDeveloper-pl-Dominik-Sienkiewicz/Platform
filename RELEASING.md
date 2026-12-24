@@ -494,6 +494,10 @@ resolving `:integrationTest`, outside the `build` graph, so the first pass alone
 and SkillSprintPlus, bump to 1.5.26). The same class of failure hit tool configurations earlier
 (Spotless, JaCoCo, CycloneDX), which is why the pass is not narrowed with `--configuration`.
 
+After both passes the bump compares `gradle.lockfile` with the metadata file and lists every locked module that has no
+entry under `MISSING CHECKSUMS`, at the end of its output and in the `--report` file. It does not fail, because a
+failed bump restores every file it changed. The first case was `platform-core-bom` in Azimuth's bump to 2.12.3.
+
 Never add `--dry-run` to these calls. Gradle then writes `verification-metadata.dryrun.xml`, leaves
 the real file untouched and still reports `BUILD SUCCESSFUL`.
 
