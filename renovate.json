@@ -137,6 +137,13 @@
       "managerFilePatterns": ["/^\\.github/workflows/(deploy|container-scan)\\.yml$/"],
       "matchStrings": ["SNYK_IMAGE: (?<depName>[a-z0-9./-]+):(?<currentValue>[a-z0-9.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The digest-pinned BuildKit image of deploy.yml. It is pulled from Google's mirror but looked up on Docker Hub, because only Docker Hub gives the release dates that minimumReleaseAge needs.",
+      "managerFilePatterns": ["/^\\.github/workflows/deploy\\.yml$/"],
+      "matchStrings": ["image=mirror\\.gcr\\.io/(?<depName>moby/buildkit):(?<currentValue>v[0-9.]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker"
     }
   ]
 }
