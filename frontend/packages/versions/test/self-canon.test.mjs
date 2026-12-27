@@ -1,4 +1,4 @@
-// Platform's own manifests follow the rule it imposes on consumers (CLAUDE.md rule 6): the guard passes
+// Platform's own manifests follow the rule it imposes on consumers (CONTEXT.md rule 2): the guard passes
 // for the workspace root and every package, so Platform tests its packages on the canon versions.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

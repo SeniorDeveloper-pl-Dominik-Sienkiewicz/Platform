@@ -23,7 +23,7 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `description_good` | MUST | **Met** | [README](../README.md) opens with what Platform is and has a "Why this exists" section. |
 | `interact` | MUST | **Met** | [README](../README.md#try-it-without-credentials) shows how to obtain a release; [CONTRIBUTING](../CONTRIBUTING.md) explains feedback and contributions; the [issue forms](../.github/ISSUE_TEMPLATE/bug.yml) take reports. |
 | `contribution` | MUST | **Met** | [CONTRIBUTING](../CONTRIBUTING.md): issues first, pull requests after the issue is agreed. |
-| `contribution_requirements` | SHOULD | **Met** | [CONTRIBUTING](../CONTRIBUTING.md) "Rules a change must follow" and "The gate"; hard rules in [AGENTS.md](../AGENTS.md). |
+| `contribution_requirements` | SHOULD | **Met** | [CONTRIBUTING](../CONTRIBUTING.md) "Rules a change must follow" and "The gate"; hard rules in [CONTEXT.md](../CONTEXT.md). |
 | `floss_license` | MUST | **Met** | MIT, in [LICENSE](../LICENSE). |
 | `floss_license_osi` | SUGGESTED | **Met** | MIT is OSI-approved. |
 | `license_location` | MUST | **Met** | [LICENSE](../LICENSE) at the repository root; the licence is also in the metadata of every Maven POM and npm package ([README](../README.md#license)). |
@@ -31,7 +31,7 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `documentation_interface` | MUST | **Met** | [Reference](reference.md) lists every task, property and default; [reusable workflows](reusable-workflows.md) lists their inputs, secrets and permissions; [gate codes](gates.md) lists the failures. |
 | `sites_https` | MUST | **Met** | The repository, GitHub Releases and GitHub Packages (Maven and npm) are served over HTTPS; the documentation is rendered by GitHub from `docs/`. |
 | `discussion` | MUST | **Met** | GitHub issues and pull requests: searchable, one URL per topic, no proprietary client. |
-| `english` | SHOULD | **Met** | README, `docs/`, the issue forms and the release notes are in English ([README](../README.md#documentation-language)), and reports are accepted in English. `CLAUDE.md` and code comments are Polish, and are maintainer-facing. |
+| `english` | SHOULD | **Met** | README, `docs/`, the issue forms and the release notes are in English ([README](../README.md#documentation-language)), and reports are accepted in English. Code and workflow comments are Polish, and are maintainer-facing. |
 | `maintained` | MUST | **Met** | Active history on `main`, a [changelog](../CHANGELOG.md) with an `[Unreleased]` section, and weekly scheduled workflows ([`ci.yml`](../.github/workflows/ci.yml), [`canon-cve-scan.yml`](../.github/workflows/canon-cve-scan.yml)).  |
 
 ## Change control
@@ -76,8 +76,8 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `tests_are_added` | MUST | **Met** | Recent features carry their guard, for example [`PlatformBomProfileFunctionalTest`](../gradle/build-logic/src/test/kotlin/pl/seniordeveloper/gradle/PlatformBomProfileFunctionalTest.kt) with the optional Spring AI management of new Spring consumers. |
 | `tests_documented_added` | SUGGESTED | **Met** | The rule is in the change instructions: [CONTRIBUTING](../CONTRIBUTING.md) and the checklist of Platform's [pull request template](../.github/pull_request_template.md). |
 | `warnings` | MUST | **Met** | Checkstyle and Spotless in the Java modules, ESLint and Prettier in the frontend, ShellCheck over every tracked script (the `shellcheck` job of [`ci.yml`](../.github/workflows/ci.yml)). |
-| `warnings_fixed` | MUST | **Met** | Checkstyle runs with `maxWarnings=0`, so a warning fails `check`; a ShellCheck finding fails its CI job. |
-| `warnings_strict` | SUGGESTED | **Met** | `maxWarnings=0`, ShellCheck at `--severity=warning`, and `strict: true` for the frontend CI. |
+| `warnings_fixed` | MUST | **Met** | Checkstyle runs with `maxErrors=0` and every rule at severity `error`, so a violation fails `check`; only the three [method size rules](reference.md#checkstyle-size-warnings) are advisory. A ShellCheck finding fails its CI job. |
+| `warnings_strict` | SUGGESTED | **Met** | Checkstyle rules at severity `error` except three advisory size rules, ShellCheck at `--severity=warning`, and `strict: true` for the frontend CI. |
 
 ## Security
 

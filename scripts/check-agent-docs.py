@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """check-agent-docs.py [root]: every command, task, bin and path the agent guidance names exists (N-SHOW-1).
 
-Reads the code spans of templates/agents/platform-block.md and the other templates/agents/*-block.md, AGENTS.md,
-docs/consumer-agents.md and docs/runbooks/*.md:
+Reads the code spans of templates/agents/platform-block.md and the other templates/agents/*-block.md, CONTEXT.md,
+docs/maintaining.md, docs/consumer-agents.md and docs/runbooks/*.md:
 - a path under a Platform root (scripts/, templates/, docs/, gradle/, frontend/packages/, .github/workflows/) or a
   root script (./tool.sh) exists in the tree; a consumer path scripts/<x> may be the template templates/<x>, which
   templates/manifest.json must then ship to consumers as scripts/<x>;
@@ -27,7 +27,7 @@ DOCS = (
         for path in glob.glob(os.path.join(root, "templates/agents/*-block.md"))
         if not path.endswith("/platform-block.md")
     )
-    + ["AGENTS.md", "CLAUDE.md", "docs/consumer-agents.md"]
+    + ["CONTEXT.md", "docs/maintaining.md", "docs/consumer-agents.md"]
     + sorted(os.path.relpath(path, root) for path in glob.glob(os.path.join(root, "docs/runbooks/*.md")))
 )
 PLATFORM_ROOTS = ("scripts/", "templates/", "docs/", "gradle/", "frontend/packages/", ".github/workflows/")

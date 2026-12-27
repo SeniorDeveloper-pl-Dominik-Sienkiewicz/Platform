@@ -53,7 +53,7 @@ After 2.0.0 is published, existing consumers can [move from 1.x](docs/consuming.
 
 | Path | Artifact | Published to |
 |---|---|---|
-| `gradle/build-logic/` | six convention plugins (`seniordev.*-conventions`, including settings, the multi-module Sonar root and the opt-in nullness check) | GitHub Packages (Maven) |
+| `gradle/build-logic/` | five convention plugins (`seniordev.*-conventions`, including settings and the opt-in nullness check), listed [below](#convention-plugins) | GitHub Packages (Maven) |
 | `gradle/catalog/` | version catalog (`pl.seniordeveloper:platform-catalog`) with the libraries and plugins of the frame | GitHub Packages (Maven) |
 | `gradle/bom/` | `pl.seniordeveloper:platform-bom` with Spring AI and `pl.seniordeveloper:platform-core-bom` for applications without it. Both carry the shared CVE floors and compatibility overrides. | GitHub Packages (Maven) |
 | `gradle/observability-starter/` | `pl.seniordeveloper:platform-observability-starter` — actuator, probes and metrics defaults, opt-in Prometheus and a `tracing` feature, with which a server span answered 5xx has the status `ERROR` | GitHub Packages (Maven) |
@@ -202,8 +202,8 @@ and optionally promote a digest. The caller owns its triggers, build settings an
 | Plugin | What it brings |
 |---|---|
 | `seniordev.settings-conventions` | applied in `settings.gradle.kts`: the Foojay toolchain resolver and the dependency repositories (an optional `platformRepository`, Maven Central, GitHub Packages) |
-| `seniordev.java-conventions` | toolchain 27, Spotless (Google Java Format), Checkstyle (`maxWarnings=0`), JaCoCo with coverage summed across `test` **and** `integrationTest`, a configurable coverage threshold (`coverageMinimum`, default 0.00), and the dependency version and runtime image gates |
-| `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only and outside `check`, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), SonarQube Cloud from the root of a single-module build |
+| `seniordev.java-conventions` | toolchain 27, Spotless (Google Java Format), Checkstyle (every rule fails the build, except [method size warnings](docs/reference.md#checkstyle-size-warnings)), JaCoCo with coverage summed across `test` **and** `integrationTest`, a configurable coverage threshold (`coverageMinimum`, default 0.00), and the dependency version and runtime image gates |
+| `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only and outside `check`, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), and opt-in SonarQube Cloud, applied in the root project once `platform { sonar { projectKey } }` or `-PsonarProjectKey` is set |
 | `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
 | `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platform.bom.springAi=false`, which is the setting in newly generated Spring starters. |
 
@@ -252,9 +252,10 @@ Gradle locks, verification metadata and the compatibility row. Reviewers check C
 before merging, and the maintainer cuts a Platform release when the reviewed updates are ready to ship.
 [Setup and release procedure](RELEASING.md#daily-dependency-releases).
 
-Platform keeps the Android CI runner pinned to Ubuntu 24.04 until its pinned `actionlint` release
-recognizes `ubuntu-26.04`. CI checks that Renovate preserves this pin while still updating other
-workflow dependencies.
+Platform keeps the runner of the reusable `android-ci.yml` pinned to Ubuntu 24.04 until its pinned `actionlint`
+release recognizes `ubuntu-26.04`. CI checks that Renovate preserves this pin while still updating other
+workflow dependencies. Platform's own Android self-test already runs on `ubuntu-26.04`; until that `actionlint`
+release, `.github/actionlint.yaml` declares the label.
 
 ### From a tag to a consumer pull request
 
@@ -438,7 +439,8 @@ and attestation.
 
 - **A reviewer's tour, incident notes and how agents build it** → [docs/tour.md](docs/tour.md),
   [docs/notes/](docs/notes/), [docs/engineering-with-agents.md](docs/engineering-with-agents.md).
-- **Guidance for coding agents** → [AGENTS.md](AGENTS.md) for this repository, the
+- **Guidance for coding agents** → [CONTEXT.md](CONTEXT.md) for this repository, with
+  [docs/maintaining.md](docs/maintaining.md) for its maintainers, the
   [rule sheet](docs/consumer-agents.md) and the [runbooks](docs/runbooks/README.md) for consumer repositories.
 - **Consuming the platform in a product repository** → **[docs/consuming.md](docs/consuming.md)** —
   the Gradle `settings.gradle.kts` and `build.gradle.kts` wiring, and the frontend
@@ -469,7 +471,7 @@ and attestation.
 Everything a consumer or an outside reader sees is in English: this README, `docs/**`, RELEASING.md,
 the `templates/**` READMEs, the pull request templates, package descriptions, workflow
 input descriptions, the messages of every gate, and the output, step names and task descriptions of the
-scripts, workflows and plugins. Polish appears only in CLAUDE.md and in code and workflow comments, which are
+scripts, workflows and plugins. Polish appears only in code and workflow comments, which are
 written for the maintainer.
 
 ## Requirements

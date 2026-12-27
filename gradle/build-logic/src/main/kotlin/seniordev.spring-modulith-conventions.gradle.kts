@@ -16,7 +16,7 @@ import pl.seniordeveloper.gradle.PlatformVersions
  * Konsument NADAL aplikuje plugin Spring Boot: alias(libs.plugins.spring.boot).
  *
  * Wersje BOM/ArchUnit/JUnit = gradle/catalog przez wygenerowany PlatformVersions (precompiled script plugin nie
- * czyta katalogu w czasie kompilacji — patrz docs/versions.md i zasada 1 w CLAUDE.md).
+ * czyta katalogu w czasie kompilacji — patrz docs/versions.md i zasada 1 w CONTEXT.md).
  */
 
 plugins {

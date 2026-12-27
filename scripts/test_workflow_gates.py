@@ -399,5 +399,31 @@ class NextJdkSummaryTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
 
+class CiDigestTest(unittest.TestCase):
+    """The failure digest names what stopped the build, so an advisory Checkstyle warning is not an error in it."""
+
+    def test_checkstyle_warnings_are_not_reported_as_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "build/reports/checkstyle/main.xml"
+            report.parent.mkdir(parents=True)
+            report.write_text(
+                f'<checkstyle><file name="{root}/src/main/java/A.java">'
+                '<error line="3" severity="warning" message="long method" source="x.MethodLengthCheck"/>'
+                '<error line="9" severity="error" message="needs braces" source="x.NeedBracesCheck"/>'
+                "</file></checkstyle>",
+                encoding="utf-8",
+            )
+            summary = root / "summary.md"
+            result = subprocess.run(
+                [sys.executable, "-c", block("backend-ci.yml", "ci-digest")],
+                cwd=root,
+                env={"PATH": os.environ["PATH"], "GITHUB_WORKSPACE": str(root), "GITHUB_STEP_SUMMARY": str(summary)},
+                check=True, capture_output=True, text=True,
+            )
+            self.assertIn("title=Checkstyle NeedBraces::needs braces", result.stdout)
+            self.assertNotIn("MethodLength", result.stdout + summary.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

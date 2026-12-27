@@ -29,7 +29,7 @@ import java.math.BigDecimal
  *   - toolchain Java 27 (non-LTS; baseline portfolio 2026-09). Wymaga Lomboka >= 1.18.48 z BOM-u Boota
  *     i google-java-format >= 1.35.0
  *   - Spotless (Google Java Format) — jeden formatter dla wszystkich repo
- *   - Checkstyle (maxWarnings = 0) — twarda konwencja
+ *   - Checkstyle — twarda konwencja (maxErrors = 0); ostrzeżenia tylko o rozmiarze i złożoności metod, bez wpływu na wynik
  *   - JaCoCo + statyczny próg pokrycia `coverageMinimum` (ułamek 0..1, domyślnie 0.00; repo samo go podnosi);
  *     pokrycie sumowane z `test` I `integrationTest`, raport i bramka wiszą na `check`
  *   - `platformPinCheck` (settings plugin i katalog z jednego wydania) oraz taski `lint` i `format`
@@ -135,7 +135,10 @@ val extractCheckstyleConfig =
 checkstyle {
 	// Wersja z gradle/catalog: checkstyle.
 	toolVersion = PlatformVersions.CHECKSTYLE
-	maxWarnings = 0
+	// Bramką jest severity error. Ostrzeżeniami są tylko reguły rozmiaru metod z checkstyle.xml, więc ich liczba nie może
+	// failować builda; PlatformCheckstyleConfigTest pilnuje, że każda inna reguła ma severity error.
+	maxErrors = 0
+	maxWarnings = Int.MAX_VALUE
 	configDirectory.set(layout.buildDirectory.dir("platform-config/checkstyle"))
 	config = resources.text.fromFile(File(checkstyleDir, "checkstyle.xml"))
 }

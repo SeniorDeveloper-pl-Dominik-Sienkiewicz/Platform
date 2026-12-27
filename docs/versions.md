@@ -14,6 +14,9 @@ It reads the file rather than the published artifact because `platform-catalog` 
 yet exist at the time `build-logic` is compiled. The plugin marker artifacts on the
 `build-logic` classpath therefore take their versions straight from the canonical file.
 
+The entry `platform` in that file is a placeholder that no repository can resolve. The build of `gradle/catalog` puts
+`platformVersion` in its place, so a broken substitution fails loudly instead of publishing a wrong version.
+
 ## Catalog for aliases, BOM for constraints
 
 Platform publishes its versions twice, from one source ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)):
@@ -323,12 +326,20 @@ once the Gradle wrapper of the canon carries the fix.
 every npm package in it takes its exact version from it, and `platform-versions-check` fails `frontend-ci` on any
 other version of such a package. A package the canon lacks belongs to the consumer, as an exact version in
 `package.json`, and so does an `override` for it: `platform-versions-check` and `platform-bump` leave both alone, and
-`--fix` rewrites only packages of the canon. Platform's own workspace follows the same rule, so its packages are
-tested on the versions consumers run:
+`--fix` rewrites only packages of the canon. The canon says which version a package has, not whether a repository
+uses it. Both tools also leave an npm reference such as `"typescript": "$typescript"` in `overrides` alone, because
+npm resolves it.
+
+npm keeps a transitive package at the version of the lockfile while that version satisfies its parent's range, so a
+scan can turn red although no manifest changed. Refresh it with `npm update <package> --package-lock-only`; an
+override is only for a parent that pins the exact vulnerable version
+([ADR-0008](adr/0008-overrides-are-a-last-resort.md)).
+
+Platform's own workspace follows the same rule, so its packages are tested on the versions consumers run:
 
 - every `dependencies`, `devDependencies` and `optionalDependencies` entry of `frontend/package.json`
   and `frontend/packages/*/package.json` is the canon version;
-- `eslint-config`, `prettier-config` and `ui` declare their runtime dependencies and peers at the exact
+- `eslint-config` and `prettier-config` declare their runtime dependencies and peers at the exact
   canon version;
 - the other packages keep peer ranges such as the Vitest preset's supported major versions, which must admit the published canon;
 - `react`, `react-dom` and `@types/node` are root devDependencies, because pnpm resolves the peers of
