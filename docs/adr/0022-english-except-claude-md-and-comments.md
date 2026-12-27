@@ -4,6 +4,9 @@
 
 Accepted — 2026-10-19
 
+Partly superseded by [ADR-0039](0039-context-md-is-the-single-source.md) (2026-12-23): Platform no longer keeps a
+Polish `CLAUDE.md`. English everywhere and Polish in code and workflow comments still apply.
+
 ## Context
 
 The maintainer writes in Polish; the consumers' agents, the reviewers of a public showcase and the messages a

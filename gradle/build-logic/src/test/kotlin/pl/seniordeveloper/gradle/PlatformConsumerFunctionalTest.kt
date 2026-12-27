@@ -46,6 +46,28 @@ class PlatformConsumerFunctionalTest {
 	}
 
 	@Test
+	fun `a size warning is reported without failing lint and an error still fails it`() {
+		val consumer = ConsumerFixture(directory, "java-library")
+		val source = consumer.file("src/main/java/example/library/WideMethod.java")
+		val parameters = (1..8).joinToString(", ") { "int p$it" }
+		val wideMethod = "package example.library;\n\nclass WideMethod {\n  void run($parameters) {}\n"
+		source.writeText("$wideMethod}\n")
+
+		val warned = consumer.runner("lint").build()
+
+		assertSucceeded(warned, ":lint", ":checkstyleMain")
+		val report = consumer.file("build/reports/checkstyle/main.xml").readText()
+		assertTrue(report.contains("severity=\"warning\"") && report.contains("ParameterNumberCheck"), report)
+		assertTrue(warned.output.contains("WideMethod.java:4"), "the warning must be visible in the build log:\n${warned.output}")
+
+		source.writeText("$wideMethod\n  int Size() {\n    return 0;\n  }\n}\n")
+		val rejected = consumer.runner("lint").buildAndFail()
+
+		assertEquals(TaskOutcome.FAILED, rejected.task(":checkstyleMain")?.outcome)
+		assertTrue(rejected.output.contains("[MethodName]"), rejected.output)
+	}
+
+	@Test
 	fun `published conventions build, package and start a Spring consumer`() {
 		val consumer = ConsumerFixture(directory, "spring-app")
 		val buildScript = consumer.file("build.gradle.kts")
@@ -128,7 +150,7 @@ class PlatformConsumerFunctionalTest {
 	private fun assertAnalyzersReadTheBytecode(result: BuildResult) {
 		assertFalse(
 			result.output.contains("Unsupported class file major version"),
-			"an analyzer cannot read the toolchain's class files; see CLAUDE.md rule 4 and docs/versions.md",
+			"an analyzer cannot read the toolchain's class files; see CONTEXT.md rule 5 and docs/versions.md",
 		)
 	}
 

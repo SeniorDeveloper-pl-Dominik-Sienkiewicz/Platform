@@ -18,11 +18,13 @@ cannot fix yet. The caller side of each workflow is in [reusable-workflows.md](r
 | Snyk | `container-scan.yml`, `deploy.yml` | never: advisory only | — |
 | CodeQL (Platform only, not reusable) | `codeql.yml` | never: alerts go to Code scanning | dismiss the alert in Code scanning with a reason |
 
-Before Trivy runs, `deploy.yml` frees the runner's disk for Trivy's Java DB, which is close to 1 GB compressed. It
-prunes the buildx cache and removes the Grype database. On a GitHub-hosted runner it also removes toolchains the
-job does not use. The step logs the free space before and after, so check that log when Trivy reports "no space
-left on device". Since 2.7.0 the first step of `build-push` removes those toolchains before any image is built,
-because a large image can fill the disk during its own build; it logs the free space the same way.
+`deploy.yml` downloads the Grype and Trivy databases in the background while the images build, and waits for them
+before the first gate. Trivy's Java DB is close to 1 GB compressed, so before Trivy runs the workflow prunes the
+buildx cache and removes the Grype database. On a GitHub-hosted runner it also removes toolchains the job does not
+use. The step logs the free space before and after, so check that log when Trivy reports "no space left on device".
+Since 2.7.0 the first step of `build-push` starts removing those toolchains before any image is built, because a
+large image can fill the disk during its own build. The removal runs in the background; the step that waits for
+the databases also waits for it and logs the free space.
 
 `only-fixed` differs on purpose. `container-scan.yml` defaults to `true`, because base images carry
 HIGH OS findings without a fix that would keep it red forever. `security-scan.yml` defaults to

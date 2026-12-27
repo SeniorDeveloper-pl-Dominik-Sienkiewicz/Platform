@@ -16,6 +16,7 @@ reusable GitHub workflows and the templates every repository copies. One release
 ## For agents and maintainers
 
 - [Rules for agents in consumer repositories](consumer-agents.md) and the [agent profile](agent-profile.md).
+- [Maintaining Platform](maintaining.md): files that change together, Platform's own workflows and scripts.
 - [Runbooks](runbooks/README.md): adding a library, bumping a consumer, testing an unreleased change, releasing.
 - [Architecture decisions](adr/README.md) and [engineering with agents](engineering-with-agents.md).
 - [A reviewer's tour](tour.md) and the [incident notes](notes/).

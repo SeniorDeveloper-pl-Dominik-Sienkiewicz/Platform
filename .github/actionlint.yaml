@@ -1,0 +1,5 @@
+# actionlint 1.7.12 nie zna jeszcze etykiety hostowanego runnera ubuntu-26.04. Usuń ten plik, gdy przypięte
+# w ci.yml wydanie actionlint ją rozpozna.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

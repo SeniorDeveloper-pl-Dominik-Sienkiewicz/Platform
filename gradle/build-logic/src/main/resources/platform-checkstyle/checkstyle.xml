@@ -97,6 +97,28 @@
         <module name="StaticVariableName"/>
         <module name="TypeName"/>
 
+        <!-- Size and complexity: jedyne reguły z severity warning. Zgłaszają rozrost metod, nie failują builda
+             (seniordev.java-conventions bramkuje na maxErrors); progi zmierzone na kodzie konsumentów. -->
+        <module name="MethodLength">
+            <property name="severity" value="warning"/>
+            <property name="max" value="60"/>
+            <property name="countEmpty" value="false"/>
+        </module>
+        <!-- Płaski switch to jedna decyzja, inaczej karalibyśmy wyczerpujące mapowanie enuma. -->
+        <module name="CyclomaticComplexity">
+            <property name="severity" value="warning"/>
+            <property name="max" value="15"/>
+            <property name="switchBlockAsSingleDecisionPoint" value="true"/>
+        </module>
+        <!-- Bez konstruktorów: listę wyznaczają tam pola rekordu albo wstrzykiwane zależności. Sygnaturę metody
+             z @Override zgłaszamy raz, przy deklaracji. -->
+        <module name="ParameterNumber">
+            <property name="severity" value="warning"/>
+            <property name="max" value="7"/>
+            <property name="tokens" value="METHOD_DEF"/>
+            <property name="ignoreOverriddenMethods" value="true"/>
+        </module>
+
         <!-- Whitespace -->
         <module name="EmptyLineSeparator">
             <property name="allowNoEmptyLineBetweenFields" value="true"/>
