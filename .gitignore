@@ -39,7 +39,8 @@ node_modules/
 
 # === Logs ===
 *.log
-/.claude/
+/.claude/*
+!/.claude/skills/
 
 # === Python ===
 __pycache__/

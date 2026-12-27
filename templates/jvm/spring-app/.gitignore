@@ -27,7 +27,8 @@ Desktop.ini
 *.log
 
 # === Local tooling ===
-/.claude/
+/.claude/*
+!/.claude/skills/
 
 # Local project concepts
 /docs/concepts/

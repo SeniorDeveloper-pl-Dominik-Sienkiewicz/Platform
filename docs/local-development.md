@@ -47,6 +47,9 @@ no convention reads the local Maven repository implicitly.
 | Gradle (plugins + catalog) | Run `./scripts/buildAndPublishLocal.sh`, then build the consumer with `-PplatformVersion=<version> -PplatformRepository=file://$HOME/.m2/repository`; the explicit local repository comes first | GitHub Packages uses `GITHUB_ACTOR` / `GITHUB_TOKEN` |
 | npm (frontend packages) | `npm install --no-save <absolute path>/Platform/frontend/packages/<name>` installs the live local source without touching `package.json` | dependencies resolve from the registry at the exact Platform version |
 
+To check only that the sample consumer builds and starts, without writing to `~/.m2`, follow
+[run-app](../.claude/skills/run-app/SKILL.md).
+
 ```bash
 # Once, in the platform — publishes the Gradle modules to ~/.m2/repository and installs the frontend:
 ./scripts/buildAndPublishLocal.sh                  # (--skip-frontend / --help)
