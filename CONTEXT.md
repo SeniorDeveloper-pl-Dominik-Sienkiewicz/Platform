@@ -35,6 +35,7 @@ Configuration is never copied between repositories: change it here, release it, 
 | Check scripts and workflows | `shellcheck -x --severity=warning <script>`, `actionlint` |
 | Check documentation | `python3 scripts/check-doc-links.py && bash scripts/docs-gen.sh --check && python3 scripts/check-agent-docs.py` |
 | Try an unreleased change in a consumer | `./scripts/buildAndPublishLocal.sh` ([local development](docs/local-development.md)) |
+| Build and start the sample consumer from an isolated repository | [run-app](.claude/skills/run-app/SKILL.md) |
 
 Opt-in, only when asked: whole suites (`./gradlew test`, `./gradlew build`, `pnpm -r --if-present test`) and
 `AI_AGENT=1 bash scripts/verify-modules.sh`, which builds every Maven module with TestKit and Docker-based tests.
@@ -85,6 +86,9 @@ Opt-in, only when asked: whole suites (`./gradlew test`, `./gradlew build`, `pnp
 
 - The gate is the formatter and linter of what you touched, plus the documentation check above for any Markdown,
   workflow input or npm package description. It runs no tests, so name the suites that did not run.
+- After a change to a convention plugin, the catalog, a BOM or a starter, follow
+  [run-app](.claude/skills/run-app/SKILL.md): the sample consumer must build and start.
+- Commit locally and report that the work is ready; push only when the owner asks to finish.
 - A bug fix starts with a regression test, and an existing test changes only with the owner's approval. Add a test only
   for a rule or a named cost of failure ([what deserves a test](docs/engineering-with-agents.md#what-deserves-a-test)).
 - A change a consumer must act on carries a `Consumer-Action: <what to do>` trailer in the commit that causes it.
