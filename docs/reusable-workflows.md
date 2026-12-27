@@ -677,6 +677,11 @@ with read-only package access, which the signing does not wait for.
   GitHub Actions cache, where up to 4 GB of layers pushed the Gradle and iOS caches out of the repository's
   10 GB limit. The tag is overwritten by every build that pushes the image; the gates and the signature work on
   the version's digest and never read it. The first build after the change starts without a layer cache.
+- Registry mirrors: GitHub-hosted runners share IP addresses, so any registry can refuse an anonymous pull with a 429.
+  BuildKit asks `mirror.gcr.io` and then `public.ecr.aws/docker` for every image named by its Docker Hub address, such
+  as `node:26-slim`, and Docker Hub last. A base image named by another registry's address has no fallback, so name
+  official images by their Docker Hub address. A mirror can serve an older image for a moving tag than Docker Hub
+  does; pin a digest where that matters. The BuildKit image itself comes from `mirror.gcr.io` by digest.
 - One image: `single-image: true` is for an application whose boot jar serves its own frontend. Before
   `bootJar`, `build-push` sets up Node 26 and runs `npm ci --ignore-scripts` in `frontend/` with
   `NPM_GH_TOKEN` as `GITHUB_TOKEN`, which the `.npmrc` template reads, then `npm run build` without any
