@@ -18,20 +18,14 @@ class EqualsCounts:
     unknown: int
 
 
-def _equals_counts(bugs: list[ET.Element]) -> EqualsCounts:
-    jooq = elsewhere = unknown = 0
-    for bug in bugs:
-        if bug.get('type') != 'EQ_DOESNT_OVERRIDE_EQUALS':
-            continue
-        primary = bug.findall("Class[@primary='true']")
-        name = primary[0].get('classname', '').strip() if len(primary) == 1 else ''
-        if not name or name.startswith('.') or name.endswith('.') or '..' in name:
-            unknown += 1
-        elif '.jooq.generated.' in '.' + name:
-            jooq += 1
-        else:
-            elsewhere += 1
-    return EqualsCounts(jooq, elsewhere, unknown)
+def _primary_class(bug: ET.Element) -> str:
+    primary = bug.findall("Class[@primary='true']")
+    name = primary[0].get('classname', '').strip() if len(primary) == 1 else ''
+    return '' if name.startswith('.') or name.endswith('.') or '..' in name else name
+
+
+def _jooq(name: str) -> bool:
+    return '.jooq.generated.' in '.' + name
 
 
 @dataclass(frozen=True)
@@ -41,6 +35,7 @@ class Report:
     classes: int
     findings: dict[tuple[str, str], list[int]]
     equals_counts: EqualsCounts
+    owners: dict[tuple[str, str], str]
 
 
 def read_report(path: Path, sha256: str | None = None) -> Report:
@@ -68,6 +63,8 @@ def read_report(path: Path, sha256: str | None = None) -> Report:
             or summary.get('total_bugs') != str(len(bugs))):
         raise ValueError('Incomplete analysis')
     findings = defaultdict(list)
+    owners = {}
+    jooq = elsewhere = unknown = 0
     for bug in bugs:
         fingerprint = bug.get('instanceHash', '')
         detector = bug.get('type', '')
@@ -75,8 +72,19 @@ def read_report(path: Path, sha256: str | None = None) -> Report:
         if (detector == "SKIPPED_CLASS_TOO_BIG" or not re.fullmatch('[a-f0-9]{1,32}', fingerprint)
                 or not re.fullmatch('[A-Z][A-Z0-9_]*', detector) or priority not in range(1, 5)):
             raise ValueError('Invalid finding')
-        findings[detector, fingerprint].append(priority)
-    return Report(project, version, classes, dict(findings), _equals_counts(bugs))
+        key = detector, fingerprint
+        findings[key].append(priority)
+        name = _primary_class(bug)
+        if owners.setdefault(key, name) != name:
+            owners[key] = ''
+        if detector == 'EQ_DOESNT_OVERRIDE_EQUALS':
+            if not name:
+                unknown += 1
+            elif _jooq(name):
+                jooq += 1
+            else:
+                elsewhere += 1
+    return Report(project, version, classes, dict(findings), EqualsCounts(jooq, elsewhere, unknown), owners)
 
 
 def snapshot(report: Report) -> bytes:
@@ -129,6 +137,10 @@ def measure_pair(baseline: Path, candidate: Path, digest: str | None) -> Trend:
     if baseline.samefile(candidate):
         raise ValueError('Baseline and candidate must be distinct files')
     base, current = read_report(baseline, digest), read_report(candidate)
+    return _measure(base, current)
+
+
+def _measure(base: Report, current: Report) -> Trend:
     regressions = compare(base, current)
     priorities = Counter(p for values in current.findings.values() for p in values)
     before = Counter({key: len(values) for key, values in base.findings.items()})
@@ -170,14 +182,72 @@ def trend_pairs(manifest: Path) -> list[tuple[Path, Path, str]]:
     return pairs
 
 
+REVIEW_RULES = {
+    'generated': {'EQ_DOESNT_OVERRIDE_EQUALS'},
+    'snapshot': {'EI_EXPOSE_REP', 'EI_EXPOSE_REP2'},
+    'dependency': {'EI_EXPOSE_REP2'},
+}
+
+
+def reviewed_counts(path: Path, baseline: Path, candidate: Path) -> tuple[Trend, Counter]:
+    with path.open('rb') as stream:
+        raw = stream.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024 or baseline.samefile(candidate):
+        raise ValueError('Invalid review inputs')
+    review = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_keys)
+    if (not isinstance(review, dict) or set(review) != {'sha256', 'entries'}
+            or not isinstance(review['sha256'], str) or not isinstance(review['entries'], list)):
+        raise ValueError('Invalid review')
+    base = read_report(baseline, review['sha256'])
+    current = read_report(candidate)
+    trend = _measure(base, current)
+    seen = set()
+    counts = Counter()
+    for entry in review['entries']:
+        if not isinstance(entry, list) or len(entry) != 3 or not all(isinstance(v, str) for v in entry):
+            raise ValueError('Invalid classification')
+        rule, fingerprint, category = entry
+        key = rule, fingerprint
+        if (rule not in REVIEW_RULES.get(category, ()) or key in seen
+                or len(base.findings.get(key, ())) != 1
+                or not base.owners.get(key)
+                or (category == 'generated' and not _jooq(base.owners[key]))):
+            raise ValueError('Incompatible or ambiguous classification')
+        seen.add(key)
+        # One reviewed occurrence can cover at most one retained finding.
+        if (any(priority >= base.findings[key][0] for priority in current.findings.get(key, ()))
+                and base.owners[key] == current.owners.get(key)):
+            counts[category] += 1
+    counts['unclassified'] = trend.current - trend.regressions - sum(counts.values())
+    return trend, counts
+
+
+def print_review(review: Path, base: Path, current: Path) -> int:
+    try:
+        trend, counts = reviewed_counts(review, base, current)
+    except (OSError, ValueError, RecursionError):
+        print('Invalid review or incompatible reports', file=sys.stderr)
+        return 2
+    print('baseline', 'current', *REVIEW_RULES, 'unclassified', 'added', 'removed', 'raised',
+          'new_or_raised', sep='\t')
+    print(trend.baseline, trend.current, *(counts[k] for k in REVIEW_RULES), counts['unclassified'],
+          trend.added, trend.removed, trend.raised, trend.regressions, sep='\t')
+    return int(bool(trend.regressions))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--review', type=Path, metavar='REVIEW')
     mode.add_argument('--trend', type=Path, metavar='MANIFEST')
     mode.add_argument('--snapshot', type=Path, metavar='REPORT')
     mode.add_argument('--baseline-sha256', metavar='DIGEST')
     parser.add_argument('pairs', type=Path, nargs='*', metavar='BASE CURRENT')
     args = parser.parse_args()
+    if args.review:
+        if len(args.pairs) != 2:
+            parser.error('A review requires one pair')
+        return print_review(args.review, *args.pairs)
     if args.snapshot:
         if args.pairs:
             parser.error('Supply only a single source report')

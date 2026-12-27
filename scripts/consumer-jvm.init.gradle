@@ -19,7 +19,13 @@ gradle.projectsEvaluated {
 
     app.tasks.named('spotbugsMain').configure { analysis ->
         analysis.ignoreFailures = false
-        analysis.reports.maybeCreate('xml').required.set(true)
+        def xml = analysis.reports.maybeCreate('xml')
+        xml.required.set(true)
+        def runId = app.providers.gradleProperty('readinessScanId').orNull
+        if (runId != null) {
+            if (!(runId ==~ /[0-9a-f]{32}/)) throw new GradleException('Invalid scan ID')
+            xml.outputLocation.set(app.layout.buildDirectory.file("reports/spotbugs/${runId}/main.xml"))
+        }
         analysis.doFirst { println "READINESS ignoreFailures=${analysis.ignoreFailures}" }
         analysis.doLast { println 'READINESS analysed' }
     }
