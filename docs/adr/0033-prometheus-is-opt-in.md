@@ -2,28 +2,6 @@
 
 ## Status
 
-Accepted — 2026-10-19
+Accepted
 
-## Context
-
-Metrics leak information about an application, and the security starter permits only health and info by
-default.
-
-## Decision
-
-`platform.observability.prometheus=true` exposes `/actuator/prometheus`; `public-metrics` adds it to the security
-starter's permitted paths for a scraper inside the network (Decision 37).
-
-## Consequences
-
-- A consumer exposes metrics on purpose.
-
-## Revisit when
-
-None.
-
-## Update — no security starter (2026-11-20)
-
-Platform 1.13.0 removes `platform-security-starter`, and with it `platform.observability.public-metrics`, which only
-added `/actuator/prometheus` to that starter's permitted paths. `platform.observability.prometheus` stays opt-in; who
-may read the endpoint is the application's own security configuration.
+[Read the original decision in the public archive](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0033-prometheus-is-opt-in.md).
