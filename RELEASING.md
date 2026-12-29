@@ -16,7 +16,7 @@ to 2.0.0 requires the [organization launcher](docs/consuming.md#move-a-1x-consum
 - **Artifacts** are pinned to the exact platform version.
 - **Reusable workflows** are called by the exact tag,
   `uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/<name>.yml@vX.Y.Z`, which the bump moves with the
-  pins. There is no floating `v1` tag any more (retired, [ADR-0014](docs/adr/0014-exact-pins-moved-by-platform-bump.md)):
+  pins. There is no floating `v1` tag any more (retired, [ADR-0014](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0014-exact-pins-moved-by-platform-bump.md)):
   an external caller of `@v1` must pin an exact `vX.Y.Z`.
 
 Renovate's shared preset (`default.json`) updates what the application owns: its Gradle and npm dependencies,

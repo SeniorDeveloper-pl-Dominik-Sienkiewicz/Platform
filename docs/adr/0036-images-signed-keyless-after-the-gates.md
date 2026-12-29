@@ -14,7 +14,7 @@ that `deploy.yml` built and scanned. Kyverno `verifyImages` can enforce that, gi
 scan cannot enforce it alone, because `build-push` pushes each image before Grype scans it: an image that the gate
 rejects is already in GHCR, and a hand-edited tag in the GitOps repository would deploy it.
 
-GitHub artifact attestations (`actions/attest`, as `release.yml` uses them, [ADR-0017](0017-artifact-attestations-and-consumer-verification.md))
+GitHub artifact attestations (`actions/attest`, as `release.yml` uses them, [ADR-0017](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0017-artifact-attestations-and-consumer-verification.md))
 are not available to the consumers that promote. The signature is made in the calling repository, and in a private
 repository GitHub offers attestations only on GitHub Enterprise Cloud. Azimuth and Training are private repositories
 of a personal account.

@@ -30,7 +30,7 @@ are in [reusable-workflows.md](reusable-workflows.md).
 | `platform.staleness.today` | `-P` | today | the date the staleness notice compares with; for Platform's own tests | [seniordev.settings-conventions](../gradle/build-logic/src/main/kotlin/seniordev.settings-conventions.settings.gradle.kts) |
 
 These names are frozen. A new Platform property, task or bin follows the naming rule in
-[ADR-0007](adr/0007-public-naming.md): `platform.<area>.<name>` for a Gradle property,
+[ADR-0007](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0007-public-naming.md): `platform.<area>.<name>` for a Gradle property,
 `platform.<area>.*` for a Spring property, `platform<Name>` for a task, `platform-<name>` for a bin.
 
 ## seniordev.settings-conventions

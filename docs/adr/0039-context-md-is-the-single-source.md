@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted — 2026-12-23. Partly supersedes [ADR-0022](0022-english-except-claude-md-and-comments.md) and
-[ADR-0028](0028-agent-guidance-beside-claude-md.md).
+Accepted — 2026-12-23. Partly supersedes [ADR-0022](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0022-english-except-claude-md-and-comments.md) and
+[ADR-0028](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0028-agent-guidance-beside-claude-md.md).
 
 ## Context
 

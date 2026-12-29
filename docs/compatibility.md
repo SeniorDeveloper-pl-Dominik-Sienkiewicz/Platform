@@ -44,7 +44,7 @@ a Dockerfile (`platformRuntimeImageCheck`).
   optional ([BOM profiles](versions.md#catalog-for-aliases-bom-for-constraints)).
 - **Node**: the `engines.node` of the published npm packages. **Next.js**: the canon in
   `@dominiksienkiewicz/versions` in 1.x and `@seniordeveloper-pl-dominik-sienkiewicz/versions` in 2.x. **pnpm**: what Platform builds its own packages with; consumers
-  use npm ([ADR-0006](adr/0006-pnpm-in-platform-npm-in-consumers.md)).
+  use npm ([ADR-0006](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0006-pnpm-in-platform-npm-in-consumers.md)).
 
 The reusable workflows have no column of their own: a consumer calls them at the tag of its pin, so
 the workflows of a row are the ones of that release.

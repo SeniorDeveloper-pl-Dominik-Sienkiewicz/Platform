@@ -143,33 +143,7 @@ and signing configuration.
 | `SeniorDeveloper-pl-Dominik-Sienkiewicz/MarketAnalyzer` | backend and frontend (`full`) |
 | `SeniorDeveloper-pl-Dominik-Sienkiewicz/Guardrails` | reusable image/promotion workflows (`workflow-only`) |
 
-The list is [`scripts/consumers.txt`](scripts/consumers.txt), which
-`scripts/consumer-audit.sh` reads: it prints each repository's Platform pin, Gradle wrapper, runtime
-image, Platform artifacts, npm pins, workflow references and `platform-bump.yml` caller, with GET requests
-only. Its output describes private repositories, so it runs on the maintainer's machine, not in CI.
-
-Use the optional [SpotBugs comparison and inbound isolation rule](docs/runbooks/consumer-readiness.md#compare-reviewed-spotbugs-reports)
-to detect new findings and direct inbound-to-outbound adapter dependencies.
-For a complete local trend across four JVM consumers use
-[`scripts/spotbugs_delta.py --trend`](docs/runbooks/consumer-readiness.md#local-trend).
-The [offline quality dashboard](docs/runbooks/consumer-readiness.md#offline-quality-dashboard)
-combines those comparisons with package scope, architecture test results and versions in one private HTML file.
-It shows inherited equality warnings in generated jOOQ packages separately while retaining them in all totals.
-
-For an offline readiness review, run `python3 scripts/consumer-readiness.py <checkout> ...` with one
-checkout per registered consumer (use the registered directory name or a linked checkout under its
-`.worktrees/`). Add `--require-version X.Y.Z` to return a failure for a missing or unreadable checkout,
-a missing pin, or a detected mismatch against that release. Exact `verify-image.yml@deploy-vX.Y.Z` tags
-follow the independent deployment channel.
-The report reads committed snapshots, checks exact artifact and workflow pins, and inventories nullness,
-SpotBugs, quality conventions, architecture and rate-limit declarations. It reports omitted or unreadable
-checkouts. Keep the output in ignored `docs/concepts/`; it contains private consumer evidence. The inventory
-runs neither compilation nor tests and cannot establish the exit criteria in
-[ADR-0032](docs/adr/0032-nullness-checking-is-opt-in.md), [ADR-0005](docs/adr/0005-spotbugs-report-only.md)
-or [ADR-0021](docs/adr/0021-public-showcase-and-incubating-artifacts.md).
-For local execution use `scripts/consumer-jvm.sh` with an isolated consumer checkout and the selected
-architecture test classes. See [the readiness evidence checklist](docs/runbooks/consumer-readiness.md)
-for the measurements and their limits.
+See the [consumer registry](scripts/consumers.txt) and the [readiness guide](docs/runbooks/consumer-readiness.md) for reviewing consumers offline.
 
 ### Reusable workflows
 
@@ -178,36 +152,11 @@ the tag of their Platform pin. The independent `deploy-vX.Y.Z` channel supports 
 their own images and use [verify-image.yml](docs/reusable-workflows.md#verify-imageyml) to scan, sign
 and optionally promote a digest. The caller owns its triggers, build settings and GitOps target.
 
-| Workflow | What it does |
-|---|---|
-| `backend-ci.yml` | runs the Gradle tasks of a Spring backend (default `build`) on the platform toolchain |
-| `frontend-ci.yml` | installs, lints, type-checks, tests and builds a frontend, with optional E2E using the caller's Playwright version. Strict mode requires the standard scripts and version guard, and checks configured OpenAPI types. |
-| `test-weakening.yml` | warns on a pull request about tests it removes, changes or disables (JVM, JavaScript, TypeScript, Python, Swift); `backend-ci.yml` calls it |
-| `mutation.yml` | runs PIT mutation tests on a schedule and lists the mutants no test noticed; a score below the threshold warns, or fails when the caller asks |
-| `spotbugs.yml` | reports findings per module on a schedule by default. The [private PR pilot](docs/reusable-workflows.md#private-pull-request-pilot) can block regressions against a reviewed snapshot |
-| `ios-ci.yml` | runs SwiftLint and Swift format in strict mode, generates the Xcode project and builds or tests an unsigned simulator scheme |
-| `android-ci.yml` | runs Android Lint with warnings treated as errors and assembles the selected variant with the consumer’s Gradle wrapper on a configurable JDK (default 17) |
-| `api-contract.yml` | fails a pull request that breaks the committed OpenAPI spec (oasdiff), unless it carries the `api-breaking` label; see [docs/api-contracts.md](docs/api-contracts.md) |
-| `scorecard.yml` | OpenSSF Scorecard |
-| `security-scan.yml` | dependency CVE scan: CycloneDX SBOM + Grype for the backend, `package-lock.json` for the frontend; CRITICAL and HIGH fail the build |
-| `semgrep.yml` | Semgrep SAST over the source code |
-| `container-scan.yml` | scans published images: Grype is the gate, Snyk a non-blocking second opinion |
-| `deploy.yml` | builds and pushes images to GHCR (an application's backend and frontend, or with `image-only` one image from a `Dockerfile`); with `scan-images`, gates them by digest with Grype and Trivy and signs them with cosign keyless only after both pass; it deploys nothing, `promote.yml` calls it |
-| `promote.yml` | builds and pushes the images through `deploy.yml` without SSH, gates them with Grype and Trivy and signs them keyless (one primary image with `single-image`, additional images with `service-images`, or with `image-only` one image from a `Dockerfile`), then commits the new image tags to a GitOps repository with a GitHub App token, for a cluster that Argo CD syncs |
-| `verify-image.yml` | scans a single GHCR manifest by digest with Grype and Trivy, signs it with cosign and optionally writes the signed digest to GitOps |
-| `platform-bump.yml` | bumps the repository to a Platform release and opens a pull request with the diff, release notes and consumer actions |
+The [reusable workflow reference](docs/reusable-workflows.md) covers build, quality, security and publishing workflows.
 
 ### Convention plugins
 
-| Plugin | What it brings |
-|---|---|
-| `seniordev.settings-conventions` | applied in `settings.gradle.kts`: the Foojay toolchain resolver and the dependency repositories (an optional `platformRepository`, Maven Central, GitHub Packages) |
-| `seniordev.java-conventions` | toolchain 27, Spotless (Google Java Format), Checkstyle (every rule fails the build, except [method size warnings](docs/reference.md#checkstyle-size-warnings)), JaCoCo with coverage summed across `test` **and** `integrationTest`, a configurable coverage threshold (`coverageMinimum`, default 0.00), and the dependency version and runtime image gates |
-| `seniordev.quality-conventions` | PIT (mutation testing), SpotBugs (report-only and outside `check`, see [ADR-0005](docs/adr/0005-spotbugs-report-only.md)), CycloneDX (SBOM), and opt-in SonarQube Cloud, applied in the root project once `platform { sonar { projectKey } }` or `-PsonarProjectKey` is set |
-| `seniordev.nullness-conventions` | opt-in: Error Prone with NullAway in JSpecify mode, failing `compileJava` on a null dereference in packages marked `@NullMarked` |
-| `seniordev.spring-modulith-conventions` | Boot / Modulith / JUnit BOMs, CVE floors, JDK 27 overrides and shared test defaults. It also manages Spring AI unless `platform.bom.springAi=false`, which is the setting in newly generated Spring starters. |
-
-Every task, property and default they add is listed in [docs/reference.md](docs/reference.md).
+The [convention plugin reference](docs/reference.md) lists the available Gradle plugins, tasks and defaults.
 
 ## How it fits together
 
