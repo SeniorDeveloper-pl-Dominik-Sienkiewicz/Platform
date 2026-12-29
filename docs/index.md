@@ -19,5 +19,5 @@ reusable GitHub workflows and the templates every repository copies. One release
 - [Maintaining Platform](maintaining.md): files that change together, Platform's own workflows and scripts.
 - [Runbooks](runbooks/README.md): adding a library, bumping a consumer, testing an unreleased change, releasing.
 - [Architecture decisions](adr/README.md) and [engineering with agents](engineering-with-agents.md).
-- [A reviewer's tour](tour.md) and the [incident notes](notes/).
+- [A reviewer's tour](tour.md) and the [incident notes](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes).
 - [OpenSSF Best Practices self-assessment](openssf-best-practices.md): the passing-level criteria, each with its evidence.

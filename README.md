@@ -17,7 +17,7 @@ checks from the same Git tag.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Reviewing this repository?** Start with [the tour](docs/tour.md): nine stops, each a problem and the code that
-solves it, most with the guard that keeps it solved, with [incident notes](docs/notes/) behind several of them.
+solves it, most with the guard that keeps it solved, with [incident notes](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes) behind several of them.
 
 > Registry: **GitHub Packages** (Maven + npm). Frontend workspaces: **pnpm** in this repository;
 > consumers use **npm** with a committed `package-lock.json`, because `frontend-ci` runs `npm ci`
@@ -391,7 +391,7 @@ and attestation.
 ## Documentation
 
 - **A reviewer's tour, incident notes and how agents build it** → [docs/tour.md](docs/tour.md),
-  [docs/notes/](docs/notes/), [docs/engineering-with-agents.md](docs/engineering-with-agents.md).
+  [docs/notes/](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes), [docs/engineering-with-agents.md](docs/engineering-with-agents.md).
 - **Guidance for coding agents** → [CONTEXT.md](CONTEXT.md) for this repository, with
   [docs/maintaining.md](docs/maintaining.md) for its maintainers, the
   [rule sheet](docs/consumer-agents.md) and the [runbooks](docs/runbooks/README.md) for consumer repositories.
