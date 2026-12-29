@@ -12,7 +12,8 @@ cannot fix yet. The caller side of each workflow is in [reusable-workflows.md](r
 | Grype on the Platform canon (backend and frontend) | `canon-cve-scan.yml` | fixable HIGH or CRITICAL findings, or an exception with a missing, invalid or expired date | Platform's `.grype.yaml` |
 | Grype on the pushed images, by digest | `deploy.yml` with `scan-images: true` | severity at or above `scan-severity`, fixable findings only | `.grype.yaml` |
 | Trivy on the pushed images, by digest | `deploy.yml` with `scan-images: true` | the same; every image is scanned before the step fails | `.trivyignore.yaml` |
-| Grype and Trivy on the migration and `eval-worker` images | `deploy.yml` with `scan-images: true` | never yet: a warn phase ([ADR-0019](adr/0019-new-failure-modes-warn-first.md)); a finding leaves the image unsigned | `.grype.yaml`, `.trivyignore.yaml` |
+| Grype and Trivy on the legacy migration and `eval-worker` images | `deploy.yml` with `scan-images: true` and omitted `components` | warn phase ([ADR-0019](adr/0019-new-failure-modes-warn-first.md)), a finding leaves the image unsigned | `.grype.yaml`, `.trivyignore.yaml` |
+| Grype and Trivy on every selected digest, including `database` | `deploy.yml` with `components` | either scanner fails or reports a fixable finding at or above the threshold | `.grype.yaml`, `.trivyignore.yaml` |
 | Grype on published images | `container-scan.yml` | severity at or above `severity-cutoff`, fixable findings only by default | `only-fixed` and `severity-cutoff`; the job does not check the repository out, so `.grype.yaml` does not apply |
 | Semgrep | `semgrep.yml` | findings of severity `CRITICAL`, `HIGH` or `ERROR`; `MEDIUM`, `WARNING`, `LOW` and `INFO` are listed and counted only | `# nosemgrep: <rule-id>` |
 | Snyk | `container-scan.yml`, `deploy.yml` | never: advisory only | — |
@@ -83,7 +84,12 @@ With `scan-images: true`, `deploy.yml` signs every image it scanned, and only af
 GHCR, because the scan pulls it from there, but it stays unsigned. A cluster that admits only signed images
 therefore never runs it.
 
-- **What is signed.** The `build-push` job resolves the backend tag, and the frontend tag unless
+- **Selective releases.** [The caller](reusable-workflows.md#selective-releases) pins the full Platform SHA.
+  The isolated signer checks its GitHub OIDC workflow identity and verifies each signature against that
+  exact workflow, the caller, release ref, push event and full release SHA. A signed annotation binds the
+  repository, revision, component and version by SHA-256. A retry rechecks the signature and both scans.
+  The `database` image goes through the blocking gates even though `has-migrate` is false.
+- **When components are omitted.** The `build-push` job resolves the backend tag, and the frontend tag unless
   `single-image` is set, to a digest once. Grype and Trivy scan that digest, and the `sign` job signs the same
   digest. `build-push` passes `sign` only the digests, and `sign` adds `ghcr.io/<owner>/<app-name>` itself:
   GitHub drops a job output that contains a secret's value, and the owner's login is often a secret's value,

@@ -36,6 +36,7 @@ container-scan.yml permissions contents: read
 container-scan.yml permissions packages: read
 deploy.yml input build-timeout-minutes type=number default=30
 deploy.yml input app-name type=string required=true
+deploy.yml input components type=string default="-"
 deploy.yml input has-worker type=boolean default=false
 deploy.yml input migrate-image-suffix type=string default="migrate"
 deploy.yml input migrate-tag-source type=string default="backend"

@@ -7,7 +7,8 @@ types and defaults are described in the workflow files themselves (every input h
 
 ## Rules that apply to every workflow
 
-- **Reference an exact tag.** Use the tag of your Platform pin, for example
+- **Reference an exact tag** except for [selective releases](#selective-releases), which require a full
+  Platform commit SHA. Use the tag of your Platform pin for other coordinated workflows, for example
   `uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/backend-ci.yml@v1.6.0`
   ([ADR-0002](adr/0002-release-and-versioning-contract.md), item 6). `platform-bump` moves it together
   with the pins, a legacy `@v1` included. There is no floating tag: `@v1` is retired and no longer moves.
@@ -647,6 +648,47 @@ file keeps its name because the cluster admits a signature only when its certifi
 images, and the `sign` job signs the scanned images once both gates pass. Snyk runs in a separate advisory job
 with read-only package access, which the signing does not wait for.
 
+### Selective releases
+
+SkillSprintPlus and HybridAthleteApp call `deploy.yml@<full Platform commit SHA>` directly on a push
+to `release`. Publish that exact Platform commit and confirm the admission policy trusts its signer
+before enabling the caller. A consumer checker from a release predating this input can report an
+unknown input. Use the updated contract snapshot when checking these callers.
+
+Grant `contents: read`, `packages: write` and `id-token: write`. Set `GHCR_OWNER` to the organization,
+`app-name` to the lowercase repository name, `scan-images: true`, `has-migrate: false`, and leave
+`single-image`, `image-only` and `has-worker` false. Keep the migration and image directory defaults.
+Use `high` or a stricter threshold. Pass `components` as unique names separated by one ASCII space,
+for example `database backend`. Empty input fails. The reserved default `-` selects the original contract.
+Pass `service-images: media-renderer` only when selecting that service, otherwise leave it empty.
+
+| Component | Version | Context and Dockerfile | Package credentials |
+|---|---|---|---|
+| `database` | `backend/migrate/VERSION` | `backend`, `backend/migrate/Dockerfile` | none |
+| `backend` | `backend/gradle.properties` | `backend`, `backend/Dockerfile` after `bootJar` | `GPR_USER`, `GPR_KEY` |
+| `frontend` | `frontend/package.json` | `frontend`, `frontend/Dockerfile` | `NPM_GH_TOKEN` |
+| `media-renderer` (SkillSprintPlus only) | `media-renderer/package.json` | `media-renderer`, `media-renderer/Dockerfile` | `NPM_GH_TOKEN` |
+
+The checked-out `.release/manifest.json` must have schema 1, the matching `application`, a full Git
+`source` ID of the same length as the release commit (40 or 64 lowercase hex characters), a `components`
+map of X.Y.Z strings and `iosMode`. The caller verifies the link to main and API compatibility. The
+server selection must match the manifest exactly after excluding `ios`. Use `testflight` or `app-store`
+with iOS and `none` otherwise. Skip this workflow for iOS-only releases.
+
+Images use `ghcr.io/<owner>/<app-name>-<component>`, with suffix `migrate` for `database`. BuildKit
+pushes missing images by digest. Grype and Trivy gate every selected digest, including migration images.
+The isolated signer verifies [the signatures](security-scanning.md#signed-images) before creating version
+tags. The workflow rechecks all tag digests before returning `images-json`, a JSON object keyed by selected
+component, with `tag` and `digest` per entry. The caller must require success and a complete result before
+writing its release artifact. This mode writes no `latest` or cache tag and performs no promotion.
+
+Retry the same release after a partial run. An existing tag requires a valid signature for the same
+release commit and component version. Missing evidence or a changed tag stops publication. Use one writer
+per application in the shared `deploy-<app-name>` concurrency group. GHCR tag checks and writes are
+separate operations, so an external writer outside that group can race them.
+
+### Existing callers without components
+
 - Permissions: `contents: read`, `packages: write` (to push to GHCR), and `id-token: write` for the
   `sign` job. GitHub checks the permissions of every called job before the run starts, so grant it
   even with `scan-images: false`.
@@ -770,6 +812,7 @@ Inputs:
 |---|---|---|---|
 | `build-timeout-minutes` | number | `30` | Minutes before the build-push job is cancelled; GitHub's default is 360. |
 | `app-name` | string | required | Image name prefix, e.g. my-app or skillsprintplus. |
+| `components` | string | `-` | Release images only, separated by one space. Select database, backend, frontend or media-renderer. Omit for existing callers. The reserved default distinguishes omission from an empty selection. |
 | `has-worker` | boolean | `false` | Also build the <app>-eval-worker image. |
 | `migrate-image-suffix` | string | `migrate` | Suffix of the migration image (e.g. 'migrate' or 'db-migrate'). |
 | `migrate-tag-source` | string | `backend` | Tag of the migration image: 'backend' (the backend version) or 'changelog' (the changelog number). |
