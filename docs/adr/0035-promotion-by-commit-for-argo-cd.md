@@ -47,14 +47,11 @@ would bypass the one place that records what runs. The consumers that still depl
 - Nothing is committed when the build fails. The App token and the push run in the own job of `promote.yml`, not in
   the nested call.
 
-## Revisit when
+## Rationale for retaining the nested workflow
 
-The build moves out of `deploy.yml` into a workflow of its own that both `deploy.yml` and `promote.yml` call.
-That is future work: it would change the SSH path, which has no tests that execute it, and would require
-rewriting the tests that pin `deploy.yml`. Until then `promote.yml` wraps `deploy.yml`.
-
-GitHub resolves a relative reference at the commit of an annotated tag. `promote.yml` can then return to `./`, and the
-pin goes.
+Retaining the nested workflow preserved the SSH path and the tests that pin the
+contract of `deploy.yml`. The promotion workflow uses an explicit commit reference
+because GitHub did not resolve a relative reference at the commit of an annotated tag.
 
 ## Update (2026-11-27)
 
