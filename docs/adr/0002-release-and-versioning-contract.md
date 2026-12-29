@@ -54,7 +54,7 @@ backlog). This ADR records them as one contract.
    section, and `platform-bump` prints the notes of every release it crosses.
 6. **Reusable workflows.** Consumers reference reusable workflows by the exact `@vX.Y.Z` of
    their pin, so workflow logic and artifacts come from one release and roll back together.
-   The moving `v1` tag and its `move-v1` job were retired in 1.13.0 ([ADR-0014](0014-exact-pins-moved-by-platform-bump.md), Update).
+   The moving `v1` tag and its `move-v1` job were retired in 1.13.0 ([ADR-0014](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0014-exact-pins-moved-by-platform-bump.md), Update).
 7. **Bump channel.** Consumers bump with `platform-bump` (a stub that runs the bin of
    `@dominiksienkiewicz/versions`); a reusable `platform-bump.yml` workflow will open the bump
    pull request. The Renovate preset leaves the frame to it and updates what the application owns

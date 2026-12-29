@@ -41,7 +41,7 @@ smallest fix. An existing test is never weakened or deleted to make a build pass
 changes, the owner approves the change to its test. Three gates check the tests themselves: `red-proof` runs the test
 of each `fix:` commit against the code it fixes, `test-weakening` reports removed, changed and disabled tests on
 the pull request, and the scheduled [`mutation.yml`](reusable-workflows.md#mutationyml) shows the changes of the
-domain no test notices. The [incident notes](notes/) show the pattern: each
+domain no test notices. The [incident notes](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes) show the pattern: each
 names the guard that now prevents the problem from coming back.
 
 ## What deserves a test

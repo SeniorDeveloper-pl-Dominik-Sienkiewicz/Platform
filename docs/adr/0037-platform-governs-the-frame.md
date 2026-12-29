@@ -2,12 +2,12 @@
 
 ## Status
 
-Accepted — 2026-11-19. Partly supersedes [ADR-0001](0001-platform-single-source-and-latest-version-rule.md).
+Accepted — 2026-11-19. Partly supersedes [ADR-0001](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0001-platform-single-source-and-latest-version-rule.md).
 Ownership criteria revised on 2026-12-01.
 
 ## Context
 
-[ADR-0001](0001-platform-single-source-and-latest-version-rule.md) says that a new library means a catalog entry and a
+[ADR-0001](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0001-platform-single-source-and-latest-version-rule.md) says that a new library means a catalog entry and a
 release first, and only then a bump downstream. `platformDependencyCheck` ([PLAT-DEP-001](../gates.md#retired-codes))
 and `platform-versions-check` (PLAT-FE-001) enforced it: an explicit version of a library outside the canon failed
 the build. So a small change in an application, such as one more library used by that application alone, needed a

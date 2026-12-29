@@ -3,7 +3,7 @@
 Nine stops, each a problem a shared platform has to solve and the code that solves it here; most also
 name the guard that keeps it solved. Read it at a release tag (`https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/vX.Y.Z/docs/tour.md`):
 every link below is relative, so it then points at that release's code. The incidents behind several
-stops are written up in [`notes/`](notes/); how the repository is built with coding agents is in
+stops are written up in [`notes/`](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/tree/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes); how the repository is built with coding agents is in
 [engineering-with-agents.md](engineering-with-agents.md).
 
 ## 1. One pin, one catalog
@@ -53,14 +53,14 @@ Conventional Commit and a CHANGELOG section whose consumer actions decide betwee
 whose version already exists instead of swallowing a conflict, attests every file, proves that every
 artifact carries the version and that the release resolves as a consumer resolves it, and attaches a
 credential-free bundle. The story behind it:
-[notes/release-409.md](notes/release-409.md). ADR: [0002](adr/0002-release-and-versioning-contract.md).
+[notes/release-409.md](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes/release-409.md). ADR: [0002](adr/0002-release-and-versioning-contract.md).
 
 ## 6. Coverage counts every test that ran
 
 `jacocoTestReport` reads only `test.exec` by default, so the integration tests of a Spring consumer ran and
 were then thrown away. The convention sums `test` and `integrationTest`, and fails `check` when a threshold
 is set but no test produced data. Guard: [`PlatformCoverageGateFunctionalTest`](../gradle/build-logic/src/test/kotlin/pl/seniordeveloper/gradle/PlatformCoverageGateFunctionalTest.kt).
-The story: [notes/integration-coverage.md](notes/integration-coverage.md).
+The story: [notes/integration-coverage.md](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes/integration-coverage.md).
 
 ## 7. Overrides above the Boot BOM are a last resort
 
@@ -68,7 +68,7 @@ When the newest Spring Boot manages a version Platform cannot ship (Lombok that 
 Tomcat and Jackson with fixed advisories, ArchUnit that cannot read Java 27 class files), the convention
 overrides it in one place, with the condition for removing it. Guard: `canon-cve-scan.yml` daily and
 [ADR-0008](adr/0008-overrides-are-a-last-resort.md). The ArchUnit case:
-[notes/archunit-class-file-71.md](notes/archunit-class-file-71.md).
+[notes/archunit-class-file-71.md](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/notes/archunit-class-file-71.md).
 
 ## 8. Integration that refuses to lose work
 
