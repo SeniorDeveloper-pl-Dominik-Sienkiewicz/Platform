@@ -7,6 +7,8 @@ name: Build, scan and sign images (reusable)
 #   • build obrazów przez docker/build-push-action: cache warstw w GHCR (tag :buildcache obrazu, mode=max) i domyślna
 #     atestacja provenance BuildKita (min, niepodpisana); bootJar z cache Gradle przez setup-gradle
 #   • idempotencja: pomiń tag, który już jest w GHCR (docker manifest)
+#   • components: tylko wybór z manifestu release, tag wersji po skanach i podpisie,
+#     ponowienie wymaga potwierdzenia pochodzenia obrazu z tego samego commita
 #   • single-image: jeden obraz backendu z eksportem frontendu w jarze (npm ci + npm run build przed bootJar),
 #     bez obrazu frontendu
 #   • scan-images: tag -> digest raz, potem bramki Grype i Trivy na tym digeście, a job sign podpisuje cosign keyless
@@ -36,6 +38,10 @@ on:
         description: "Image name prefix, e.g. my-app or skillsprintplus."
         type: string
         required: true
+      components:
+        description: "Release images only, separated by one space. Select database, backend, frontend or media-renderer. Omit for existing callers. The reserved default distinguishes omission from an empty selection."
+        type: string
+        default: "-"
       has-worker:
         description: "Also build the <app>-eval-worker image."
         type: boolean
@@ -85,6 +91,9 @@ on:
         type: string
         default: "."
     outputs:
+      images-json:
+        description: "Selected component names mapped to their signed tag and digest. Empty outside selective releases."
+        value: ${{ jobs.sign.outputs.images-json }}
       backend-tag:
         description: "Tag of the backend image: the version of the checkout; empty with image-only."
         value: ${{ jobs.versions.outputs.backend }}
@@ -133,6 +142,7 @@ jobs:
     steps:
       - name: Check the required secrets and variables
         env:
+          COMPONENTS: ${{ inputs.components }}
           GPR_USER: ${{ secrets.GPR_USER }}
           GPR_KEY: ${{ secrets.GPR_KEY }}
           NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
@@ -144,6 +154,11 @@ jobs:
           required=(GPR_USER GPR_KEY NPM_GH_TOKEN GHCR_OWNER)
           # image-only nie buduje bootJar ani frontendu, więc nie czyta pakietów Gradle i npm Platform.
           if [ "${IMAGE_ONLY:-false}" = "true" ]; then required=(GHCR_OWNER); fi
+          if [[ ${COMPONENTS--} != - ]]; then
+            required=(GHCR_OWNER)
+            case " $COMPONENTS " in *" backend "*) required+=(GPR_USER GPR_KEY) ;; esac
+            case " $COMPONENTS " in *" frontend "*|*" media-renderer "*) required+=(NPM_GH_TOKEN) ;; esac
+          fi
           missing=()
           for v in "${required[@]}"; do
             [ -n "${!v:-}" ] || missing+=("$v")
@@ -163,6 +178,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      plan: ${{ steps.v.outputs.plan }}
       owner: ${{ steps.v.outputs.owner }}
       backend: ${{ steps.v.outputs.backend }}
       frontend: ${{ steps.v.outputs.frontend }}
@@ -173,16 +189,103 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - &release-checkout
+        name: Confirm the release checkout
+        if: inputs.components != '-'
+        run: |
+          if [[ "$(git rev-parse --verify HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "::error::[PLAT-IMG-003] Check the release checkout. See docs/gates.md#plat-img-003."
+            exit 1
+          fi
       - id: v
         shell: bash
         env:
           GHCR_OWNER: ${{ vars.GHCR_OWNER || github.repository_owner }}
+          COMPONENTS: ${{ inputs.components }}
+          RELEASE_INPUTS: ${{ toJSON(inputs) }}
           MIGRATE_TAG_SOURCE: ${{ inputs.migrate-tag-source }}
           SINGLE_IMAGE: ${{ inputs.single-image }}
           IMAGE_ONLY: ${{ inputs.image-only }}
         run: |
           # >>> versions
           set -euo pipefail
+          if [[ ${COMPONENTS--} != - ]]; then
+            python3 -I - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          def require(condition, reason):
+              if not condition:
+                  raise SystemExit("::error::[PLAT-IMG-002] " + reason + " See docs/gates.md#plat-img-002.")
+
+          def unique(pairs):
+              require(len(dict(pairs)) == len(pairs), "Remove duplicate JSON keys.")
+              return dict(pairs)
+
+          def read(path):
+              file = Path(path)
+              require(file.is_file() and file.resolve() == file.absolute(), f"Provide a regular {path}.")
+              return file.read_text(encoding="utf-8")
+
+          def version(name):
+              folder = "backend/migrate" if name == "database" else name
+              read(folder + "/Dockerfile")
+              if name == "database":
+                  return read(folder + "/VERSION").removesuffix("\n")
+              if name == "backend":
+                  lines = read("backend/gradle.properties").splitlines()
+                  versions = [line for line in lines if re.match(r"\s*version(?:\s|=|:|$)", line)]
+                  require(len(versions) == 1 and versions[0].startswith("version="),
+                          "Set version=X.Y.Z exactly once in backend/gradle.properties.")
+                  return versions[0].removeprefix("version=")
+              return json.loads(read(folder + "/package.json"), object_pairs_hook=unique)["version"]
+
+          def plan():
+              inputs = json.loads(os.environ["RELEASE_INPUTS"])
+              app = inputs["app-name"]
+              owner = "seniordeveloper-pl-dominik-sienkiewicz"
+              require(app in ("skillsprintplus", "hybridathleteapp") and
+                      os.environ["GHCR_OWNER"].lower() == owner and
+                      os.environ["GITHUB_REPOSITORY"].lower() == f"{owner}/{app}" and
+                      os.environ["GITHUB_REF"] == "refs/heads/release" and os.environ["GITHUB_EVENT_NAME"] == "push",
+                      "Use the matching application and GHCR owner on a release branch push.")
+              names = inputs["components"].split(" ")
+              allowed = {"backend", "frontend", "database"}
+              if app == "skillsprintplus":
+                  allowed.add("media-renderer")
+              require(set(names) <= allowed and len(set(names)) == len(names),
+                      "Select each supported server component once, separated by one space.")
+              service = "media-renderer" if "media-renderer" in names else ""
+              require(inputs["service-images"] == service and inputs["scan-images"] and
+                      inputs["scan-severity"] in ("high", "medium", "low", "negligible") and
+                      not any(inputs[k] for k in ("single-image", "image-only", "has-migrate", "has-worker")) and
+                      inputs["migrate-image-suffix"] == "migrate" and inputs["migrate-tag-source"] == "backend" and
+                      inputs["image-directory"] == ".", "Use the selective settings in docs/reusable-workflows.md.")
+              release = json.loads(read(".release/manifest.json"), object_pairs_hook=unique)
+              versions = release["components"]
+              require(set(release) == {"schema", "application", "source", "components", "iosMode"} and
+                      type(release["schema"]) is int and release["schema"] == 1 and release["application"] == app and
+                      re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", release["source"]) and
+                      len(release["source"]) == len(os.environ["GITHUB_SHA"]) and isinstance(versions, dict) and
+                      set(versions) - {"ios"} == set(names) and
+                      release["iosMode"] in (("app-store", "testflight") if "ios" in versions else ("none",)),
+                      "Match the server selection to the release manifest.")
+              for name, tag in versions.items():
+                  require(isinstance(tag, str) and len(tag) <= 128 and
+                          re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", tag) and
+                          (name == "ios" or version(name) == tag), f"Match the X.Y.Z version of {name} to the manifest.")
+              return owner, {name: versions[name] for name in names}
+
+          try:
+              owner, selected = plan()
+          except (OSError, KeyError, TypeError, ValueError):
+              raise SystemExit("::error::[PLAT-IMG-002] Check release files per docs/gates.md#plat-img-002.") from None
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("owner=" + owner, file=out)
+              print("plan=" + json.dumps(selected, separators=(",", ":")), file=out)
+          PY
+            exit 0
+          fi
           owner="$(echo "$GHCR_OWNER" | tr '[:upper:]' '[:lower:]')"
           backend="" frontend="" migrate=""
           # image-only nie ma backendu, frontendu ani migracji; wersję obrazu czyta krok image.
@@ -202,7 +305,7 @@ jobs:
       # Katalogi usług walidowane przed buildem: nazwa trafia do nazwy obrazu, ścieżki i pliku values w promocji.
       - name: Read the service image versions
         id: services
-        if: ${{ inputs.service-images != '' }}
+        if: ${{ inputs.components == '-' && inputs.service-images != '' }}
         shell: bash
         env:
           SERVICE_IMAGES: ${{ inputs.service-images }}
@@ -274,6 +377,8 @@ jobs:
     # Same digesty obrazów, które przeszły bramki; referencje z właścicielem składa z nich job sign. GitHub pomija wyjście
     # joba, w którym jest wartość sekretu, a właściciel bywa wartością sekretu (GPR_USER konsumenta).
     outputs:
+      previous: ${{ steps.registry.outputs.previous }}
+      selected: ${{ steps.selected.outputs.digests }}
       backend-digest: ${{ steps.digests.outputs.backend-digest }}
       frontend-digest: ${{ steps.digests.outputs.frontend-digest }}
       migrate-digest: ${{ steps.warn-phase.outputs.migrate-digest }}
@@ -310,9 +415,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - *release-checkout
       # Kanał deprecacji (N-REL-9): id sekretu BuildKit gh_token zostaje tylko do migracji na github_token,
       # które czyta templates/Dockerfile.frontend; usunięcie aliasu to akcja konsumenta w późniejszym MINOR.
       - name: Warn about the deprecated gh_token secret id
+        if: inputs.components == '-' || contains(inputs.components, 'frontend')
         run: |
           if [ -f frontend/Dockerfile ] && grep -q 'id=gh_token' frontend/Dockerfile; then
             echo "::warning title=Platform deprecation::[PLAT-DEPR-001] frontend/Dockerfile reads the BuildKit secret gh_token, deprecated since Platform 1.6.0; read github_token as templates/Dockerfile.frontend does."
@@ -332,27 +439,134 @@ jobs:
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io", "public.ecr.aws/docker"]
+      - name: Check release tags before building
+        if: inputs.components != '-'
+        id: registry
+        env:
+          PHASE: lookup
+          COMPONENTS: ${{ inputs.components }}
+          PLAN: ${{ needs.versions.outputs.plan }}
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: &release-registry |
+          # >>> release-registry
+          import base64, hashlib, http.client, json, os, re, subprocess
+          from urllib.parse import urlencode
+
+          env = os.environ
+          owner = "seniordeveloper-pl-dominik-sienkiewicz"
+          app = env["APP"]
+          prefix = f"{owner}/{app}-"
+          issue = "::error::[PLAT-IMG-003] See docs/gates.md#plat-img-003. "
+
+          def require(condition, reason):
+              if not condition:
+                  raise SystemExit(issue + reason)
+
+          def get(path, auth):
+              connection = http.client.HTTPSConnection("ghcr.io", timeout=30)
+              try:
+                  accept = ", ".join(("application/vnd.oci.image.index.v1+json",
+                                      "application/vnd.oci.image.manifest.v1+json",
+                                      "application/vnd.docker.distribution.manifest.list.v2+json",
+                                      "application/vnd.docker.distribution.manifest.v2+json"))
+                  connection.request("GET", path, headers={"Authorization": auth,
+                                     "Accept": accept if path.startswith("/v2/") else "application/json"})
+                  response = connection.getresponse()
+                  return response.status, response.read(), response.getheader("Docker-Content-Digest")
+              finally:
+                  connection.close()
+
+          def repository(name):
+              return prefix + ("migrate" if name == "database" else name)
+
+          def resolve(name, tag):
+              repo = repository(name)
+              credentials = base64.b64encode(f'{env["GITHUB_ACTOR"]}:{env["GH_TOKEN"]}'.encode()).decode()
+              query = urlencode({"service": "ghcr.io", "scope": f"repository:{repo}:pull"})
+              status, body, _ = get("/token?" + query, "Basic " + credentials)
+              require(status == 200, "Check GHCR package access.")
+              token = json.loads(body)["token"]
+              require(isinstance(token, str) and token, "GHCR returned no registry token.")
+              status, body, digest = get(f"/v2/{repo}/manifests/{tag}", "Bearer " + token)
+              if status == 404:
+                  errors = json.loads(body)["errors"]
+                  require(len(errors) == 1 and errors[0]["code"] in ("MANIFEST_UNKNOWN", "NAME_UNKNOWN"),
+                          "Confirm the GHCR version is absent.")
+                  return None
+              require(status == 200 and digest == "sha256:" + hashlib.sha256(body).hexdigest(),
+                      f"Check the GHCR manifest digest for {name}.")
+              return digest
+
+          def execute(*args):
+              subprocess.run(args, check=True, timeout=120, capture_output=True)
+
+          def publish(plan, current):
+              signer = "https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@"
+              require(re.fullmatch("[0-9a-f]{40}", env["PLATFORM_SHA"]), "Pin deploy.yml by its commit SHA.")
+              previous, digests = json.loads(env["PREVIOUS"]), json.loads(env["DIGESTS"])
+              require(isinstance(previous, dict) and previous.items() <= current.items() and
+                      isinstance(digests, dict) and digests.keys() == plan.keys() and
+                      all(re.fullmatch("sha256:[0-9a-f]{64}", digest) and current.get(name, digest) == digest
+                          for name, digest in digests.items()), "Check missing or changed release digests.")
+              for name, tag in plan.items():
+                  image = f"ghcr.io/{repository(name)}@{digests[name]}"
+                  release = f'{env["GITHUB_REPOSITORY"]}@{env["GITHUB_SHA"]}/{name}:{tag}'
+                  binding = ("-a", "release=" + hashlib.sha256(release.encode()).hexdigest())
+                  if name not in current:
+                      execute("cosign", "sign", "--yes", *binding, image)
+                  execute("cosign", "verify", "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
+                          "--certificate-identity", signer + env["PLATFORM_SHA"],
+                          "--certificate-github-workflow-repository", env["GITHUB_REPOSITORY"],
+                          "--certificate-github-workflow-trigger", "push", "--certificate-github-workflow-ref", "refs/heads/release",
+                          "--certificate-github-workflow-sha", env["GITHUB_SHA"], *binding, image)
+              for name, tag in plan.items():
+                  if name not in current:
+                      repo = "ghcr.io/" + repository(name)
+                      require(resolve(name, tag) is None, f"Concurrent tag creation for {name}.")
+                      execute("docker", "buildx", "imagetools", "create", "--prefer-index=false",
+                              "--tag", f"{repo}:{tag}", f"{repo}@{digests[name]}")
+              for name, tag in plan.items():
+                  require(resolve(name, tag) == digests[name], f"Confirm the signed digest for {name}.")
+              return {name: {"tag": tag, "digest": digests[name]} for name, tag in plan.items()}
+
+          try:
+              plan = json.loads(env["PLAN"])
+              require(isinstance(plan, dict) and plan and plan.keys() <= {"database", "backend", "frontend", "media-renderer"}
+                      and set(plan) == set(env["COMPONENTS"].split(" "))
+                      and all(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", tag) for tag in plan.values()),
+                      "Check the selected version set.")
+              existing = {name: digest for name, tag in plan.items() if (digest := resolve(name, tag))}
+              if env["PHASE"] == "publish":
+                  key, result = "images-json", publish(plan, existing)
+              else:
+                  key, result = "previous", existing
+              with open(env["GITHUB_OUTPUT"], "a") as out:
+                  print(key + "=" + json.dumps(result, separators=(",", ":")), file=out)
+          except (OSError, KeyError, TypeError, ValueError, http.client.HTTPException, subprocess.SubprocessError) as error:
+              raise SystemExit(issue + "Check registry and signature evidence (" + type(error).__name__ + ").") from None
+          # <<< release-registry
       # Toolchain JDK z setup-java (API Adoptium), nie z Foojay: 2026-09-25 Foojay indeksował Temurin 27
       # dla linuksa tylko jako build Alpine (musl), resolver wybierał go na runnerze glibc i Gradle
       # odrzucał rozpakowane archiwum. Jawna ścieżka w installations.paths omija provisioning.
       # image-only nie uruchamia Gradle, więc JDK i cache Gradle nie są mu potrzebne.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         id: toolchain-jdk
-        if: ${{ !inputs.image-only }}
+        if: ${{ !inputs.image-only && (inputs.components == '-' || contains(inputs.components, 'backend')) }}
         with:
           distribution: temurin
           java-version: ${{ inputs.toolchain-java-version }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: ${{ !inputs.image-only }}
+        if: ${{ !inputs.image-only && (inputs.components == '-' || contains(inputs.components, 'backend')) }}
         with:
           distribution: temurin
           java-version: ${{ inputs.java-version }}
       # Jak w backend-ci: cache Gradle przed zapisem installations.paths. Na gałęzi `release` (nie domyślnej)
       # setup-gradle tylko czyta cache, który zapisały joby backendu konsumenta na main.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        if: ${{ !inputs.image-only }}
+        if: ${{ !inputs.image-only && (inputs.components == '-' || contains(inputs.components, 'backend')) }}
       - name: Expose the toolchain JDK to Gradle
-        if: ${{ !inputs.image-only }}
+        if: ${{ !inputs.image-only && (inputs.components == '-' || contains(inputs.components, 'backend')) }}
         env:
           TOOLCHAIN_JDK: ${{ steps.toolchain-jdk.outputs.path }}
         run: |
@@ -363,6 +577,7 @@ jobs:
       # image-only zgłasza tylko swój obraz: kroki bootJar, eksportu frontendu i obrazów backendu, frontendu, migracji
       # i eval-worker czekają na wyjście == 'false', którego wtedy nie ma, więc się nie uruchamiają.
       - id: exists
+        if: inputs.components == '-'
         shell: bash
         env:
           MIGRATE_IMAGE_SUFFIX: ${{ inputs.migrate-image-suffix }}
@@ -439,12 +654,54 @@ jobs:
 
       # bootJar potrzebny do obrazów backend/worker (pluginy Platform z GH Packages -> PAT).
       - name: Build bootJar
-        if: steps.exists.outputs.backend == 'false' || (inputs.has-worker && steps.exists.outputs.worker == 'false')
+        if: >-
+          steps.exists.outputs.backend == 'false' || (inputs.has-worker && steps.exists.outputs.worker == 'false') ||
+          (contains(inputs.components, 'backend') && !fromJSON(steps.registry.outputs.previous).backend)
         working-directory: backend
         env:
           GITHUB_ACTOR: ${{ secrets.GPR_USER || github.actor }}
           GITHUB_TOKEN: ${{ secrets.GPR_KEY || secrets.GITHUB_TOKEN }}
         run: ./gradlew bootJar --no-daemon
+
+      - name: Build missing release images by digest
+        id: selected
+        if: inputs.components != '-'
+        env:
+          PLAN: ${{ needs.versions.outputs.plan }}
+          PREVIOUS: ${{ steps.registry.outputs.previous }}
+          COMPONENTS: ${{ inputs.components }}
+          NPM_GH_TOKEN: ${{ (contains(inputs.components, 'frontend') || contains(inputs.components, 'media-renderer')) && secrets.NPM_GH_TOKEN || '' }}
+        run: |
+          # >>> release-build
+          set -euo pipefail
+          read -r -a names <<< "$COMPONENTS"
+          digests='{}'
+          for name in "${names[@]}"; do
+            suffix=$name context=$name file="$name/Dockerfile"
+            options=()
+            case "$name" in
+              database) suffix=migrate context=backend file=backend/migrate/Dockerfile ;;
+              backend) ;;
+              frontend) options+=(--secret "id=github_token,env=NPM_GH_TOKEN" --secret "id=gh_token,env=NPM_GH_TOKEN") ;;
+              media-renderer) options+=(--secret "id=github_token,env=NPM_GH_TOKEN") ;;
+              *) exit 1 ;;
+            esac
+            digest=$(jq -er --arg name "$name" '.[$name] // ""' <<< "$PREVIOUS")
+            if [[ -z "$digest" ]]; then
+              repo="$REGISTRY/$OWNER/$APP-$suffix"
+              metadata="$RUNNER_TEMP/$name.json"
+              docker buildx build "$context" --file "$file" --provenance=mode=min \
+                --label "org.opencontainers.image.revision=$GITHUB_SHA" --metadata-file "$metadata" \
+                --output "type=image,name=$repo,push-by-digest=true,name-canonical=true,push=true" \
+                ${options[@]+"${options[@]}"}
+              digest=$(jq -er '."containerimage.digest"' "$metadata")
+            fi
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::[PLAT-IMG-003] Missing BuildKit digest for $name. See docs/gates.md#plat-img-003."; exit 1; }
+            digests=$(jq -c --arg name "$name" --arg digest "$digest" '.[$name] = $digest' <<< "$digests")
+          done
+          jq -e --argjson plan "$PLAN" 'keys == ($plan | keys) and length > 0' <<< "$digests" >/dev/null
+          echo "digests=$digests" >> "$GITHUB_OUTPUT"
+          # <<< release-build
 
       - name: Build & push — backend
         if: steps.exists.outputs.backend == 'false'
@@ -520,7 +777,7 @@ jobs:
       # i wraca z :latest w GHCR. Provenance jak w build-push-action (mode=min); token npm jako sekret BuildKit
       # github_token, jak dla frontendu, przez env, nigdy w wierszu poleceń.
       - name: Build & push — service images
-        if: ${{ inputs.service-images != '' }}
+        if: ${{ inputs.components == '-' && inputs.service-images != '' }}
         env:
           SERVICES: ${{ needs.versions.outputs.services }}
           NPM_GH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
@@ -553,6 +810,8 @@ jobs:
         id: digests
         if: ${{ inputs.scan-images }}
         env:
+          COMPONENTS: ${{ inputs.components }}
+          SELECTED: ${{ steps.selected.outputs.digests }}
           SINGLE_IMAGE: ${{ inputs.single-image }}
           IMAGE_ONLY: ${{ inputs.image-only }}
           HAS_MIGRATE: ${{ inputs.has-migrate }}
@@ -562,6 +821,20 @@ jobs:
         run: |
           # >>> image-digests
           set -euo pipefail
+          if [[ ${COMPONENTS--} != - ]]; then
+            read -r -a names <<< "$COMPONENTS"
+            refs=() pairs=()
+            for name in "${names[@]}"; do
+              suffix=$name
+              if [[ "$name" == database ]]; then suffix=migrate; fi
+              digest=$(jq -er --arg name "$name" '.[$name]' <<< "$SELECTED")
+              refs+=("$REGISTRY/$OWNER/$APP-$suffix@$digest")
+              pairs+=("$suffix=$digest")
+            done
+            echo "images=${refs[*]}" >> "$GITHUB_OUTPUT"
+            echo "service-digests=${pairs[*]}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           digest_of() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
           # image-only: jedyny obraz, na liście bramki; innych obrazów w tym trybie nie ma (krok image w versions).
           if [ "${IMAGE_ONLY:-false}" = "true" ]; then
@@ -651,7 +924,7 @@ jobs:
       #      podpisze obrazu, więc Kyverno go nie wpuści, choć leży w GHCR.
       #      Base-image OS CVE, tylko fixowalne. Snyk (druga opinia) biegnie w osobnym jobie snyk-advisory.
       - name: Grype scan — backend (gate)
-        if: ${{ inputs.scan-images && !inputs.image-only }}
+        if: ${{ inputs.scan-images && inputs.components == '-' && !inputs.image-only }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.digests.outputs.backend }}
@@ -660,7 +933,7 @@ jobs:
           only-fixed: true
           output-format: table
       - name: Grype scan — frontend (gate)
-        if: ${{ inputs.scan-images && !inputs.single-image && !inputs.image-only }}
+        if: ${{ inputs.scan-images && inputs.components == '-' && !inputs.single-image && !inputs.image-only }}
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ${{ steps.digests.outputs.frontend }}
@@ -679,15 +952,17 @@ jobs:
           output-format: table
       # Obrazy usług: liczba zależy od wejścia, więc Grype z tego samego pinu scan-action w pętli, z flagami bramek
       # wyżej; .grype.yaml w korzeniu repo czyta tak samo. Każdy obraz skanowany nawet po porażce poprzedniego.
-      - name: Grype scan — service images (gate)
-        if: ${{ inputs.scan-images && inputs.service-images != '' }}
+      - name: Grype scan — selected or service images (gate)
+        if: ${{ inputs.scan-images && (inputs.components != '-' || inputs.service-images != '') }}
         env:
+          COMPONENTS: ${{ inputs.components }}
           GRYPE: ${{ steps.grype-cli.outputs.cmd }}
           SERVICE_DIGESTS: ${{ steps.digests.outputs.service-digests }}
           SCAN_SEVERITY: ${{ inputs.scan-severity }}
         run: |
           # >>> grype-services
           set -uo pipefail
+          if [[ ${COMPONENTS--} != - ]]; then : "${SERVICE_DIGESTS:?Missing image digests for Grype}"; fi
           read -r -a pairs <<< "${SERVICE_DIGESTS:-}"
           failed=0
           for pair in ${pairs[@]+"${pairs[@]}"}; do
@@ -765,6 +1040,7 @@ jobs:
               ${ignore[@]+"${ignore[@]}"} "$1"
           }
           failed=0
+          : "${IMAGES:?Missing image digests for Trivy}"
           for image in $IMAGES; do
             scan "$image" || failed=1
           done
@@ -838,11 +1114,20 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
       - name: Snyk scan (advisory)
+        env:
+          COMPONENTS: ${{ inputs.components }}
+          SELECTED: ${{ needs.build-push.outputs.selected }}
         if: ${{ env.SNYK_TOKEN != '' }}
         run: |
           # >>> snyk-scan
           set -uo pipefail
-          if [ "${IMAGE_ONLY:-false}" = "true" ]; then
+          if [[ ${COMPONENTS--} != - ]]; then
+            : "${SELECTED:?Missing selected image digests}"
+            images=()
+            while read -r suffix digest; do
+              images+=("$IMAGE_PREFIX-$suffix@$digest")
+            done < <(jq -r 'to_entries[] | [(.key | if . == "database" then "migrate" else . end), .value] | @tsv' <<< "$SELECTED")
+          elif [ "${IMAGE_ONLY:-false}" = "true" ]; then
             images=("$IMAGE_PREFIX:$IMAGE_VER")
           else
             images=("$IMAGE_PREFIX-backend:$BACKEND_VER")
@@ -871,6 +1156,8 @@ jobs:
     permissions:
       id-token: write
       packages: write
+    outputs:
+      images-json: ${{ steps.publish.outputs.images-json }}
     env:
       BACKEND_DIGEST: ${{ needs.build-push.outputs.backend-digest }}
       FRONTEND_DIGEST: ${{ needs.build-push.outputs.frontend-digest }}
@@ -891,7 +1178,44 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # Podpisuje tylko digesty skanowanych obrazów tej aplikacji, z referencjami złożonymi z jej prefiksu; każdy digest
       # sprawdza, zanim podpisze którykolwiek.
+      - name: Confirm the exact reusable workflow identity
+        id: workflow
+        if: inputs.components != '-'
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const request = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          request.searchParams.set('audience', 'platform-release-images');
+          const response = await fetch(request, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+            redirect: 'error', signal: AbortSignal.timeout(30000),
+          });
+          if (!response.ok) throw new Error('GitHub did not issue the workflow identity token');
+          const { value } = await response.json();
+          const claims = JSON.parse(Buffer.from(value.split('.')[1], 'base64url'));
+          const workflow = 'SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@';
+          if (!/^[0-9a-f]{40}$/.test(claims.job_workflow_sha) ||
+              claims.job_workflow_ref !== workflow + claims.job_workflow_sha || claims.sha !== process.env.GITHUB_SHA) {
+            throw new Error('[PLAT-IMG-003] Pin deploy.yml by commit SHA. See docs/gates.md#plat-img-003.');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, `sha=${claims.job_workflow_sha}\n`);
+          JS
+      - name: Verify the release set and publish signed version tags
+        id: publish
+        if: inputs.components != '-'
+        env:
+          PHASE: publish
+          PLATFORM_SHA: ${{ steps.workflow.outputs.sha }}
+          APP: ${{ inputs.app-name }}
+          COMPONENTS: ${{ inputs.components }}
+          PLAN: ${{ needs.versions.outputs.plan }}
+          PREVIOUS: ${{ needs.build-push.outputs.previous }}
+          DIGESTS: ${{ needs.build-push.outputs.selected }}
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: *release-registry
       - name: Sign the scanned images
+        if: inputs.components == '-'
         run: |
           # >>> sign-images
           set -euo pipefail

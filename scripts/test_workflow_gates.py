@@ -5,6 +5,8 @@ Each test cuts a block out of the workflow file and runs it in a throwaway Git r
 so the tested text is the text consumers run.
 """
 
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -13,6 +15,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
@@ -423,6 +426,205 @@ class CiDigestTest(unittest.TestCase):
             )
             self.assertIn("title=Checkstyle NeedBraces::needs braces", result.stdout)
             self.assertNotIn("MethodLength", result.stdout + summary.read_text(encoding="utf-8"))
+
+
+class ReleaseImagesTest(unittest.TestCase):
+    OWNER = "seniordeveloper-pl-dominik-sienkiewicz"
+    APP = "skillsprintplus"
+    SHA = "a" * 40
+    DIGEST = "sha256:" + hashlib.sha256(b"manifest").hexdigest()
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.output = self.root / "output"
+        self.env = {
+            "PATH": os.environ["PATH"], "GHCR_OWNER": self.OWNER, "GITHUB_SHA": self.SHA,
+            "GITHUB_REPOSITORY": f"{self.OWNER}/{self.APP}", "GITHUB_REF": "refs/heads/release",
+            "GITHUB_EVENT_NAME": "push", "GITHUB_OUTPUT": str(self.output),
+        }
+        self.inputs = {
+            "app-name": self.APP, "scan-images": True, "single-image": False, "image-only": False,
+            "has-migrate": False, "has-worker": False, "migrate-image-suffix": "migrate",
+            "migrate-tag-source": "backend", "image-directory": ".", "scan-severity": "high",
+            "service-images": "",
+        }
+        self.manifest = {
+            "schema": 1, "source": "b" * 40, "application": self.APP, "iosMode": "none",
+            "components": {"database": "1.2.3"},
+        }
+        self.write("backend/migrate/Dockerfile", "FROM scratch")
+        self.write("backend/migrate/VERSION", "1.2.3\n")
+
+    def write(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    def select(self, components, **changes):
+        self.write(".release/manifest.json", json.dumps(self.manifest))
+        inputs = self.inputs | changes | {"components": components}
+        return subprocess.run(
+            ["bash", "-c", block("deploy.yml", "versions")], cwd=self.root, capture_output=True, text=True,
+            env=self.env | {"COMPONENTS": components, "RELEASE_INPUTS": json.dumps(inputs),
+                            "MIGRATE_TAG_SOURCE": "backend"},
+        )
+
+    def test_database_needs_no_application_build_or_package_credentials(self):
+        result = self.select("database")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('plan={"database":"1.2.3"}', self.output.read_text())
+        preflight = subprocess.run(["bash", "-c", block("deploy.yml", "preflight")],
+                                   env=self.env | {"COMPONENTS": "database"}, capture_output=True)
+        self.assertEqual(preflight.returncode, 0, preflight.stdout)
+
+    def test_versions_follow_the_exact_server_subset(self):
+        self.write("backend/gradle.properties", "version=2.0.0\n")
+        self.write("backend/Dockerfile", "FROM scratch")
+        self.write("frontend/package.json", '{"version":"0.4.0"}')
+        self.write("frontend/Dockerfile", "FROM scratch")
+        self.write("media-renderer/package.json", '{"version":"1.5.0"}')
+        self.write("media-renderer/Dockerfile", "FROM scratch")
+        versions = {"backend": "2.0.0", "frontend": "0.4.0", "media-renderer": "1.5.0", "database": "1.2.3"}
+        for names in [*versions, " ".join(versions)]:
+            with self.subTest(names=names):
+                selected = {name: versions[name] for name in names.split()}
+                self.manifest.update(components=selected | {"ios": "3.2.1"}, iosMode="testflight")
+                service = "media-renderer" if "media-renderer" in selected else ""
+                result = self.select(names, **{"service-images": service})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                outputs = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+                self.assertEqual(json.loads(outputs["plan"]), selected)
+
+    def test_full_source_ids_match_the_repository_object_format(self):
+        for app, size in (("skillsprintplus", 64), ("hybridathleteapp", 40)):
+            self.env.update(GITHUB_REPOSITORY=f"{self.OWNER}/{app}", GITHUB_SHA="a" * size)
+            self.manifest.update(application=app)
+            for length in (39, 40, 41, 63, 64, 65):
+                with self.subTest(app=app, length=length):
+                    self.manifest.update(source="b" * length)
+                    result = self.select("database", **{"app-name": app})
+                    self.assertEqual(result.returncode == 0, length == size, result.stderr)
+
+    def test_database_build_and_blocking_scans_share_the_same_digest(self):
+        env = self.env | {"COMPONENTS": "database", "REGISTRY": "ghcr.io", "APP": self.APP,
+                          "OWNER": self.OWNER, "RUNNER_TEMP": str(self.root), "PREVIOUS": "{}",
+                          "PLAN": json.dumps(self.manifest["components"]), "SCAN_SEVERITY": "high",
+                          "GRYPE": "grype", "DIGEST": self.DIGEST}
+        stub = """
+        docker() {
+          echo "$*" >> calls
+          while [[ "$1" != --metadata-file ]]; do shift; done
+          printf '{"containerimage.digest":"%s"}' "$DIGEST" > "$2"
+        }
+        grype() { echo "$*" >> calls; return 1; }
+        trivy() { echo "$*" >> calls; return 1; }
+        """
+
+        def step(name):
+            return subprocess.run(["bash", "-c", textwrap.dedent(stub) + block("deploy.yml", name)],
+                                  env=env, cwd=self.root, capture_output=True, text=True, timeout=5)
+
+        result = step("release-build")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        env["SELECTED"] = self.output.read_text().split("=", 1)[1]
+        self.assertEqual(step("image-digests").returncode, 0)
+        outputs = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        env.update(IMAGES=outputs["images"], SERVICE_DIGESTS=outputs["service-digests"])
+        self.assertNotEqual(step("grype-services").returncode, 0)
+        self.assertNotEqual(step("trivy-scan").returncode, 0)
+        build, grype, trivy = (self.root / "calls").read_text().splitlines()
+        self.assertIn("buildx build backend --file backend/migrate/Dockerfile", build)
+        self.assertNotIn("--tag", build)
+        self.assertNotIn("--secret", build)
+        for scan in (grype, trivy):
+            self.assertIn(f"ghcr.io/{self.OWNER}/{self.APP}-migrate@{self.DIGEST}", scan)
+
+    def test_invalid_selection_or_conflicting_modes_fail_closed(self):
+        for value in ("", "ios", "database database", "database ", " database", "database  backend",
+                      "database\n", "backend", "unknown", "*"):
+            with self.subTest(value=value):
+                self.assertNotEqual(self.select(value).returncode, 0)
+        for key, value in [("has-migrate", True), ("scan-images", False), ("has-worker", True),
+                           ("single-image", True), ("image-only", True), ("scan-severity", "critical"),
+                           ("service-images", "media-renderer"), ("migrate-image-suffix", "backend")]:
+            with self.subTest(key=key):
+                self.assertNotEqual(self.select("database", **{key: value}).returncode, 0)
+        self.write("backend/migrate/VERSION", "1.2.4")
+        self.assertNotEqual(self.select("database").returncode, 0)
+        self.assertFalse(self.output.exists())
+
+    def test_omitting_components_keeps_the_legacy_backend_and_migration(self):
+        self.write("backend/gradle.properties", "version=2.0.0\n")
+        result = subprocess.run(["bash", "-c", block("deploy.yml", "versions")], cwd=self.root,
+                                env=self.env | {"SINGLE_IMAGE": "true", "MIGRATE_TAG_SOURCE": "backend"})
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("backend=2.0.0\nfrontend=\nmigrate=2.0.0", self.output.read_text())
+
+    def publish(self, previous, digests, statuses, run):
+        def response(status, content):
+            return Mock(status=status, read=Mock(return_value=content), getheader=Mock(return_value=self.DIGEST))
+
+        calls = []
+        for status in statuses:
+            calls.append(response(200, b'{"token":"synthetic"}'))
+            calls.append(response(status, b'manifest' if status == 200 else b'{"errors":[{"code":"MANIFEST_UNKNOWN"}]}'))
+        env = self.env | {"PLAN": json.dumps(self.manifest["components"]), "APP": self.APP, "COMPONENTS": "database",
+                          "PREVIOUS": json.dumps(previous), "DIGESTS": json.dumps(digests),
+                          "PHASE": "publish", "GH_TOKEN": "synthetic", "GITHUB_ACTOR": "actor",
+                          "PLATFORM_SHA": "c" * 40}
+        with patch.dict(os.environ, env, clear=True), patch("http.client.HTTPSConnection") as connection, \
+                patch("subprocess.run", run):
+            connection.return_value.getresponse.side_effect = calls
+            exec(block("deploy.yml", "release-registry"), {})
+
+    def test_only_verified_digests_get_a_new_version_tag(self):
+        run = Mock()
+        self.publish({}, {"database": self.DIGEST}, [404, 404, 200], run)
+        sign, verify, tag = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(sign[:2], ("cosign", "sign"))
+        self.assertEqual(verify[:2], ("cosign", "verify"))
+        self.assertEqual(tag[:4], ("docker", "buildx", "imagetools", "create"))
+        self.assertEqual(tag[-2], f"ghcr.io/{self.OWNER}/{self.APP}-migrate:1.2.3")
+        self.assertEqual({sign[-1], verify[-1], tag[-1]}, {f"ghcr.io/{self.OWNER}/{self.APP}-migrate@{self.DIGEST}"})
+        self.assertTrue(self.output.read_text().startswith("images-json="))
+
+    def test_retry_requires_a_signature_from_this_release_and_never_retags(self):
+        self.env["GITHUB_SHA"] = "a" * 64
+        digests = {"database": self.DIGEST}
+        run = Mock()
+        self.publish(digests, digests, [200] * 4, run)
+        command = run.call_args.args[0]
+        self.assertEqual(command[:2], ("cosign", "verify"))
+        self.assertIn("https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/deploy.yml@" +
+                      "c" * 40, command)
+        self.assertEqual(command[command.index("--certificate-github-workflow-sha") + 1], "a" * 64)
+        self.assertIn(f"ghcr.io/{self.OWNER}/{self.APP}-migrate@{self.DIGEST}", command)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(json.loads(self.output.read_text().split("=", 1)[1]),
+                         {"database": {"tag": "1.2.3", "digest": self.DIGEST}})
+
+    def test_partial_retry_verifies_an_already_published_digest_without_writing(self):
+        run = Mock()
+        self.publish({}, {"database": self.DIGEST}, [200, 200], run)
+        self.assertEqual([call.args[0][:2] for call in run.call_args_list], [("cosign", "verify")])
+
+    def test_incomplete_or_untrusted_evidence_never_yields_an_output(self):
+        digests = {"database": self.DIGEST}
+        conflict = {"database": "sha256:" + "f" * 64}
+        for previous, candidate, status in [({}, {}, 404), ({}, digests, 500), ({}, conflict, 200),
+                                            (digests, digests, 200), ({}, digests, 404),
+                                            ({}, digests | {"backend": self.DIGEST}, 404)]:
+            with self.subTest(previous=previous, candidate=candidate, status=status):
+                run = Mock(side_effect=subprocess.CalledProcessError(1, "cosign"))
+                with self.assertRaises(SystemExit):
+                    self.publish(previous, candidate, [status] * 4, run)
+                if previous or (candidate == digests and status == 404):
+                    self.assertEqual(run.call_count, 1)
+                else:
+                    run.assert_not_called()
+                self.assertFalse(self.output.exists())
 
 
 if __name__ == "__main__":

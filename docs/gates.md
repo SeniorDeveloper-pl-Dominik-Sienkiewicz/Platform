@@ -60,6 +60,17 @@ the build passes. A canon BOM at another version still fails PLAT-DEP-002.
 (`platformRuntimeImageCheck`).
 **Fix:** use the final `FROM` of [`templates/Dockerfile.backend`](../templates/Dockerfile.backend).
 
+### PLAT-IMG-002
+
+Selective release inputs disagree with the application, release event, manifest or version files.
+Check the [selection contract](reusable-workflows.md#selective-releases) and correct the release candidate.
+
+### PLAT-IMG-003
+
+The selective release lacks a verified digest, pinned workflow identity or consistent registry evidence.
+Check GHCR access, BuildKit output, signer and the full release commit. Retry only the same release for
+an existing version. Resolve conflicts with a fresh version and preserve the original tag.
+
 ### PLAT-COV-001
 
 **Cause:** `coverageMinimum` is above 0, but no test task produced JaCoCo execution data
