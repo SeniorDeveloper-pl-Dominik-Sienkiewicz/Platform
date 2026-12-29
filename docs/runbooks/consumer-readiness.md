@@ -3,16 +3,16 @@
 Run the local inventory described in the [README](../../README.md#consumers). The report records each checkout's
 committed revision and static signals. Use it to identify work and keep evidence in ignored `docs/concepts/`.
 The report deliberately cannot change shared defaults or attest to execution. Under
-[ADR-0018](../adr/0018-private-consumer-data-stays-local.md), neither the inventory nor the consumer-specific
+[ADR-0018](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0018-private-consumer-data-stays-local.md), neither the inventory nor the consumer-specific
 verification results belong in public CI or a public pull request.
 
 | Decision | Required evidence at the intended Platform release and consumer revision |
 |---|---|
-| [ADR-0032](../adr/0032-nullness-checking-is-opt-in.md) | Every JVM consumer applies `seniordev.nullness-conventions`, intentionally marks its packages with JSpecify, and compiles on the canon toolchain. Record per-consumer plugin adoption, scope and actual compilation result before making it a default. |
+| [ADR-0032](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0032-nullness-checking-is-opt-in.md) | Every JVM consumer applies `seniordev.nullness-conventions`, intentionally marks its packages with JSpecify, and compiles on the canon toolchain. Record per-consumer plugin adoption, scope and actual compilation result before making it a default. |
 | [ADR-0005](../adr/0005-spotbugs-report-only.md) | The Platform TestKit consumer test exercises both `spotbugsMain` and `spotbugsTest` on current canon bytecode without unsupported-class-file failures. Each JVM consumer's `spotbugsMain` completes with `ignoreFailures = false`; findings must be fixed or excluded in the shared filter with a reason. A weekly report or green report-only task is insufficient. |
 | Version alignment | Exact JVM/npm release pins agree with reusable workflow tags (except the independent `verify-image.yml@deploy-vX.Y.Z` channel). Run consumer `platform-doctor --offline` and the Gradle-side platform dependency check where applicable. Record actual resolution, runtime and test classpaths, and toolchain compatibility. |
 | Architecture and quality | Look at shared or consumer-selected `PlatformArchRules` and `HexagonalRules`, test import scope, configured layers and coverage of relevant modules. Run the architecture test classes and record actual results, including skipped or empty scopes. Check the backend quality conventions, the caller's tasks and the weekly SpotBugs caller. |
-| [ADR-0021](../adr/0021-public-showcase-and-incubating-artifacts.md) | First consumer adoption of the rate-limit starter through the established [promotion procedure](promote-incubating-artifact.md). A synthetic pilot is evidence for readiness; the consumer must also build on the released artifact to finish promotion. |
+| [ADR-0021](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0021-public-showcase-and-incubating-artifacts.md) | First consumer adoption of the rate-limit starter through the established [promotion procedure](promote-incubating-artifact.md). A synthetic pilot is evidence for readiness; the consumer must also build on the released artifact to finish promotion. |
 
 ## Adopt the next quality release
 
