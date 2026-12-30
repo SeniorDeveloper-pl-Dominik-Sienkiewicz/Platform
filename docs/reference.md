@@ -180,6 +180,10 @@ JUnit and the Platform floors and overrides ([ADR-0013](adr/0013-catalog-for-ali
 Set `platform.bom.springAi=false` in `gradle.properties` to select `platform-core-bom`, as the Spring starter does.
 The default value `true` selects `platform-bom` and enables Spring AI management.
 The consumer applies Spring Boot through `alias(libs.plugins.spring.boot)`.
+Projects importing either Platform BOM without this convention can select
+`testImplementation(libs.modulith.starter.test)` for the same Modulith test support.
+Micrometer Observation Test and jqwik run only in Platform's own starter tests.
+They add no runtime dependencies to applications.
 
 | Task | On `check` | Knob | Default |
 |---|---|---|---|

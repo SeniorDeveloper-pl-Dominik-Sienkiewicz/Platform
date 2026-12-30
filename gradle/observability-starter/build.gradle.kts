@@ -52,6 +52,7 @@ dependencies {
 	annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
 	testImplementation(platform(libs.platform.core.bom))
+	testImplementation("io.micrometer:micrometer-observation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc")
 	// Tracer Boota na SDK OpenTelemetry i most Micrometera, jak w wariancie `tracing`, bez eksportu OTLP:
