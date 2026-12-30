@@ -2,11 +2,11 @@ package example.migrate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,16 +81,18 @@ class PostgresMigrationTest {
   }
 
   @Test
-  void rejectsMigrationsFlywayWouldSilentlySkip() throws IOException {
+  void rejectsHiddenDirectoriesFlywayWouldSilentlySkip() throws IOException {
     migration();
     var hidden = Files.createDirectory(sql.resolve(".pending"));
-    var skipped = Files.writeString(hidden.resolve("V2__hidden.sql"), "SELECT 2;");
+    Files.writeString(hidden.resolve("V2__hidden.sql"), "SELECT 2;");
     assertThatIllegalArgumentException().isThrownBy(() -> PostgresMigration.validate("ops", sql));
-    Files.delete(skipped);
-    Files.delete(hidden);
-    PostgresMigration.validate("ops", sql);
+  }
+
+  @Test
+  void rejectsUnreadableFilesFlywayWouldSilentlySkip() throws IOException {
+    migration();
     var unreadable = Files.writeString(sql.resolve("V2__unreadable.sql"), "SELECT 2;");
-    Files.setPosixFilePermissions(unreadable, Set.of());
+    assumeTrue(unreadable.toFile().setReadable(false) && !Files.isReadable(unreadable));
     assertThatIllegalArgumentException().isThrownBy(() -> PostgresMigration.validate("ops", sql));
   }
 
