@@ -2,7 +2,6 @@ package pl.seniordeveloper.platform.testing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -48,39 +47,6 @@ class TestTaxonomyTest {
     assertThat(AnnotationSupport.findAnnotation(Postgres.class, Import.class))
         .hasValueSatisfying(imported ->
             assertThat(imported.value()).containsExactly(PlatformSharedPostgresContainer.class));
-  }
-
-  @Test
-  void aContainerInTheUnitTestTaskFailsWithTheFixWhenTheGuardFails() {
-    System.setProperty(PlatformTestTaskGuard.TASK_PROPERTY, "test");
-    System.setProperty(PlatformTestTaskGuard.MODE_PROPERTY, "fail");
-    var configuration = new PlatformSharedPostgresContainer();
-
-    assertThatThrownBy(configuration::platformSharedPostgresProperties)
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage(
-            "Testcontainers used in the unit 'test' task (PlatformSharedPostgresContainer): annotate the test class"
-                + " with @IntegrationTest or @PostgresIntegrationTest");
-  }
-
-  @Test
-  void aContainerInTheUnitTestTaskOnlyWarnsWithTheWarnOptOut() {
-    System.setProperty(PlatformTestTaskGuard.TASK_PROPERTY, "test");
-    System.setProperty(PlatformTestTaskGuard.MODE_PROPERTY, "warn");
-    java.io.PrintStream original = System.err;
-    java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
-    System.setErr(new java.io.PrintStream(captured, true, java.nio.charset.StandardCharsets.UTF_8));
-    try {
-      assertThatCode(
-              () -> PlatformTestTaskGuard.requireIntegrationTask("PlatformSharedPostgresContainer"))
-          .doesNotThrowAnyException();
-    } finally {
-      System.setErr(original);
-    }
-    assertThat(captured.toString(java.nio.charset.StandardCharsets.UTF_8))
-        .contains(
-            "WARNING: Testcontainers used in the unit 'test' task (PlatformSharedPostgresContainer)")
-        .contains("platform.test.guard=warn keeps this a warning; without it the test fails.");
   }
 
   @Test

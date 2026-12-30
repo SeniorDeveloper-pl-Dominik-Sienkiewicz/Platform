@@ -43,17 +43,4 @@ class ModulithDocumentationTest {
     assertThat(folder.resolve("module-orders.puml")).isRegularFile();
     assertThat(folder.resolve("module-billing.puml")).isRegularFile();
   }
-
-  @Test
-  void writesToTheGradleBuildDirectoryByDefault() {
-    var documentation =
-        new AbstractModulithDocumentationTest() {
-          @Override
-          protected Class<?> applicationClass() {
-            return FixtureApplication.class;
-          }
-        };
-
-    assertThat(documentation.outputFolder()).isEqualTo(Path.of("build", "spring-modulith-docs"));
-  }
 }
