@@ -36,7 +36,7 @@ Platform publishes its versions twice, from one source ([ADR-0013](adr/0013-cata
 when the consumer sets `platform.bom.springAi=false` in `gradle.properties`, as the Spring starter does.
 Set `platform.bom.springAi=true` to enable the Spring AI version management in a Spring starter.
 `PlatformBomImportFunctionalTest` holds the conventions to the shared floors with `dependencyInsight`:
-Lombok follows Boot and the Platform Jackson and Tomcat floors win. The Jackson BOM imports precede Boot's,
+Lombok and Tomcat follow Boot. Platform keeps the patched Jackson releases. The Jackson BOM imports precede Boot's,
 so a consumer's `jackson-bom.version` cannot lower those floors ([ADR-0013](adr/0013-catalog-for-aliases-bom-for-constraints.md)).
 Consumers delete their own override blocks when they adopt that release. A build without the Spring
 conventions takes the same floors with:
@@ -57,8 +57,7 @@ On upgrade from a release that exposes `libs.boot.starter.actuator`, `libs.boot.
 `libs.postgresql`, use the versionless coordinates:
 `implementation("org.springframework.boot:spring-boot-starter-actuator")`,
 `testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")`, and
-`runtimeOnly("org.postgresql:postgresql")`. The Spring Boot BOM or Platform BOM supplies the version
-(and `platform-bom` still enforces the PostgreSQL JDBC CVE floor).
+`runtimeOnly("org.postgresql:postgresql")`. Spring Boot manages all three through either Platform BOM.
 
 ## Versions the convention plugins impose
 
@@ -93,19 +92,20 @@ Gradle, and on JDK 27 it picked a release that crashes on the new javac.
 
 ## Overrides above the Spring Boot BOM
 
-Spring Boot 4.2.0 manages Spring Framework 7.1.0, Spring Security 7.2.0, OpenTelemetry 1.68.0, JUnit 6.1.3, and Lombok 1.18.48. The jOOQ generator follows Boot's jOOQ version, 3.21.9.
+Spring Boot 4.2.1 manages Spring Framework 7.1.1, Spring Security 7.2.1, JUnit 6.1.3 and Lombok 1.18.48.
+Its jOOQ version is 3.21.10, also used by the generator. Both Platform profiles now rely on Boot for
+PostgreSQL JDBC 42.7.15, embedded Tomcat 11.0.30 and Logback Classic and Core 1.6.8. The catalog retains
+these three versions for consumer resolution tests and the SBOM floor check. The updater blocks automatic
+downgrades of the mirrored versions. Spring AI 2.1.1 in the combined profile includes the MCP WebMVC
+request size fix for [CVE-2026-59493](https://spring.io/security/cve-2026-59493/).
 
-| Component | Boot 4.2.0 | Platform | Reason and removal condition |
+| Component | Boot 4.2.1 | Platform | Reason and removal condition |
 |---|---|---|---|
-| PostgreSQL JDBC | 42.7.14 | 42.7.15 | The November security release fixes SQL parsing, authentication and TLS issues. Remove when Boot manages 42.7.15 or later. [pgJDBC](https://jdbc.postgresql.org/) |
-| Embedded Tomcat | 11.0.27 | 11.0.30 | Retain the fixes for the November advisories across core, EL and WebSocket, and the cluster TLS-PSK fix for CVE-2026-133325 in 11.0.30. Remove when Boot manages 11.0.30 or later. [Apache advisories](https://tomcat.apache.org/security-11.html) |
-| Jackson 3 BOM | 3.1.8 | 3.1.10 | Parser limits and polymorphic type handling. Review removal when Boot manages 3.1.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.9) |
-| Jackson 2 BOM | 2.21.8 | 2.21.10 | Corresponding parser and databinding fixes. Review removal when Boot manages 2.21.9 or later. [Release notes](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9) |
-| Logback Classic and Core | 1.6.6 | 1.6.8 | CVE-2026-19880 and CVE-2026-104721 affect sifting appenders that use untrusted MDC values. Remove when Boot manages 1.6.8 or later. [Logback release notes](https://logback.qos.ch/news.html) |
+| Jackson 3 BOM | 3.1.9 | 3.1.10 | Preserve the parser and databinding patches until Boot manages 3.1.10 or later. |
+| Jackson 2 BOM | 2.21.9 | 2.21.10 | Preserve the corresponding fixes until Boot manages 2.21.10 or later. |
 
-The Jackson removal conditions refer to the first patched releases. The catalog pins later patches.
-Before removing an import, compare the effective consumer versions with the current catalog and review
-any downgrade. Rebuild the canon SBOM and check the application and plugin classpaths separately.
+Before removing an import, compare the effective consumer versions with the current catalog.
+Rebuild the canon SBOM and check the application and plugin classpaths separately.
 
 Guava has a separate floor because Boot does not manage it. Platform requires `33.8.0-jre` for
 the application BOM and Gradle tooling. Older versions can use excessive CPU when untrusted keys
@@ -133,8 +133,7 @@ in the canon is therefore Platform's to fix, with a patch release. A CVE in a li
 lockfile resolved from `versions.json`, and the CycloneDX SBOM of `gradle/canon-probe`. The probe applies
 the convention plugins from source, declares external catalog libraries and includes the versionless
 Actuator coordinate used by the observability starter, the Caffeine coordinate used by the rate-limit
-starter, and the PostgreSQL JDBC, Jackson 2, and OpenTelemetry coordinates whose floors stay in
-`platform-bom`. Before the probe runs, the workflow publishes
+starter, and explicit PostgreSQL JDBC and Jackson 2 coordinates for the SBOM checks. Before the probe runs, the workflow publishes
 the scanned commit's `platform-bom` to Maven local, and the probe declares it as a
 platform, so the SBOM carries the CVE floors a consumer gets; `scripts/check-canon-floors.py` fails the
 scan when a checked component in the SBOM falls below its catalog floor. It runs daily
@@ -269,8 +268,8 @@ scripts/write-verification-metadata.sh
 
 It runs two passes per module with `--refresh-dependencies`, as `platform-bump` does for consumers:
 `build` (in build-logic without the TestKit suite), then `dependencies`. The daily updater invokes `scripts/refresh-catalog-update.sh <base-commit>` for catalog changes.
-This reads jOOQ from the selected Spring Boot BOM, regenerates the agent stack and runs both passes
-with `--write-locks`. The maintainer reviews the resulting checksums in the dependency PR.
+This reads jOOQ, Lombok, PostgreSQL JDBC, Tomcat and Logback from the selected Spring Boot BOM and runs
+both passes with `--write-locks`. The maintainer reviews the resulting checksums in the dependency PR.
 `gradle/catalog` has no file: it resolves nothing, as its empty lockfile shows. `test-fixtures`,
 `observability-starter` and `rate-limit-starter` include `gradle/build-logic` for their convention plugin, and in a composite build the
 root's file verifies everything, so their files also hold the checksums of the plugin classpath.

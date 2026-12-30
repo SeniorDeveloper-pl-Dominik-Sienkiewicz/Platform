@@ -79,10 +79,7 @@
       "description": "Keep BOM overrides on the current stable patch line, including the two independent Jackson 2 floors.",
       "matchManagers": ["custom.regex"],
       "matchPackageNames": [
-        "org.postgresql:postgresql",
-        "ch.qos.logback:logback-classic",
         "io.opentelemetry:opentelemetry-bom",
-        "org.apache.tomcat.embed:tomcat-embed-core",
         "tools.jackson:jackson-bom",
         "com.fasterxml.jackson:jackson-bom"
       ],

@@ -128,7 +128,7 @@ Source: [`seniordev.quality-conventions.gradle.kts`](../gradle/build-logic/src/m
 
 | Task or setting | On `check` | Knob | Default |
 |---|---|---|---|
-| `pitest` | no | `platform { mutation { targetPackages; threshold } }`, `platform.mutation.threshold`, or `pitest { targetClasses.set(listOf("com.example.*")) }` | the plugin's default, the project's `group` followed by `.*`; PIT 1.30.0, JUnit 5 plugin 1.2.3 |
+| `pitest` | no | `platform { mutation { targetPackages; threshold } }`, `platform.mutation.threshold`, or `pitest { targetClasses.set(listOf("com.example.*")) }` | the plugin's default, the project's `group` followed by `.*`; PIT 1.31.1, JUnit 5 plugin 1.2.3 |
 | `spotbugs` (all source sets), `spotbugsMain`, `spotbugsTest` | only when findings fail the build | `platform { staticAnalysis { failOnBugs.set(true) } }`, or `spotbugs { ignoreFailures.set(false) }` | findings are reported, not failed, weekly by [`spotbugs.yml`](reusable-workflows.md#spotbugsyml) ([ADR-0005](adr/0005-spotbugs-report-only.md)) |
 | `cyclonedxBom` | no | none | an SBOM of `runtimeClasspath` only, the input of `security-scan.yml` |
 | `sonar` | no | `platform { sonar { projectKey } }`, `sonarProjectKey` | organisation `dominiksienkiewicz`, coverage from `jacocoTestReport`; only in the root project |

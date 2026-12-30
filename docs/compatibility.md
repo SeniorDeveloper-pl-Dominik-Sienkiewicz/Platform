@@ -6,6 +6,7 @@ release reads the newest row at or below its pin; a maintainer who bumps a toolc
 <!-- compatibility-matrix -->
 | Platform | Released | Java toolchain | Runtime image | JDK running Gradle | Gradle minimum | Gradle tested | Spring Boot | Spring Modulith | Spring AI | Node | Next.js | pnpm (Platform) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Unreleased | Pending | 27 | `eclipse-temurin:27-jre` | 27 | 9.8.1 | 9.9.4 | 4.2.1 | 2.2.0 | 2.1.1 | >=22.22.2 | 16.5.3 | 12.31.0 |
 | 2.14.0 | 2026-12-30 | 27 | `eclipse-temurin:27-jre` | 27 | 9.8.1 | 9.9.4 | 4.2.0 | 2.2.0 | 2.1.0 | >=22.22.2 | 16.5.3 | 12.31.0 |
 | 2.12.0 | 2026-12-20 | 27 | `eclipse-temurin:27-jre` | 27 | 9.8.1 | 9.9.4 | 4.2.0 | 2.2.0 | 2.1.0 | >=22.22.2 | 16.5.3 | 12.30.1 |
 | Unreleased | — | 27 | `eclipse-temurin:27-jre` | 27 | 9.8.1 | 9.9.4 | 4.2.0 | 2.2.0 | 2.1.0 | >=22.22.2 | 16.5.1 | 12.29.0 |

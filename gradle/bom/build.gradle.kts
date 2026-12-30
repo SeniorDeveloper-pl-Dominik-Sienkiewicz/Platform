@@ -22,29 +22,16 @@ allprojects {
 			// Jackson przed Bootem: przy imporcie POM-u przez io.spring.dependency-management wygrywa pierwszy
 			// zaimportowany BOM, a w Gradle najwyższa wersja — ta kolejność daje poprawioną wersję w obu modelach.
 			api(platform("tools.jackson:jackson-bom:${libs.versions.jacksonBom.get()}")) {
-				because("Security: enforce parser limits and validate deserialized types until Spring Boot manages Jackson 3.1.9 or later")
+				because("Security: enforce parser limits and validate deserialized types until Spring Boot manages Jackson 3.1.10 or later")
 			}
 			api(platform("com.fasterxml.jackson:jackson-bom:${libs.versions.jackson2Bom.get()}")) {
-				because("Security: enforce parser limits and validate deserialized types until Spring Boot manages Jackson 2.21.9 or later")
+				because("Security: enforce parser limits and validate deserialized types until Spring Boot manages Jackson 2.21.10 or later")
 			}
 			api(platform(libs.spring.boot.bom))
 			api(platform(libs.spring.modulith.bom))
 			if (legacyBom) api(platform(libs.spring.ai.bom))
 
 			constraints {
-				api("org.postgresql:postgresql:${libs.versions.postgresqlJdbc.get()}") {
-					because("CVE-2026-134841 and related advisories: update the JDBC driver until Spring Boot manages the patched release")
-				}
-				listOf("logback-classic", "logback-core").forEach { artifact ->
-					api("ch.qos.logback:$artifact:${libs.versions.logback.get()}") {
-						because("CVE-2026-104721: align Logback modules at a release with the complete MDC discriminator fix")
-					}
-				}
-				listOf("tomcat-embed-core", "tomcat-embed-el", "tomcat-embed-websocket").forEach { artifact ->
-					api("org.apache.tomcat.embed:$artifact:${libs.versions.tomcat.get()}") {
-						because("CVE: Tomcat 11.0.30 fixes CVE-2026-133325 (11.0.28-11.0.29); 11.0.29 fixed CVE-2026-116561, CVE-2026-116600 and related advisories affecting 11.0.27")
-					}
-				}
 				// Boot Guavą nie zarządza: przynosi ją tranzytywnie Javers (biblioteka aplikacji spoza ramy, ADR-0037) i Error Prone,
 				// więc podłoga jest constraintem.
 				api("com.google.guava:guava:${libs.versions.guava.get()}") {
