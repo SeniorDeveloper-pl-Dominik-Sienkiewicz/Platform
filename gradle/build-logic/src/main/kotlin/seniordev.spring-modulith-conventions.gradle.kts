@@ -54,7 +54,6 @@ val archunitVersion = PlatformVersions.ARCHUNIT
 // do zaimportowanych BOM-ów, a platformDependencyCheck widzi tylko zadeklarowane zależności. Decyzja 18: ostrzeżenie
 // z listą, nie błąd. Podłóg z platform-bom (np. Jackson) taka właściwość nie obniży: ich import stoi przed Bootem.
 // resolutionStrategy.eachDependency/force są statycznie niewidoczne — zgłasza je platform-bump (docs/versions.md).
-val platformBomProperties = emptyMap<String, String>()
 val platformBomOverrideCheck =
 	tasks.register("platformBomOverrideCheck") {
 		description = "Warns about BOM version properties set outside the platform."
@@ -66,7 +65,6 @@ val platformBomOverrideCheck =
 			provider {
 				(gradleProperties.get() + extraProperties.properties.mapValues { it.value.toString() })
 					.filterKeys { it.endsWith(".version") }
-					.filter { (key, value) -> platformBomProperties[key] != value }
 					.toSortedMap()
 			}
 		inputs.property("overrides", overrides)

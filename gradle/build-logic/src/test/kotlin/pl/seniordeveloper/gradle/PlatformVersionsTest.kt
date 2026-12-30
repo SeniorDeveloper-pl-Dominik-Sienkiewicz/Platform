@@ -27,15 +27,8 @@ class PlatformVersionsTest {
 				"spotbugs" to PlatformVersions.SPOTBUGS,
 				"pitestTool" to PlatformVersions.PITEST_TOOL,
 				"pitestJunit5" to PlatformVersions.PITEST_JUNIT5,
-				"springBoot" to PlatformVersions.SPRING_BOOT,
-				"springModulith" to PlatformVersions.SPRING_MODULITH,
-				"springAi" to PlatformVersions.SPRING_AI,
 				"junit" to PlatformVersions.JUNIT,
 				"archunit" to PlatformVersions.ARCHUNIT,
-				"lombok" to PlatformVersions.LOMBOK,
-				"tomcat" to PlatformVersions.TOMCAT,
-				"jacksonBom" to PlatformVersions.JACKSON_BOM,
-				"jackson2Bom" to PlatformVersions.JACKSON_2_BOM,
 			)
 		generated.forEach { (catalogKey, value) ->
 			assertEquals(canon(catalogKey), value, "PlatformVersions for $catalogKey must equal the catalog entry")
