@@ -428,6 +428,46 @@ class CiDigestTest(unittest.TestCase):
             self.assertNotIn("MethodLength", result.stdout + summary.read_text(encoding="utf-8"))
 
 
+class AttachGeneratedTest(GateTest):
+    DOCKERFILE = "templates/db/migrate/Dockerfile"
+    SOURCE = """\
+        FROM builder
+        # BEGIN verified migration classpath
+        ADD old.jar lib/
+        # END verified migration classpath
+        ENTRYPOINT ["java"]
+        """
+
+    def attach(self, old: str, new: str) -> tuple[int, bool]:
+        head = self.repository.commit("build: start", {self.DOCKERFILE: self.SOURCE})
+        path = self.repository.root / self.DOCKERFILE
+        path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+        (self.temporary / "result").mkdir()
+        (self.temporary / "result/generated.patch").write_text(self.repository.git("diff") + "\n", encoding="utf-8")
+        self.repository.git("checkout", "--", ".")
+        called = self.temporary / "called"
+        stub = self.temporary / "bin/gh"
+        stub.parent.mkdir()
+        stub.write_text(f"#!/bin/sh\ncat > /dev/null\ntouch '{called}'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        result = subprocess.run(
+            ["bash", "-e", "-c", block("daily-dependencies.yml", "attach-generated")],
+            cwd=self.repository.root,
+            env=self.environment(head, head) | {
+                "PATH": f"{stub.parent}:{os.environ['PATH']}", "BRANCH": "renovate/test",
+                "EXPECTED_HEAD": head, "GITHUB_REPOSITORY": "example/platform",
+            },
+            capture_output=True, text=True, check=False,
+        )
+        return result.returncode, called.exists()
+
+    def test_generated_classpath_change_is_committed(self) -> None:
+        self.assertEqual(self.attach("old.jar", "new.jar"), (0, True))
+
+    def test_executable_change_outside_the_generated_block_is_rejected(self) -> None:
+        self.assertEqual(self.attach('"java"', '"sh"'), (1, False))
+
+
 class ReleaseImagesTest(unittest.TestCase):
     OWNER = "seniordeveloper-pl-dominik-sienkiewicz"
     APP = "skillsprintplus"

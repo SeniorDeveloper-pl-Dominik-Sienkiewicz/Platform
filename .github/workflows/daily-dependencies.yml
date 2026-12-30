@@ -145,6 +145,13 @@ jobs:
           git apply --index --include='gradle/catalog/libs.versions.toml' --include='gradle/*/*gradle.lockfile' \
             --include='gradle/*/gradle/verification-metadata.xml' \
             --include='docs/compatibility.md' --include='templates/db/migrate/Dockerfile' "$RUNNER_TEMP/result/generated.patch"
+          # Job z tokenem zapisu przyjmuje z Dockerfile tylko blok JAR-ów. Treść bloku i jedyność znaczników bramkuje CI.
+          dockerfile=templates/db/migrate/Dockerfile
+          generated='/^# BEGIN verified migration classpath$/,/^# END verified migration classpath$/d'
+          if ! cmp -s <(git show "HEAD:$dockerfile" | sed "$generated") <(git show ":$dockerfile" | sed "$generated"); then
+            echo "::error::The generated patch changes the migration Dockerfile outside the verified classpath block."
+            exit 1
+          fi
           git diff --cached --name-only -z | while IFS= read -r -d '' file; do
             git show ":$file" | jq -Rs --arg path "$file" '{path: $path, contents: @base64}'
           done | jq -s --arg repo "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg head "$EXPECTED_HEAD" '{
