@@ -145,11 +145,12 @@ jobs:
           git apply --index --include='gradle/catalog/libs.versions.toml' --include='gradle/*/*gradle.lockfile' \
             --include='gradle/*/gradle/verification-metadata.xml' \
             --include='docs/compatibility.md' --include='templates/db/migrate/Dockerfile' "$RUNNER_TEMP/result/generated.patch"
-          # Job z tokenem zapisu przyjmuje z Dockerfile tylko blok JAR-ów. Treść bloku i jedyność znaczników bramkuje CI.
+          # Job z tokenem zapisu przyjmuje z Dockerfile tylko linie ADD z sumą w bloku JAR-ów. Znaczniki i reszta zostają.
           dockerfile=templates/db/migrate/Dockerfile
-          generated='/^# BEGIN verified migration classpath$/,/^# END verified migration classpath$/d'
-          if ! cmp -s <(git show "HEAD:$dockerfile" | sed "$generated") <(git show ":$dockerfile" | sed "$generated"); then
-            echo "::error::The generated patch changes the migration Dockerfile outside the verified classpath block."
+          pin='^ADD --checksum=sha256:[0-9a-f]{64} --chmod=0444 https://repo[.]maven[.]apache[.]org/maven2/[^ ]+[.]jar lib/$'
+          pins="/^# BEGIN verified migration classpath\$/,/^# END verified migration classpath\$/{\\|$pin|d;}"
+          if ! cmp -s <(git show "HEAD:$dockerfile" | sed -E "$pins") <(git show ":$dockerfile" | sed -E "$pins"); then
+            echo "::error::The generated patch changes the migration Dockerfile beyond the verified JAR pins."
             exit 1
           fi
           git diff --cached --name-only -z | while IFS= read -r -d '' file; do
