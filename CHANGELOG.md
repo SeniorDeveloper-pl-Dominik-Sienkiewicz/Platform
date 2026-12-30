@@ -23,6 +23,33 @@ section below.
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-30
+
+### Consumer action required
+
+- (manual) For selective releases pin deploy.yml by commit SHA, grant the documented permissions and pass components. Existing callers can omit it. (04490cd)
+
+### Added
+
+- bind offline SpotBugs comparisons to fresh reports and clean consumer revisions (fce7f01)
+- list locked modules without a checksum after a bump (03f6ada)
+
+### Changed
+
+- integrate verified Platform changes (04490cddffae) (04c524b)
+- update dependency renovate to v45.36.1 (a8b2cd3)
+- retire verified technical wiki copies (#116) (f37015b)
+- retire technical wiki duplicates (#115) (98532c3)
+- keep promotion ADR focused on its decision (#113) (adc97c9)
+- update dependency renovate to v45.34.2 (69d4ac4)
+- update frontend canon (90df56e)
+- add a skill that builds and starts the sample consumer (9e710b1)
+- make the SpotBugs scan script executable (53eb317)
+
+### Fixed
+
+- pull base images through registry mirrors (7370adf)
+
 ## [2.13.0] - 2026-12-24
 
 ### Consumer action required
