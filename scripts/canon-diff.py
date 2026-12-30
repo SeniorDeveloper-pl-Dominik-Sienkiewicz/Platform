@@ -7,7 +7,7 @@ Reads, at both git revisions: the catalog (gradle/catalog/libs.versions.toml), t
 change nothing here. Prints a Markdown report and, with --github-output <file>, writes
 consumer_action=true|false for the job that labels the pull request.
 
-Consumer action (ADR-0002, a MINOR in the 1.x line) is: a removed catalog alias (version, library, bundle,
+Consumer action (ADR-0002, a MINOR of the current MAJOR) is: a removed catalog alias (version, library, bundle,
 plugin), a move of the `java` toolchain (PLAT-IMG-001 fails on an older runtime image), and in the workflow
 contract a removed input or secret, a new required input or secret, a secret that became required, a changed
 input type, a new or raised permission, or a changed default. A package removed from the frontend canon is

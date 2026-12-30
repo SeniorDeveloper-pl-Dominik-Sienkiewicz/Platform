@@ -68,8 +68,8 @@ Owner actions are MUST criteria; they are listed in [what is left](#what-is-left
 | `build` | MUST | **Met** | Gradle wrappers and pnpm build everything from source ([local development](local-development.md)); [`ci.yml`](../.github/workflows/ci.yml) rebuilds on every push and pull request. |
 | `build_common_tools` | SUGGESTED | **Met** | Gradle and pnpm. |
 | `build_floss_tools` | SHOULD | **Met** | JDK, Gradle, Node and pnpm are all FLOSS. |
-| `test` | MUST | **Met** | JUnit suites in the Java modules and Vitest in `frontend/`; how to run them is in [CONTRIBUTING](../CONTRIBUTING.md#the-gate). |
-| `test_invocation` | SHOULD | **Met** | `./gradlew test` and `pnpm test`. |
+| `test` | MUST | **Met** | JUnit suites in the Java modules and `pnpm -r --if-present test` in `frontend/`; how to run them is in [CONTRIBUTING](../CONTRIBUTING.md#the-gate). |
+| `test_invocation` | SHOULD | **Met** | `./gradlew test` and `pnpm -r --if-present test`. |
 | `test_most` | SUGGESTED | **Owner action** | The four published Java modules gate JaCoCo coverage at 0.88 to 0.95 (`coverageMinimum` in each `gradle.properties`), but frontend and workflow coverage is not measured and shell scripts have no tests. Answer Met only if that counts as most. |
 | `test_continuous_integration` | SUGGESTED | **Met** | [`ci.yml`](../.github/workflows/ci.yml) runs the test suites on each push to `main`, each pull request and every Monday. |
 | `test_policy` | MUST | **Met** | [CONTRIBUTING](../CONTRIBUTING.md) "Rules a change must follow": new functionality comes with tests that cover it, and a bug fix starts with a regression test. The coverage thresholds (`coverageMinimum` 0.88 to 0.95) enforce it in the four published Java modules. |
