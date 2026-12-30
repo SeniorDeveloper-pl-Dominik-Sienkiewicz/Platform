@@ -23,6 +23,17 @@ section below.
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-30
+
+### Consumer action required
+
+- (manual) Run ./gradlew format and lint after upgrading to Checkstyle 14.6.0 and resolve any new findings. (4b5a23d)
+
+### Changed
+
+- integrate verified Platform changes (df246824e66e) (5c4c1a9)
+- Nightly audit 2026-12-30: Platform cleanup (10bab83)
+
 ## [2.14.0] - 2026-12-30
 
 ### Consumer action required
