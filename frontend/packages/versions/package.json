@@ -21,7 +21,7 @@
     "agents"
   ],
   "scripts": {
-    "test": "node --test test/canon.test.mjs test/companions.test.mjs test/self-canon.test.mjs test/engines.test.mjs test/node-major.test.mjs"
+    "test": "node --test test/canon.test.mjs test/companions.test.mjs test/self-canon.test.mjs test/engines.test.mjs test/node-major.test.mjs test/templates-check.test.mjs && python3 test/test_canon_diff.py"
   },
   "exports": {
     ".": "./versions.json",
