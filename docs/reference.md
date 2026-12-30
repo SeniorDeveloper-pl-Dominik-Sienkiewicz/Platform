@@ -128,7 +128,7 @@ Source: [`seniordev.quality-conventions.gradle.kts`](../gradle/build-logic/src/m
 
 | Task or setting | On `check` | Knob | Default |
 |---|---|---|---|
-| `pitest` | no | `platform { mutation { targetPackages; threshold } }`, `platform.mutation.threshold`, or `pitest { targetClasses.set(listOf("com.example.*")) }` | the plugin's default, the project's `group` followed by `.*`; PIT 1.30.0, JUnit 5 plugin 1.2.3 |
+| `pitest` | no | `platform { mutation { targetPackages; threshold } }`, `platform.mutation.threshold`, or `pitest { targetClasses.set(listOf("com.example.*")) }` | the plugin's default, the project's `group` followed by `.*`; PIT 1.31.1, JUnit 5 plugin 1.2.3 |
 | `spotbugs` (all source sets), `spotbugsMain`, `spotbugsTest` | only when findings fail the build | `platform { staticAnalysis { failOnBugs.set(true) } }`, or `spotbugs { ignoreFailures.set(false) }` | findings are reported, not failed, weekly by [`spotbugs.yml`](reusable-workflows.md#spotbugsyml) ([ADR-0005](adr/0005-spotbugs-report-only.md)) |
 | `cyclonedxBom` | no | none | an SBOM of `runtimeClasspath` only, the input of `security-scan.yml` |
 | `sonar` | no | `platform { sonar { projectKey } }`, `sonarProjectKey` | organisation `dominiksienkiewicz`, coverage from `jacocoTestReport`; only in the root project |
@@ -180,6 +180,10 @@ JUnit and the Platform floors and overrides ([ADR-0013](adr/0013-catalog-for-ali
 Set `platform.bom.springAi=false` in `gradle.properties` to select `platform-core-bom`, as the Spring starter does.
 The default value `true` selects `platform-bom` and enables Spring AI management.
 The consumer applies Spring Boot through `alias(libs.plugins.spring.boot)`.
+Projects importing either Platform BOM without this convention can select
+`testImplementation(libs.modulith.starter.test)` for the same Modulith test support.
+Micrometer Observation Test and jqwik run only in Platform's own starter tests.
+They add no runtime dependencies to applications.
 
 | Task | On `check` | Knob | Default |
 |---|---|---|---|

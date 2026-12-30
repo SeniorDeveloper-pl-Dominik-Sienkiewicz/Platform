@@ -334,6 +334,69 @@ A table outside the default schema needs `spring.modulith.events.jdbc.schema=<sc
 and the migration has to create the table in that schema (for Flyway, `spring.flyway.default-schema` and
 `spring.flyway.schemas`), because the templates do not qualify the table name.
 
+### One-shot PostgreSQL migrations
+
+Copy [the optional migration module](../templates/db/migrate/) into `backend/migrate/` and
+include it only for database checks in the backend settings. This keeps ordinary backend builds
+independent of migration inputs.
+
+```kotlin
+if (providers.gradleProperty("checkDatabaseUpgrade").orNull == "true") include("migrate")
+```
+
+The module uses the core BOM through the existing
+`libs` catalog. The backend keeps its own version. Supply the database release version in
+`migrate/VERSION` and a single schema name in `migrate/schema` (1–63 ASCII characters,
+`[a-z_][a-z0-9_]*`, excluding `pg_*` and `information_schema`). Keep schema ownership and
+grants in the application. Disable automatic backend migrations when adopting the one-shot job.
+
+For every upgrade, materialize the complete SQL tree of the installed database release under
+`migrate/previous/` from its verified release commit. Keep the candidate tree under
+`src/main/resources/db/migration/`. Both contain only non-empty Flyway V and R SQL files,
+including nested directories. Links, callbacks, baseline scripts and duplicate versions fail.
+Review each SQL change for backward compatibility. Use additive changes and defer removal of
+objects still used by a deployed backend. The runner does not parse SQL for destructive statements.
+
+Add `migrate/src/test/java/example/migrate/PreviousBackendIT.java`. Exercise the reads and writes
+the currently deployed backend must retain. For example, for an application with a table that
+supports a default insert, a minimal probe is
+
+```java
+package example.migrate;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+
+final class PreviousBackendIT extends MigrationCompatibility {
+  @Override
+  protected boolean accepts(Connection connection) throws SQLException {
+    try (var statement = connection.createStatement()) {
+      return statement.executeUpdate("INSERT INTO sample DEFAULT VALUES") == 1;
+    }
+  }
+}
+```
+
+Run `./gradlew -PcheckDatabaseUpgrade=true :migrate:check` in the backend before promoting a database change. The integration
+test applies both trees in order on one fresh, non-reused PostgreSQL container. Each step must
+apply at least one migration. The old contract runs before and after the upgrade, on separate
+connections in the selected schema. Committed data survives between calls. A failed baseline,
+missing input, rejected contract, validation failure or SQL error blocks the check. It covers
+only the supplied behavior under the test role. Verify application grants separately. Bootstrap
+of a new installation has no previous contract and is outside this upgrade check.
+
+Build `migrate/Dockerfile` with `backend/` as context. The image compiles only the migration
+runner. Its six checksum-pinned Maven Central JARs follow the Platform test fixture lockfile.
+It requires no package token or application build. Keep the module sources, schema and candidate
+SQL in the Docker context. Provide `FLYWAY_URL` (a PostgreSQL JDBC host, optional port and database
+with optional `sslmode=require`, `verify-ca` or `verify-full`), `FLYWAY_USER` and `FLYWAY_PASSWORD`
+at runtime through the existing secret mechanism. Never embed credentials in the URL or image.
+Use a dedicated migration role. Flyway validates history, disables clean and automatic baseline,
+sets a five-second lock timeout and allows five lock retries. A repeat run with no pending SQL
+succeeds. Run one job per database and block dependent rollouts on a nonzero exit.
+The log records the operation ID, outcome, duration and failure type without SQL or credentials.
+
+
 ## jOOQ code generation
 
 Spring Boot's BOM manages every `org.jooq` artifact, so the runtime needs no version. The code generator is a

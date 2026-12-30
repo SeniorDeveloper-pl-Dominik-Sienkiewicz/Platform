@@ -57,6 +57,7 @@
         "org.springframework.boot:spring-boot-starter-webmvc",
         "org.springframework.modulith:spring-modulith-bom",
         "org.springframework.modulith:spring-modulith-starter-core",
+        "org.springframework.modulith:spring-modulith-starter-test",
         "pl.seniordeveloper:*"
       ],
       "enabled": false

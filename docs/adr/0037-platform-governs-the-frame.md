@@ -83,3 +83,10 @@ against those ranges. The coverage provider is an optional Vitest peer with an e
 Platform keeps its pin aligned with Vitest for applications that enable coverage. Platform's shared OpenAPI
 generator and Tailwind preset are also explicit package dependencies. Application test and styling
 dependencies outside the canon remain application-owned.
+
+## Clarification — test dependencies (2026-12-30)
+
+The dependency ownership change in `c99793d` supersedes the coverage provider sentence above.
+Applications that enable V8 coverage select the exact provider compatible with the Vitest release
+and commit the resulting npm lockfile. The provider's peer dependency checks that combination.
+The version of jqwik used to test Platform itself does not impose a pin on applications.

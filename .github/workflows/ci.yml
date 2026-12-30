@@ -84,6 +84,8 @@ jobs:
           python3 scripts/check-doc-links.py
           bash scripts/docs-gen.sh --check
           python3 scripts/check-agent-docs.py
+      - name: Check the migration classpath against the verified JVM dependencies
+        run: bash scripts/sync-migration-image.sh --check
       - name: Check the frame rules of default.json
         run: python3 scripts/renovate-preset.py --check
 

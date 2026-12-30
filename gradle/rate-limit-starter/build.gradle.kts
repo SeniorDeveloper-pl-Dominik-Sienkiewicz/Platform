@@ -47,10 +47,13 @@ dependencies {
 	annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
 	testImplementation(platform(libs.platform.core.bom))
+	testImplementation("net.jqwik:jqwik:${libs.versions.jqwikTest.get()}")
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+tasks.test { systemProperty("jqwik.database", "build/jqwik-database") }
 
 val gprOwner = providers.gradleProperty("gpr.owner").orElse(providers.environmentVariable("GPR_OWNER")).getOrElse("seniordeveloper-pl-dominik-sienkiewicz")
 val gprRepo = providers.gradleProperty("gpr.repo").orElse(providers.environmentVariable("GPR_REPO")).getOrElse("Platform")

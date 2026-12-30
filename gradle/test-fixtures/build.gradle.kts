@@ -91,7 +91,12 @@ val platformTemplates = layout.projectDirectory.dir("../../templates")
 // porównuje ich diagram modułów z plikiem, który README włącza przez scripts/docs-gen.sh — bez Dockera i TestKit.
 val springAppSources = platformTemplates.dir("jvm/spring-app/src/main/java")
 val springAppModuleDiagram = layout.projectDirectory.file("../../docs/diagrams/spring-app-modules.mmd")
-sourceSets { test { java.srcDir(springAppSources) } }
+val migrationSources = platformTemplates.dir("db/migrate/src")
+sourceSets {
+	test {
+		java.srcDirs(springAppSources, migrationSources.dir("main/java"), migrationSources.dir("test/java"))
+	}
+}
 // Spotless odrzuca pliki spoza katalogu modułu, więc formatuje tylko własne src/ (jak przed srcDir); format
 // startera sprawdza jego `lint` w TestKit build-logic, a Checkstyle checkstyleTest także tutaj.
 spotless { java { target("src/**/*.java") } }

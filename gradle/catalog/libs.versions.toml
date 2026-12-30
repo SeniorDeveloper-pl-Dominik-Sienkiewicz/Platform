@@ -14,26 +14,23 @@
 platform = "0.0.0-injected-at-publish"   # PLACEHOLDER — nadpisywany injectem (platformVersion) w build.gradle.kts; celowo nierozwiązywalny, żeby zepsuty inject failował głośno
 gradle = "9.9.4"                         # lustro: distributionUrl wrapperów gradle/*/gradle/wrapper i gradle-version w canon-cve-scan.yml; platform-bump podbija nim wrapper konsumenta
 java = "27"                              # → PlatformVersions: toolchain w java-conventions. non-LTS; baseline portfolio (2026-09)
-springBoot = "4.2.0"                     # → platform-bom: import BOM-u Boota
+springBoot = "4.2.1"                     # → platform-bom: import BOM-u Boota
 lombok = "1.18.48"                       # wersja z BOM-u Boota; zachowana dla konsumentów katalogu i testu zgodności z javac 27.
-# renovate: depName=org.apache.tomcat.embed:tomcat-embed-core
-tomcat = "11.0.30"                       # → platform-bom: podłoga ponad BOM-em Boota 4.2.0 (11.0.27); 11.0.30 zawiera poprawkę klastrowego TLS-PSK (CVE-2026-133325). Zdejmij podłogę, gdy BOM Boota zarządza 11.0.30 lub nowszym.
+tomcat = "11.0.30"                       # Wersja Boota sprawdzana w testach konsumentów i skanie SBOM.
 # renovate: depName=tools.jackson:jackson-bom
-jacksonBom = "3.1.10"                     # przed Bootem: ograniczenia parsera i walidacja typów. Zdejmij, gdy BOM Boota >= 3.1.9.
+jacksonBom = "3.1.10"                     # przed Bootem: ograniczenia parsera i walidacja typów. Zdejmij, gdy BOM Boota >= 3.1.10.
 # renovate: depName=com.fasterxml.jackson:jackson-bom
-jackson2Bom = "2.21.10"                   # przed Bootem: ograniczenia parsera i walidacja typów. Zdejmij, gdy BOM Boota >= 2.21.9.
-# renovate: depName=org.postgresql:postgresql
-postgresqlJdbc = "42.7.15"               # podłoga sterownika JDBC; zdejmij, gdy BOM Boota >= 42.7.15.
-# renovate: depName=ch.qos.logback:logback-classic
-logback = "1.6.8"                        # podłoga dla logback-classic i logback-core; zdejmij, gdy BOM Boota >= 1.6.8.
+jackson2Bom = "2.21.10"                   # przed Bootem: ograniczenia parsera i walidacja typów. Zdejmij, gdy BOM Boota >= 2.21.10.
+postgresqlJdbc = "42.7.15"               # Wersja Boota sprawdzana w testach konsumentów i skanie SBOM.
+logback = "1.6.8"                        # Wersja Boota sprawdzana w testach konsumentów i skanie SBOM.
 # renovate: depName=com.google.guava:guava
 guava = "33.8.0-jre"                     # CVE-2026-118042; podłoga dla aplikacji, pluginów, Checkstyle i Error Prone. Zdejmij z danego classpath, gdy jego zależności przyniosą >= 33.8.0-jre.
 springDependencyManagement = "1.1.7"
 springModulith = "2.2.0"                 # → platform-bom: import BOM-u Modulith
-springAi = "2.1.0"                       # → platform-bom: import BOM-u Spring AI. >= 2.0.2: MCP Java SDK 2.1.0, w którym metoda JSON-RPC bez handlera to błąd -32601 z HTTP 200, a nie HTTP 500 (2.0.1 ciągnie SDK 2.0.0, java-sdk#784)
-junit = "6.1.3"                          # → PlatformVersions: baseline JUnit w java-conventions (Boot 4.2.0 zarządza 6.1.3 przez platform-bom)
+springAi = "2.1.1"                       # → platform-bom: import BOM-u Spring AI. 2.1.1: MCP Java SDK 2.2.1. Wersja 2.0.2 wprowadziła MCP Java SDK 2.1.0, w którym metoda JSON-RPC bez handlera to błąd -32601 z HTTP 200, a nie HTTP 500 (2.0.1 ciągnie SDK 2.0.0, java-sdk#784)
+junit = "6.1.3"                          # → PlatformVersions: baseline JUnit w java-conventions (Boot 4.2.1 zarządza 6.1.3 przez platform-bom)
 archunit = "1.5.1"                       # → PlatformVersions: wersja z spring-modulith-core 2.2.0 dla aliasu libs.archunit.junit5 i archunit-junit5 w spring-modulith-conventions
-jooq = "3.21.9"                          # lustro jooq.version z BOM-u Boota: tylko dla pluginu generatora jooq-codegen (pluginów żaden BOM nie zarządza); bump wyłącznie razem z Bootem, rozjazd wywala PlatformBomImportFunctionalTest
+jooq = "3.21.10"                          # lustro jooq.version z BOM-u Boota: tylko dla pluginu generatora jooq-codegen (pluginów żaden BOM nie zarządza); bump wyłącznie razem z Bootem, rozjazd wywala PlatformBomImportFunctionalTest
 spotless = "8.12.0"
 # renovate: depName=com.pinterest.ktlint:ktlint-cli
 ktlint = "1.8.0"                          # formater Kotlin w Spotless samego build-logic (D-14); konsumenci go nie dostają
@@ -44,12 +41,12 @@ spotbugsPlugin = "6.5.15"                 # plugin Gradle; SAM SpotBugs to spotb
 # renovate: depName=com.github.spotbugs:spotbugs
 spotbugs = "4.10.5"                      # → PlatformVersions: toolVersion w quality-conventions; ASM 9.11 czyta class-file 72 (kanarek JDK 28)
 # renovate: depName=com.puppycrawl.tools:checkstyle
-checkstyle = "14.5.0"                   # → PlatformVersions: toolVersion w java-conventions (guard configów czyta stąd)
+checkstyle = "14.6.0"                   # → PlatformVersions: toolVersion w java-conventions (guard configów czyta stąd)
 pitest = "1.19.0"                        # plugin Gradle info.solidsoft.pitest; SAM PIT to pitestTool
 # testRetry >= 1.6.6: wcześniejsze mają ASM bez class-file 71 (JDK 27) i failują task testów z NullPointerException.
 testRetry = "1.6.6"                      # plugin Gradle org.gradle.test-retry: java-conventions stosuje go tylko z -Pplatform.test.retry=detect (N-REL-13)
 # renovate: depName=org.pitest:pitest
-pitestTool = "1.31.0"                    # → PlatformVersions: pitestVersion w quality-conventions. Class-file 71 (JDK 27) wymaga >= 1.30.0 (1.25.3: ASM 9.9.1)
+pitestTool = "1.31.1"                    # → PlatformVersions: pitestVersion w quality-conventions. Class-file 71 (JDK 27) wymaga >= 1.30.0 (1.25.3: ASM 9.9.1)
 # renovate: depName=org.pitest:pitest-junit5-plugin
 pitestJunit5 = "1.2.3"                   # → PlatformVersions: junit5PluginVersion w quality-conventions
 cyclonedx = "3.6.1"
@@ -66,7 +63,9 @@ errorprone = "2.54.0"                    # → PlatformVersions: error_prone_cor
 nullaway = "0.14.4"                      # → PlatformVersions: nullaway w nullness-conventions
 errorpronePlugin = "5.2.0"               # plugin Gradle net.ltgt.errorprone na classpath build-logic
 jspecify = "1.0.1"                       # adnotacje @NullMarked/@Nullable dla modułów spoza Springa (Spring 7 ma je tranzytywnie)
-bucket4j = "8.23.0"                      # kubełki tokenów w pamięci dla platform-rate-limit-starter (artefakt bucket4j_jdk17-core)
+# renovate: depName=net.jqwik:jqwik
+jqwikTest = "1.10.2"                     # Tylko testy Platform; aplikacje nadal korzystają z appLibs.
+bucket4j = "8.24.0"                      # kubełki tokenów w pamięci dla platform-rate-limit-starter (artefakt bucket4j_jdk17-core)
 
 [libraries]
 # --- BOM-y ---
@@ -92,6 +91,7 @@ platform-rate-limit-starter = { group = "pl.seniordeveloper", name = "platform-r
 # --- Startery Spring Boot / Modulith (BOM-managed → BEZ wersji) ---
 boot-starter-webmvc = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc" }
 modulith-starter-core = { group = "org.springframework.modulith", name = "spring-modulith-starter-core" }
+modulith-starter-test = { group = "org.springframework.modulith", name = "spring-modulith-starter-test" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
