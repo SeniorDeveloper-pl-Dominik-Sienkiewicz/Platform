@@ -104,11 +104,17 @@ public final class PostgresMigration {
           throw new IllegalArgumentException("Links are not allowed in migrations");
         }
         if (Files.isDirectory(file)) {
+          if (!file.equals(sql) && Files.isHidden(file)) {
+            throw new IllegalArgumentException("Flyway skips hidden migration directories");
+          }
           continue;
         }
         var name = MIGRATION.matcher(Objects.requireNonNull(file.getFileName()).toString());
-        if (!Files.isRegularFile(file) || !name.matches() || Files.size(file) == 0) {
-          throw new IllegalArgumentException("Expected a non-empty V or R SQL migration");
+        if (!Files.isRegularFile(file)
+            || !Files.isReadable(file)
+            || !name.matches()
+            || Files.size(file) == 0) {
+          throw new IllegalArgumentException("Expected a readable, non-empty V or R SQL migration");
         }
         boolean unique =
             name.group(1) == null
