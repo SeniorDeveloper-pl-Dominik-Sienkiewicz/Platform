@@ -60,3 +60,4 @@ for key, (prop, name) in boot_mirrors.items():
 catalog_path.write_text(catalog)
 PY
 bash scripts/write-verification-metadata.sh --write-locks
+bash scripts/sync-migration-image.sh
