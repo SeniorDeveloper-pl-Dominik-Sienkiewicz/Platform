@@ -619,7 +619,7 @@ jobs:
       contents: write
       pull-requests: write
       packages: read
-    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/platform-bump.yml@v2.0.0
+    uses: SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/.github/workflows/platform-bump.yml@v2.14.0
     with:
       version: ${{ inputs.version || '' }}
     secrets:

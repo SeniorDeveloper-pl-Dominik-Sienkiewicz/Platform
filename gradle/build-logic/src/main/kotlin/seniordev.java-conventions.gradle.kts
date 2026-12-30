@@ -72,7 +72,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 // Obraz runtime konsumenta żyje w ręcznie kopiowanym Dockerfile, a toolchain tutaj — nic ich nie wiązało
-// (np. eclipse-temurin:25-jre przy toolchainie 26). Bramka porównuje ostatni
+// (np. eclipse-temurin:26-jre przy toolchainie 27). Bramka porównuje ostatni
 // FROM z toolchainem; brak Dockerfile albo obraz spoza JVM = pominięcie z logiem.
 val runtimeDockerfiles =
 	listOf(layout.projectDirectory, rootProject.layout.projectDirectory).map { it.file("Dockerfile").asFile }.distinct()

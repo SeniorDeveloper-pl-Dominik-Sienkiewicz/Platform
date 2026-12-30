@@ -142,7 +142,7 @@ the root activates Sonar; without an explicit project key, no `sonar` task is re
 
 Source: [`seniordev.nullness-conventions.gradle.kts`](../gradle/build-logic/src/main/kotlin/seniordev.nullness-conventions.gradle.kts).
 
-Error Prone 2.50.0 with NullAway 0.14.2 in JSpecify mode on `compileJava`. NullAway checks only packages marked
+Error Prone 2.54.0 with NullAway 0.14.4 in JSpecify mode on `compileJava`. NullAway checks only packages marked
 `@NullMarked` (`OnlyNullMarked`), so a repository adopts it one package at a time; it is off for test sources, and
 generated code is excluded. Error Prone's other checks keep their default severity, as warnings;
 `platform.javac.werror=true` makes them errors with the rest. It is a separate plugin because Error Prone hooks
