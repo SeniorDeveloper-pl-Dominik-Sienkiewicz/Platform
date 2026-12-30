@@ -2,7 +2,7 @@
 
 Woła go scripts/canon-diff.py (PR do Platform, dwie rewizje gita) i bump-report.py (konsument, dwa wydania).
 Porównuje katalog (libs.versions.toml), kanon frontendu (versions.json) i kontrakt callerów reusable workflowów
-(workflow-contract.txt). Akcja konsumenta (ADR-0002, MINOR w linii 1.x): usunięty alias katalogu, paczka
+(workflow-contract.txt). Akcja konsumenta (ADR-0002, MINOR bieżącego MAJOR-a): usunięty alias katalogu, paczka
 usunięta z kanonu, ruch toolchainu `java` (CI i ostatni `FROM` Dockerfile'a, PLAT-IMG-001), a w kontrakcie usunięte
 wejście albo sekret, nowe wymagane wejście albo sekret, sekret, który stał się wymagany, zmieniony typ wejścia, nowe
 lub wyższe uprawnienie i zmieniona wartość domyślna. Inna zmiana wersji nią nie jest — platform-bump ją przenosi

@@ -4,7 +4,7 @@ Changes to the published Platform artifacts, newest first, in the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. All artifacts share one
 version. The [release and versioning contract](docs/adr/0002-release-and-versioning-contract.md)
 defines the numbering: a release that needs action in consumer repositories bumps the MINOR
-version in the 1.x line and lists that action under **Consumer action required**, which every
+of the current MAJOR and lists that action under **Consumer action required**, which every
 version has, saying "None." when nothing is required.
 
 Sections from 1.5.26 to 1.5.31 were reconstructed from the release history on 2026-10-18.

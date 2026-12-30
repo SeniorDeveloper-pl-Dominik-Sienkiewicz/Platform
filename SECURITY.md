@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| Newest MINOR of the `1.x` line | Yes |
+| Newest MINOR of the `2.x` line | Yes |
 | Any older release | No |
 
 Published versions are immutable, so a fix is never patched into an existing version. It ships as
@@ -17,9 +17,9 @@ call the reusable workflows at an exact `@vX.Y.Z`, which `platform-bump` moves t
 Report privately. Do not open a public issue, pull request or discussion for a vulnerability.
 
 Use GitHub Private Vulnerability Reporting: open the
-[Security tab](https://github.com/DominikSienkiewicz/Platform/security) and choose
+[Security tab](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/security) and choose
 **Report a vulnerability**, or go straight to the
-[new advisory form](https://github.com/DominikSienkiewicz/Platform/security/advisories/new).
+[new advisory form](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/security/advisories/new).
 
 Please include:
 
@@ -40,7 +40,7 @@ you are credited in the advisory unless you ask not to be.
   or deleted.
 - `release.yml` publishes only from a tag on a commit with green CI, and attests the provenance of every
   published file; [docs/consuming.md](docs/consuming.md#verifying-provenance) shows how to verify it.
-- `canon-cve-scan.yml` scans the versions Platform imposes every week, and `self-scan.yml` runs
+- `canon-cve-scan.yml` scans the versions Platform imposes every day, and `self-scan.yml` runs
   Scorecard and Semgrep on Platform itself.
 
 `scripts/repo-settings.sh --check` shows whether the repository settings above are in place.
@@ -51,12 +51,12 @@ In scope:
 
 - the published Maven artifacts: the convention plugins, the version catalog, `platform-bom`,
   `test-fixtures`, `observability-starter` and `rate-limit-starter`;
-- the published npm packages under `@dominiksienkiewicz/`;
+- the published npm packages under `@seniordeveloper-pl-dominik-sienkiewicz/`;
 - the reusable workflows in `.github/workflows/`;
 - the scripts consumers run or copy from this repository (`scripts/`, `templates/`).
 
 A dependency version pinned by the platform that has a **publicly disclosed** CVE is already
 public. Report it as a regular issue or pull request against `gradle/catalog/libs.versions.toml` or
-`frontend/packages/versions/versions.json`. The weekly `canon-cve-scan.yml` looks for such versions,
+`frontend/packages/versions/versions.json`. The daily `canon-cve-scan.yml` looks for such versions,
 and [docs/versions.md](docs/versions.md#cve-response) describes how they are fixed. Vulnerabilities in
 third-party projects themselves belong with those projects.

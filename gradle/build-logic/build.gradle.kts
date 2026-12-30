@@ -12,10 +12,10 @@ plugins {
 group = "pl.seniordeveloper.gradle"
 version = providers.gradleProperty("platformVersion").get()
 
-// Toolchain 27 = jeden JDK wszędzie (ADR-0034); literał zamiast katalogu.
+// Toolchain z katalogu (ADR-0034: jeden JDK wszędzie).
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(27)
+		languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
 	}
 	// Źródła convention pluginów obok binarki: konsument czyta w IDE, co plugin robi z jego buildem.
 	withSourcesJar()
@@ -61,15 +61,8 @@ val generatePlatformVersions =
 				"SPOTBUGS" to libs.versions.spotbugs,
 				"PITEST_TOOL" to libs.versions.pitestTool,
 				"PITEST_JUNIT5" to libs.versions.pitestJunit5,
-				"SPRING_BOOT" to libs.versions.springBoot,
-				"SPRING_MODULITH" to libs.versions.springModulith,
-				"SPRING_AI" to libs.versions.springAi,
 				"JUNIT" to libs.versions.junit,
 				"ARCHUNIT" to libs.versions.archunit,
-				"LOMBOK" to libs.versions.lombok,
-				"TOMCAT" to libs.versions.tomcat,
-				"JACKSON_BOM" to libs.versions.jacksonBom,
-				"JACKSON_2_BOM" to libs.versions.jackson2Bom,
 				"ERROR_PRONE" to libs.versions.errorprone,
 				"NULLAWAY" to libs.versions.nullaway,
 				// Wersja samego wydania Platform: platformDoctor porównuje z nią pin katalogu konsumenta.

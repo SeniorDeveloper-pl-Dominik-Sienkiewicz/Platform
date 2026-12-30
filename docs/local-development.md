@@ -2,7 +2,7 @@
 
 ## Bootstrap
 
-The frontend requires Node.js ≥ 22.13 and the pnpm version pinned in
+The frontend requires Node.js ≥ 22.22.2 and the pnpm version pinned in
 [`frontend/package.json`](../frontend/package.json). Platform builds its frontend on Node 26.
 
 ```bash

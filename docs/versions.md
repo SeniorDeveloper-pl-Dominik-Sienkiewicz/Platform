@@ -79,7 +79,6 @@ sources contain no version literal.
 | `PLATFORM` | the BOM profile imported by `seniordev.spring-modulith-conventions` and the pin check | `platform` (the release) |
 | `JUNIT`, `ARCHUNIT` | the JUnit baseline of `seniordev.java-conventions` and `archunit-junit5` in `seniordev.spring-modulith-conventions` | `junit`, `archunit` |
 | `ERROR_PRONE`, `NULLAWAY` | the `errorprone` dependencies of `seniordev.nullness-conventions` | `errorprone`, `nullaway` |
-| `SPRING_BOOT`, `SPRING_MODULITH`, `SPRING_AI`, `LOMBOK`, `TOMCAT`, `JACKSON_BOM`, `JACKSON_2_BOM` | no convention since the conventions import `platform-bom`; `PlatformVersionsTest` still compares them with the catalog | `springBoot`, `springModulith`, `springAi`, `lombok`, `tomcat`, `jacksonBom`, `jackson2Bom` |
 
 Two mirrors live outside Kotlin and stay guarded by tests: the `toolchain-java-version` default of
 `backend-ci.yml`, `deploy.yml` and `platform-bump.yml` (catalog `java`,
@@ -216,7 +215,7 @@ and both copies of the workflow contract, every literal `node-version` in `.gith
 the PD041 hint of `platform-doctor`. `frontend/packages/versions/test/node-major.test.mjs` fails on any
 drift. Moving to a new major changes `frontend/.nvmrc` and those places in one change, and the new
 `node-version` default is a consumer action (a MINOR release, see
-[reusable-workflows.md](reusable-workflows.md)). The lower bound `engines.node` (`>=22.13`) is separate:
+[reusable-workflows.md](reusable-workflows.md)). The lower bound `engines.node` (`>=22.22.2`) is separate:
 CI's frontend job runs both it and the major.
 
 ## JDK 27 toolchain on CI
@@ -254,7 +253,7 @@ do not try to regenerate it.
 
 ## Dependency verification
 
-The same three modules carry `gradle/verification-metadata.xml` with the SHA-256 of every artifact and
+The same four modules carry `gradle/verification-metadata.xml` with the SHA-256 of every artifact and
 metadata file they resolve, the standard the consumers' `backend/gradle/verification-metadata.xml`
 already meets. A lockfile pins versions; this file pins content, so an artifact replaced under the same
 version in a repository or on the network fails the build instead of reaching the published plugins.

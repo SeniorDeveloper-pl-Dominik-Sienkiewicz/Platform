@@ -702,7 +702,7 @@ its own as `./gradlew platformDoctor`; resolving the toolchain may provision a J
 | PD032 | (Gradle builds) a GitHub login for Gradle exists, `gpr.user` in `~/.gradle/gradle.properties` or `GITHUB_ACTOR`; an empty or whitespace-only value counts as missing, so a token alone warns |
 | PD033 | support window: whether the pinned release is on the latest MINOR line ([ADR-0029](https://github.com/SeniorDeveloper-pl-Dominik-Sienkiewicz/Platform/blob/adc97c98f3ef607b132367423ae8481c6d8b472b/docs/adr/0029-support-window.md)); warns when behind and never fails |
 | PD040 | `frontend/.npmrc` points `@seniordeveloper-pl-dominik-sienkiewicz` at GitHub Packages |
-| PD041 | Node is 22.13 or newer |
+| PD041 | Node is 22.22.2 or newer |
 | PD042 | `frontend/package-lock.json` is committed, as `npm ci` needs |
 | PD043 | npm resolves the pinned `@seniordeveloper-pl-dominik-sienkiewicz/versions` |
 | PD060 | `backend/Dockerfile` runs Java 27 or newer for a release with the 27 toolchain |
