@@ -12,10 +12,10 @@ plugins {
 group = "pl.seniordeveloper.gradle"
 version = providers.gradleProperty("platformVersion").get()
 
-// Toolchain 27 = jeden JDK wszędzie (ADR-0034); literał zamiast katalogu.
+// Toolchain z katalogu (ADR-0034: jeden JDK wszędzie).
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(27)
+		languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
 	}
 	// Źródła convention pluginów obok binarki: konsument czyta w IDE, co plugin robi z jego buildem.
 	withSourcesJar()

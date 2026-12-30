@@ -12,8 +12,12 @@ import java.io.File
  */
 class PlatformVersionsTest {
 	private val conventions =
-		listOf("platform.javaConventions", "platform.qualityConventions", "platform.springModulithConventions")
-			.associateWith { File(System.getProperty(it)).readText() }
+		listOf(
+			"platform.javaConventions",
+			"platform.qualityConventions",
+			"platform.springModulithConventions",
+			"platform.nullnessConventions",
+		).associateWith { File(System.getProperty(it)).readText() }
 
 	@Test
 	fun `every generated constant equals its catalog entry`() {
@@ -29,6 +33,8 @@ class PlatformVersionsTest {
 				"pitestJunit5" to PlatformVersions.PITEST_JUNIT5,
 				"junit" to PlatformVersions.JUNIT,
 				"archunit" to PlatformVersions.ARCHUNIT,
+				"errorprone" to PlatformVersions.ERROR_PRONE,
+				"nullaway" to PlatformVersions.NULLAWAY,
 			)
 		generated.forEach { (catalogKey, value) ->
 			assertEquals(canon(catalogKey), value, "PlatformVersions for $catalogKey must equal the catalog entry")
