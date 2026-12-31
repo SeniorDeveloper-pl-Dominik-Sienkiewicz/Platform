@@ -428,6 +428,51 @@ class CiDigestTest(unittest.TestCase):
             self.assertNotIn("MethodLength", result.stdout + summary.read_text(encoding="utf-8"))
 
 
+class AttachGeneratedTest(GateTest):
+    DOCKERFILE = "templates/db/migrate/Dockerfile"
+    PIN = f"ADD --checksum=sha256:{'a' * 64} --chmod=0444 https://repo.maven.apache.org/maven2/org/example/a/1/a-1.jar lib/\n"
+    BLOCK = f"# BEGIN verified migration classpath\n{PIN}# END verified migration classpath\n"
+    BUILD = "RUN javac Main.java\n"
+    SOURCE = f'FROM builder\n{BLOCK}{BUILD}ENTRYPOINT ["java"]\n'
+
+    def attach(self, old: str, new: str) -> tuple[int, bool]:
+        self.repository.git("rm", "-rfq", "--ignore-unmatch", ".")
+        head = self.repository.commit("build: start", {"README.md": old + new, self.DOCKERFILE: self.SOURCE})
+        path = self.repository.root / self.DOCKERFILE
+        path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+        (self.temporary / "result").mkdir(exist_ok=True)
+        (self.temporary / "result/generated.patch").write_text(self.repository.git("diff") + "\n", encoding="utf-8")
+        self.repository.git("checkout", "--", ".")
+        called = self.temporary / "called"
+        stub = self.temporary / "bin/gh"
+        stub.parent.mkdir(exist_ok=True)
+        stub.write_text(f"#!/bin/sh\ncat > /dev/null\ntouch '{called}'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        result = subprocess.run(
+            ["bash", "-e", "-c", block("daily-dependencies.yml", "attach-generated")],
+            cwd=self.repository.root,
+            env=self.environment(head, head) | {
+                "PATH": f"{stub.parent}:{os.environ['PATH']}", "BRANCH": "renovate/test",
+                "EXPECTED_HEAD": head, "GITHUB_REPOSITORY": "example/platform",
+            },
+            capture_output=True, text=True, check=False,
+        )
+        return result.returncode, called.exists()
+
+    def test_generated_classpath_change_is_committed(self) -> None:
+        self.assertEqual(self.attach(self.PIN, self.PIN.replace("a" * 64, "b" * 64)), (0, True))
+
+    def test_executable_change_is_rejected(self) -> None:
+        for name, old, new in (
+            ("entrypoint", '"java"', '"sh"'),
+            ("moved block", self.BLOCK + self.BUILD, self.BUILD + self.BLOCK),
+            ("second block", self.BUILD, self.BUILD + self.BLOCK),
+            ("instruction in the block", self.PIN, self.PIN + "RUN sh\n"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.attach(old, new), (1, False))
+
+
 class ReleaseImagesTest(unittest.TestCase):
     OWNER = "seniordeveloper-pl-dominik-sienkiewicz"
     APP = "skillsprintplus"
