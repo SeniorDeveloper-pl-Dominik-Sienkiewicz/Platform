@@ -353,7 +353,8 @@ grants in the application. Disable automatic backend migrations when adopting th
 For every upgrade, materialize the complete SQL tree of the installed database release under
 `migrate/previous/` from its verified release commit. Keep the candidate tree under
 `src/main/resources/db/migration/`. Both contain only non-empty Flyway V and R SQL files,
-including nested directories. Links, callbacks, baseline scripts and duplicate versions fail.
+including nested directories. Links, callbacks, baseline scripts, duplicate versions, hidden
+directories and unreadable files fail.
 Review each SQL change for backward compatibility. Use additive changes and defer removal of
 objects still used by a deployed backend. The runner does not parse SQL for destructive statements.
 

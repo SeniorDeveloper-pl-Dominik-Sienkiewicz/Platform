@@ -2,6 +2,7 @@ package example.migrate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -76,6 +77,22 @@ class PostgresMigrationTest {
   void rejectsLinksEvenWhenValidMigrationsExist() throws IOException {
     migration();
     Files.createSymbolicLink(sql.resolve("V2__external.sql"), sql.resolve("nested/V1__init.sql"));
+    assertThatIllegalArgumentException().isThrownBy(() -> PostgresMigration.validate("ops", sql));
+  }
+
+  @Test
+  void rejectsHiddenDirectoriesFlywayWouldSilentlySkip() throws IOException {
+    migration();
+    var hidden = Files.createDirectory(sql.resolve(".pending"));
+    Files.writeString(hidden.resolve("V2__hidden.sql"), "SELECT 2;");
+    assertThatIllegalArgumentException().isThrownBy(() -> PostgresMigration.validate("ops", sql));
+  }
+
+  @Test
+  void rejectsUnreadableFilesFlywayWouldSilentlySkip() throws IOException {
+    migration();
+    var unreadable = Files.writeString(sql.resolve("V2__unreadable.sql"), "SELECT 2;");
+    assumeTrue(unreadable.toFile().setReadable(false) && !Files.isReadable(unreadable));
     assertThatIllegalArgumentException().isThrownBy(() -> PostgresMigration.validate("ops", sql));
   }
 
